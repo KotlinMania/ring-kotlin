@@ -1,9 +1,9 @@
 // port-lint: tests tests/rsa_tests.rs
 package io.github.kotlinmania.ring.tests.rsatests
 
-import io.github.kotlinmania.ring.Error
 import io.github.kotlinmania.ring.deprecatedtest.FixedSliceRandom
 import io.github.kotlinmania.ring.deprecatedtest.testFile
+import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.io.der.Tag
 import io.github.kotlinmania.ring.io.der.nested
 import io.github.kotlinmania.ring.io.der.positiveInteger
@@ -201,8 +201,8 @@ public class RsaTestsTests {
                 else -> error("Unsupported digest: $digestName")
             }
             val publicKey = testCase.consumeBytes("Key")
-            val keyBits = Input.from(publicKey).readAll(Error.Unspecified, { input ->
-                nested(input, Tag.Sequence, Error.Unspecified, closure5@{ input1 ->
+            val keyBits = Input.from(publicKey).readAll(Unspecified, { input ->
+                nested(input, Tag.Sequence, Unspecified, closure5@{ input1 ->
                     val nBytes = when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure5 Result.Err(tryResult.errValue()) }.bigEndianWithoutLeadingZero()
                     val e = when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure5 Result.Err(tryResult.errValue()) }
                     val nLeadingZeros = Int.tryFrom(nBytes[0].leadingZeros()).unwrap()
@@ -238,7 +238,7 @@ public class RsaTestsTests {
             }
             val publicKey = testCase.consumeBytes("Key")
             check(Input
-                .from(publicKey).readAll(Error.Unspecified, { input -> nested(input, Tag.Sequence, Error.Unspecified, closure7@{ input1 ->
+                .from(publicKey).readAll(Unspecified, { input -> nested(input, Tag.Sequence, Unspecified, closure7@{ input1 ->
                     when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure7 Result.Err(tryResult.errValue()) }
                     when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure7 Result.Err(tryResult.errValue()) }
                     Result.Ok<Unit, Any?>(Unit)

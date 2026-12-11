@@ -1,7 +1,6 @@
 // port-lint: tests tests/agreement_tests.rs
 package io.github.kotlinmania.ring.tests.agreementtests
 
-import io.github.kotlinmania.ring.Error
 import io.github.kotlinmania.ring.agreement.Algorithm
 import io.github.kotlinmania.ring.agreement.EphemeralPrivateKey
 import io.github.kotlinmania.ring.agreement.PublicKey

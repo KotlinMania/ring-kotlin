@@ -1,7 +1,6 @@
 // port-lint: tests tests/rand_tests.rs
 package io.github.kotlinmania.ring.tests.randtests
 
-import io.github.kotlinmania.ring.rand
 import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.ring.rand.SystemRandom
 import io.github.kotlinmania.ring.testutil.compileTimeAssertClone

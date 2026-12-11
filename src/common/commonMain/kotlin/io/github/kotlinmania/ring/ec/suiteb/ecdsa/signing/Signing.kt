@@ -316,7 +316,7 @@ public open class NonceRandom(
     public var key: NonceRandomKey,
     public var messageDigest: Digest,
     public var rng: SecureRandom,
-) : io.github.kotlinmania.ring.rand.Sealed.SecureRandom,
+) : io.github.kotlinmania.ring.rand.sealed.SecureRandom,
     Sealed {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {

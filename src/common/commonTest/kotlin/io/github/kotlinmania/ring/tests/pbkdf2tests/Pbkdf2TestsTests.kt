@@ -1,12 +1,12 @@
 // port-lint: tests tests/pbkdf2_tests.rs
 package io.github.kotlinmania.ring.tests.pbkdf2tests
 
-import io.github.kotlinmania.ring.Error
 import io.github.kotlinmania.ring.deprecatedtest.testFile
 import io.github.kotlinmania.ring.digest.SHA1_FOR_LEGACY_USE_ONLY
 import io.github.kotlinmania.ring.digest.SHA256
 import io.github.kotlinmania.ring.digest.SHA384
 import io.github.kotlinmania.ring.digest.SHA512
+import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.pbkdf2.PBKDF2_HMAC_SHA1
 import io.github.kotlinmania.ring.pbkdf2.PBKDF2_HMAC_SHA256
 import io.github.kotlinmania.ring.pbkdf2.PBKDF2_HMAC_SHA384
@@ -55,7 +55,7 @@ public class Pbkdf2TestsTests {
             val verifyExpectedResult = testCase.consumeString("Verify")
             val verifyExpectedResult1 = when (verifyExpectedResult) {
                 "OK" -> Result.Ok<Unit, Any?>(Unit)
-                "Err" -> Result.Err(Error.Unspecified)
+                "Err" -> Result.Err(Unspecified)
                 else -> error("Unsupported value of \"Verify\"")
             }
             run {
