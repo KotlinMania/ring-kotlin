@@ -33,8 +33,8 @@ import io.github.kotlinmania.ring.rand.generate
 import io.github.kotlinmania.ring.signature.KeyPair
 import io.github.kotlinmania.ring.signature.Signature
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -44,10 +44,8 @@ import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.splitAtMut
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.untrusted.Input
 import kotlin.io.encoding.Base64
 
@@ -66,7 +64,7 @@ public open class Ed25519KeyPair(
 ) : KeyPair<PublicKey> {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, "Ed25519KeyPair").field("public_key", this.publicKey).finish()
+            DebugStruct(f, "Ed25519KeyPair").field("public_key", this.publicKey).finish()
             Result.Ok<Unit, Error>(Unit)
         }
 
@@ -196,7 +194,7 @@ public open class Ed25519KeyPair(
             // those keys are virtually impossible to find.
             if (publicKey != pair.publicKey.asRef()) {
                 val err =
-                    if (publicKey.size != pair.publicKey.asRef().len()) {
+                    if (publicKey.size != pair.publicKey.asRef().size) {
                         KeyRejected.invalidEncoding()
                     } else {
                         KeyRejected.inconsistentComponents()

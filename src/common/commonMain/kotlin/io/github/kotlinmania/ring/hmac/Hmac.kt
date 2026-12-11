@@ -25,8 +25,8 @@ import io.github.kotlinmania.ring.hkdf.Okm
 import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
@@ -225,7 +225,7 @@ public open class Key(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, "Key").field("algorithm", this.algorithm().digestAlgorithm()).finish()
+            DebugStruct(f, "Key").field("algorithm", this.algorithm().digestAlgorithm()).finish()
             Result.Ok<Unit, Error>(Unit)
         }
 
@@ -337,7 +337,7 @@ public open class Context(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, "Context").field("algorithm", this.inner.algorithm()).finish()
+            DebugStruct(f, "Context").field("algorithm", this.inner.algorithm()).finish()
             Result.Ok<Unit, Error>(Unit)
         }
 
@@ -367,7 +367,7 @@ public open class Context(
         check(this.inner.algorithm().outputLen() < this.outer.algorithm.blockLen())
         val inner = when (val tryResult = this.inner.tryFinish(cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue()) }
         val inner1 = inner.asRef()
-        val numPending = inner1.len()
+        val numPending = inner1.size
         val buffer = MutableList((MAX_BLOCK_LEN).toInt()) { 0u.toUByte() }
         run { val dstTmp0 = buffer; val srcTmp0 = inner1; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
         return this.outer.tryFinish(buffer, numPending, cpuFeatures).map({ Tag(it) }).mapErr({ err -> when (err) {

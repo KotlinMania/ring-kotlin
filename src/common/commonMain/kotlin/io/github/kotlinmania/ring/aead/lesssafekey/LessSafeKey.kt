@@ -13,8 +13,8 @@ import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.convert.AsMut
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.Extend
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
@@ -88,7 +88,7 @@ public open class LessSafeKey(
 
     public open fun fmtDebug(typeName: String, f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, typeName).field("algorithm", this.algorithm()).finish()
+            DebugStruct(f, typeName).field("algorithm", this.algorithm()).finish()
             Result.Ok<Unit, Error>(Unit)
         }
 

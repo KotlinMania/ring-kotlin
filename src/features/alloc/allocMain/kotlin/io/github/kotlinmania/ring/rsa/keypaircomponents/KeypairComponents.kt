@@ -2,8 +2,8 @@
 package io.github.kotlinmania.ring.rsa.keypaircomponents
 
 import io.github.kotlinmania.ring.rsa.publickeycomponents.PublicKeyComponents
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -44,7 +44,7 @@ public open class KeyPairComponents<Public, Private>(
     public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         // Non-public components are intentionally skipped
         return run {
-            debugStructNew(f, "KeyPairComponents").field("public_key", this.publicKey).finish()
+            DebugStruct(f, "KeyPairComponents").field("public_key", this.publicKey).finish()
             Result.Ok<Unit, Error>(Unit)
         }
     }

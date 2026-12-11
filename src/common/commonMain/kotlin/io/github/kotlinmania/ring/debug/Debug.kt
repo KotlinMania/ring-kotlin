@@ -2,13 +2,13 @@
 package io.github.kotlinmania.ring.debug
 
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugTupleNew
 import io.github.kotlinmania.rustlang.core.result.Result
 
 public fun writeHexTuple(fmt: StringBuilder, typeName: String, value: AsRef<List<UByte>>): Result<Unit, Error> =
     run {
-        debugTupleNew(fmt, typeName).field(HexStr(value.asRef())).finish()
+        DebugTuple(fmt, typeName).field(HexStr(value.asRef())).finish()
         Result.Ok<Unit, Error>(Unit)
     }
 

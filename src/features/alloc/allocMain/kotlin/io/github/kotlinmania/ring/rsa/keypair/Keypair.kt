@@ -43,8 +43,8 @@ import io.github.kotlinmania.ring.rsa.padding.encode
 import io.github.kotlinmania.ring.rsa.publicexponent.PublicExponent
 import io.github.kotlinmania.ring.rsa.publickey.PublicKey
 import io.github.kotlinmania.ring.rsa.publickeycomponents.PublicKeyComponents
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.untrusted.Input
 import io.github.kotlinmania.untrusted.Reader
@@ -70,7 +70,7 @@ public open class KeyPair internal constructor(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, "RsaKeyPair").field("public", this.public).finish()
+            DebugStruct(f, "RsaKeyPair").field("public", this.public).finish()
             Result.Ok<Unit, Error>(Unit)
         }
 

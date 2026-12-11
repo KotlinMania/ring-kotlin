@@ -39,7 +39,7 @@ public fun sealFallback(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte
     val (counter, poly1305Key) = when (val tryResult = begin(chacha20Key, nonce, aad, inOut, cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue()) }
     val auth = Context.fromKey(poly1305Key, cpu)
     poly1305UpdatePadded16(auth, aad.asRef())
-    chacha20Key.encrypt(counter, inOut.into(), cpu)
+    chacha20Key.encrypt(counter, Overlapping.from(inOut), cpu)
     poly1305UpdatePadded16(auth, inOut)
     return Result.Ok<Tag, InputTooLongError<Int>>(finish(auth, aad.asRef().size, inOut.size))
 }

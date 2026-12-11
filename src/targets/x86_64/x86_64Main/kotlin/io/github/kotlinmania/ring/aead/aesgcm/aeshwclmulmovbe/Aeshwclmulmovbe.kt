@@ -48,7 +48,7 @@ public fun seal(aesKey: Key, gcmKey: io.github.kotlinmania.ring.aead.gcm.clmulav
             }
         }
     var (whole, remainder) = asChunksMut(ramaining)
-    aesKey.ctr32EncryptWithin(whole.asFlattenedMut().into(), ctr)
+    aesKey.ctr32EncryptWithin(Overlapping.from(whole.asFlattenedMut()), ctr)
     auth.updateBlocks(whole.asRef())
     val remainder1 = PartialBlock.new(remainder.into()).unwrapOrElse({ param0: InputTooLongError<Int> -> error("unreachable") })
     return sealFinish(aesKey, auth, remainder1, ctr, tagIv)

@@ -8,8 +8,8 @@ import io.github.kotlinmania.ring.debug.HexStr
 import io.github.kotlinmania.ring.ec.SCALAR_MAX_BYTES
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -331,7 +331,7 @@ public fun UnparsedPublicKey<List<UByte>>.asRef(): List<UByte> = this.bytes
 
 public fun <B> UnparsedPublicKey<B>.fmt(f: StringBuilder): Result<Unit, Error> where B : AsRef<List<UByte>> =
     run {
-        debugStructNew(f, "UnparsedPublicKey")
+        DebugStruct(f, "UnparsedPublicKey")
             .field("algorithm", this.algorithm)
             .field("bytes", HexStr(this.bytes.asRef()))
             .finish()

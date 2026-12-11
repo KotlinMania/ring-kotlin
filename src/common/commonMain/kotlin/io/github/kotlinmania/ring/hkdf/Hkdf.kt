@@ -9,12 +9,11 @@ import io.github.kotlinmania.ring.hmac.HMAC_SHA384
 import io.github.kotlinmania.ring.hmac.HMAC_SHA512
 import io.github.kotlinmania.ring.hmac.Key
 import io.github.kotlinmania.ring.hmac.sign
-import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
-import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // HMAC-based Extract-and-Expand Key Derivation Function.
 //
@@ -160,12 +159,12 @@ public open class Prk(
      *
      * Fails if (and only if) `len` is too large.
      */
-    public open fun <L : KeyType> expand(info: List<List<UByte>>, len: L): Result<Okm<L>, Unspecified> {
+    public open fun <L : KeyType> expand(info: List<List<UByte>>, len: L): RustResult<Okm<L>, Unspecified> {
         val lenCached = len.len()
         if (lenCached > 255 * this.value.algorithm().digestAlgorithm().outputLen()) {
-            return Result.Err<Okm<L>, Unspecified>(Unspecified())
+            return RustResult.Err<Okm<L>, Unspecified>(Unspecified())
         }
-        return Result.Ok<Okm<L>, Unspecified>(Okm(prk = this, info = info, len = len, lenCached = lenCached))
+        return RustResult.Ok<Okm<L>, Unspecified>(Okm(prk = this, info = info, len = len, lenCached = lenCached))
     }
 
     public companion object {
@@ -210,15 +209,15 @@ public open class Okm<L : KeyType>(
      * imposed by the HKDF specification due to the way HKDF's counter is
      * constructed.)
      */
-    public open fun fill(out: MutableList<UByte>): Result<Unit, Unspecified> = fillOkm(this.prk, this.info, out, this.lenCached)
+    public open fun fill(out: MutableList<UByte>): RustResult<Unit, Unspecified> = fillOkm(this.prk, this.info, out, this.lenCached)
 
     public companion object
 }
 
-internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>, len: Int): Result<Unit, Unspecified> {
+internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>, len: Int): RustResult<Unit, Unspecified> {
     val out1 = out
     if (out1.size != len) {
-        return Result.Err<Unit, Unspecified>(Unspecified())
+        return RustResult.Err<Unit, Unspecified>(Unspecified())
     }
     val digestAlg = prk.value.algorithm().digestAlgorithm()
     check(digestAlg.blockLen() >= digestAlg.outputLen())
@@ -235,7 +234,7 @@ internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>,
         // Append `t` to the output.
         out2 = if (out2.size < digestAlg.outputLen()) {
             val len1 = out2.size
-            run { val dstTmp0 = out2; val srcTmp0 = t1[0 until len1]; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+            run { val dstTmp0 = out2; val srcTmp0 = ((t1).subList(0, len1)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
             mutableListOf()
         } else {
             val (thisChunk, rest) = out2.splitAtMut(digestAlg.outputLen())
@@ -243,7 +242,7 @@ internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>,
             rest
         }
         if (out2.isEmpty()) {
-            return Result.Ok<Unit, Unspecified>(Unit)
+            return RustResult.Ok<Unit, Unspecified>(Unit)
         }
         ctx = Context.withKey(prk.value)
         ctx.update(t1)

@@ -4,6 +4,7 @@
 package io.github.kotlinmania.ring.ec.suiteb.ecdsa.signing
 
 import io.github.kotlinmania.ring.Sealed
+import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.debug.writeHexTuple
@@ -35,7 +36,6 @@ import io.github.kotlinmania.ring.ec.suiteb.privatekey.privateKeyAsScalar
 import io.github.kotlinmania.ring.ec.suiteb.privatekey.randomScalar
 import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
-import io.github.kotlinmania.ring.io.der.Tag
 import io.github.kotlinmania.ring.io.der.fromUByte
 import io.github.kotlinmania.ring.limb.bigEndianFromLimbs
 import io.github.kotlinmania.ring.pkcs8.Document
@@ -44,13 +44,11 @@ import io.github.kotlinmania.ring.pkcs8.wrapKey
 import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.ring.signature.Signature
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.untrusted.Input
 import kotlin.io.encoding.Base64
 
@@ -136,7 +134,7 @@ public open class EcdsaKeyPair internal constructor(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, "EcdsaKeyPair").field("public_key", this.publicKey).finish()
+            DebugStruct(f, "EcdsaKeyPair").field("public_key", this.publicKey).finish()
             Result.Ok<Unit, Error>(Unit)
         }
 
@@ -322,7 +320,7 @@ public open class NonceRandom(
     Sealed {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, "NonceRandom").finish()
+            DebugStruct(f, "NonceRandom").finish()
             Result.Ok<Unit, Error>(Unit)
         }
 
@@ -342,10 +340,10 @@ public open class NonceRandom(
         // The random value is digested between the key and the message so that
         // the key and the message are not directly digested in the same digest
         // block.
-        check(key.len() <= digestAlg.blockLen() / 2)
+        check(key.size <= digestAlg.blockLen() / 2)
         run {
             val rand = UByteArray((MAX_BLOCK_LEN).toInt()) { 0u.toUByte() }
-            val rand1 = ((rand).sliceArray(0 until digestAlg.blockLen() - key.len()))
+            val rand1 = ((rand).sliceArray(0 until digestAlg.blockLen() - key.size))
             check(rand1.size >= dest.size)
             when (val tryResult = this.rng.fill(rand1)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -439,7 +437,7 @@ internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList
                 firstIndex
             }
         val value = ((fixed1).sliceArray(firstIndex1 until fixed1.size))
-        out1[0] = fromUByte(Tag.Integer)
+        out1[0] = fromUByte(io.github.kotlinmania.ring.io.der.Tag.Integer)
         // Lengths less than 128 are encoded in one byte.
         check(value.size < 128)
         run {
@@ -448,7 +446,7 @@ internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList
         run { val dstTmp1 = ((out1).subList(2, (out1).size)); val srcTmp1 = value; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
         return 2 + value.size
     }
-    out[0] = fromUByte(Tag.Sequence)
+    out[0] = fromUByte(io.github.kotlinmania.ring.io.der.Tag.Sequence)
     val rTlvLen = formatIntegerTlv(ops, r, out.subList(2, out.size))
     val sTlvLen = formatIntegerTlv(ops, s, ((out).subList(2, (out).size)).subList(rTlvLen, ((out).subList(2, (out).size)).size))
     // Lengths less than 128 are encoded in one byte.
