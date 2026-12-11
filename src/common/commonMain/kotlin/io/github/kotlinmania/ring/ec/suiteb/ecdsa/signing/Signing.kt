@@ -4,7 +4,6 @@
 package io.github.kotlinmania.ring.ec.suiteb.ecdsa.signing
 
 import io.github.kotlinmania.ring.Sealed
-import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.debug.writeHexTuple
@@ -36,6 +35,7 @@ import io.github.kotlinmania.ring.ec.suiteb.privatekey.privateKeyAsScalar
 import io.github.kotlinmania.ring.ec.suiteb.privatekey.randomScalar
 import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.ring.io.der.Tag
 import io.github.kotlinmania.ring.io.der.fromUByte
 import io.github.kotlinmania.ring.limb.bigEndianFromLimbs
 import io.github.kotlinmania.ring.pkcs8.Document
@@ -318,7 +318,7 @@ public open class NonceRandom(
     public var key: NonceRandomKey,
     public var messageDigest: Digest,
     public var rng: SecureRandom,
-) : io.github.kotlinmania.ring.rand.sealed.SecureRandom,
+) : io.github.kotlinmania.ring.rand.Sealed.SecureRandom,
     Sealed {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
@@ -439,7 +439,7 @@ internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList
                 firstIndex
             }
         val value = ((fixed1).sliceArray(firstIndex1 until fixed1.size))
-        out1[0] = fromUByte(io.github.kotlinmania.ring.io.der.Tag.Integer)
+        out1[0] = fromUByte(Tag.Integer)
         // Lengths less than 128 are encoded in one byte.
         check(value.size < 128)
         run {
@@ -448,7 +448,7 @@ internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList
         run { val dstTmp1 = ((out1).subList(2, (out1).size)); val srcTmp1 = value; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
         return 2 + value.size
     }
-    out[0] = fromUByte(io.github.kotlinmania.ring.io.der.Tag.Sequence)
+    out[0] = fromUByte(Tag.Sequence)
     val rTlvLen = formatIntegerTlv(ops, r, out.subList(2, out.size))
     val sTlvLen = formatIntegerTlv(ops, s, ((out).subList(2, (out).size)).subList(rTlvLen, ((out).subList(2, (out).size)).size))
     // Lengths less than 128 are encoded in one byte.

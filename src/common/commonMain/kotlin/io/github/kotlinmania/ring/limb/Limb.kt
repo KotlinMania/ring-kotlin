@@ -11,6 +11,7 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.polyfill.arrayflatmap.ArrayFlatMap
 import io.github.kotlinmania.ring.polyfill.sliceutil.overwriteAtStart
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
+import io.github.kotlinmania.rustlang.core.iter.sources.repeat.repeat
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
@@ -163,7 +164,7 @@ public fun parseBigEndianAndPadConsttime(input: Input, result: MutableList<Limb>
         return Result.Err<Unit, Unspecified>(Unspecified())
     }
     run {
-        val zipSlice1 = inputLimbs.chain(Iter.repeat(0u.toUByte()))
+        val zipSlice1 = inputLimbs.chain(repeat(0u.toUByte()))
         for (zipIdx in 0 until minOf(result.size, zipSlice1.size)) {
             val i = zipSlice1[zipIdx]
             result[zipIdx] = i
