@@ -1,0 +1,30 @@
+// port-lint: source aead/gcm/clmul.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
+package io.github.kotlinmania.ring.aead.gcm.clmul
+
+import io.github.kotlinmania.ring.aead.gcm.UpdateBlock
+import io.github.kotlinmania.ring.aead.gcm.ffi.HTable
+import io.github.kotlinmania.ring.aead.gcm.ffi.KeyValue
+import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
+import io.github.kotlinmania.ring.aead.gcm.ffi.htableNew
+import io.github.kotlinmania.ring.cpu.arm.PMull
+
+public typealias RequiredCpuFeatures = PMull
+
+public open class Key(
+    public var hTable: HTable,
+) : UpdateBlock {
+    public open fun clone(): Key = Key(hTable)
+
+    public open fun inner(): HTable = this.hTable
+
+    public override fun updateBlock(xi: Xi, a: UByteArray) {
+        xi.bitxorAssign(a)
+        this.hTable.gmult(gcmGmultClmul, xi)
+    }
+
+    public companion object {
+        public fun new(value: KeyValue, cpu: RequiredCpuFeatures): Key = Key(hTable = htableNew(gcmInitClmul, value))
+    }
+}

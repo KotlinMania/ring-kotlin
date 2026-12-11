@@ -1,0 +1,157 @@
+// port-lint: source arithmetic/limbs/x86_64/mont.rs
+package io.github.kotlinmania.ring.arithmetic.limbs.x8664.mont
+
+import io.github.kotlinmania.ring.arithmetic.LimbSliceError
+import io.github.kotlinmania.ring.arithmetic.MAX_LIMBS
+import io.github.kotlinmania.ring.arithmetic.ffi.bnMulMontFfi
+import io.github.kotlinmania.ring.arithmetic.inout.AliasingSlices3
+import io.github.kotlinmania.ring.arithmetic.n0.N0
+import io.github.kotlinmania.ring.bb.leaky.LeakyWord
+import io.github.kotlinmania.ring.cpu.intel.Adx
+import io.github.kotlinmania.ring.cpu.intel.Bmi1
+import io.github.kotlinmania.ring.cpu.intel.Bmi2
+import io.github.kotlinmania.ring.error.LenMismatchError
+import io.github.kotlinmania.ring.limb.LeakyWindow
+import io.github.kotlinmania.ring.limb.Limb
+import io.github.kotlinmania.ring.limb.Window
+import io.github.kotlinmania.ring.polyfill.slice.aschunks.AsChunks
+import io.github.kotlinmania.ring.polyfill.slice.aschunksmut.AsChunksMut
+import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
+import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.asMutPtr
+import io.github.kotlinmania.rustlang.core.slice.asPtr
+
+public val C_512_IS_LIMB_BITS_TIMES_8: Unit = check(8 * LeakyWord.BITS == 512)
+
+public fun mulMont5(r: AsChunksMut<Limb>, a: AsChunks<Limb>, b: AsChunks<Limb>, m: AsChunks<Limb>, n0: N0, maybeAdxBmi2: Pair<Adx, Bmi2>?): Result<Unit, LimbSliceError> = mulMont54x(Triple(r.asFlattenedMut(), a.asFlattened(), b.asFlattened()), m, n0, maybeAdxBmi2)
+
+public val MIN_4X: Int = 8
+
+public fun mulMont54x(inOut: AliasingSlices3<Limb>, n: AsChunks<Limb>, n0: N0, maybeAdxBmi2: Pair<Adx, Bmi2>?): Result<Unit, LimbSliceError> {
+    val MOD_4X: Int = 4
+    val n1 = n.asFlattened()
+    return if (maybeAdxBmi2 != null) {
+        val cpu = maybeAdxBmi2
+        bnMulMontFfi(inOut, n1, n0, cpu, MIN_4X, MOD_4X, Adx, Bmi2, bnMulx4xMont)
+    } else {
+        bnMulMontFfi(inOut, n1, n0, Unit, MIN_4X, MOD_4X, bnMul4xMont)
+    }
+}
+
+public fun sqrMont5(inOut: AsChunksMut<Limb>, n: AsChunks<Limb>, n0: N0, maybeAdxBmi2: Pair<Adx, Bmi2>?): Result<Unit, LimbSliceError> {
+    val inOut1 = inOut.asFlattenedMut()
+    val n1 = n.asFlattened()
+    val numLimbs = when (val tryResult = NonZeroUsize.new(n1.size).okOrElse({ LimbSliceError.tooShort(n1.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
+    // Avoid stack overflow from the alloca inside.
+    if (numLimbs.get() > MAX_LIMBS) {
+        return Result.Err<Unit, LimbSliceError>(LimbSliceError.tooLong(numLimbs.get()))
+    }
+    // `Limb.from(mulxAdx.isSome())`, but intentionally branchy.
+    val mulxAdxCapable =
+        when (maybeAdxBmi2) {
+            null -> LeakyWord.from(false)
+            else -> LeakyWord.from(true)
+        }
+    return inOut1.withNonDanglingNonNullPointersRa(numLimbs, { r, a ->
+        val n2 = n1.asPtr()
+        // Non-dangling because numLimbs > 0.
+        bnSqr8xMont(r, a, mulxAdxCapable, n2, n0, numLimbs)
+    }).mapErr(LimbSliceError::lenMismatch)
+}
+
+public fun scatter5(a: AsChunks<Limb>, table: AsChunksMut<Limb>, power: LeakyWindow): Result<Unit, LimbSliceError> {
+    val numLimbs = when (val tryResult = checkCommon(a, table.asRef())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
+    val a1 = a.asFlattened()
+    val table1 = table.asFlattenedMut()
+    check(power < 32)
+    bnScatter5(a1.asPtr(), numLimbs, table1.asMutPtr(), power)
+    return Result.Ok<Unit, LimbSliceError>(Unit)
+}
+
+// SAFETY: `power` must be less than 32.
+public fun gather5(r: AsChunksMut<Limb>, table: AsChunks<Limb>, power: Window): Result<Unit, LimbSliceError> {
+    val numLimbs = when (val tryResult = checkCommon(r.asRef(), table)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
+    val r1 = r.asFlattenedMut()
+    val table1 = table.asFlattened()
+    // SAFETY: We cannot assert that `power` is in range because it is secret.
+    // Note: Create a `Window5` type that is guaranteed to be in range.
+    bnGather5(r1.asMutPtr(), numLimbs, table1.asPtr(), power)
+    return Result.Ok<Unit, LimbSliceError>(Unit)
+}
+
+// SAFETY: `power` must be less than 32.
+public fun mulMontGather5Amm(r: AsChunksMut<Limb>, a: AsChunks<Limb>, table: AsChunks<Limb>, n: AsChunks<Limb>, n0: N0, power: Window, maybeAdxBmi1Bmi2: Triple<Adx, Bmi1, Bmi2>?): Result<Unit, LimbSliceError> {
+    val numLimbs = when (val tryResult = checkCommonWithN(r.asRef(), table, n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
+    val a1 = a.asFlattened()
+    if (a1.size != numLimbs.get()) {
+        return Result.Err<Unit, LimbSliceError>(LimbSliceError.lenMismatch(LenMismatchError.new(a1.size)))
+    }
+    val r1 = r.asFlattenedMut()
+    val r2 = r1.asMutPtr()
+    val a2 = a1.asPtr()
+    val table1 = table.asFlattened()
+    val table2 = table1.asPtr()
+    val n1 = n.asFlattened()
+    val n2 = n1.asPtr()
+    // SAFETY: We cannot assert that `power` is in range because it is secret.
+    // Note: Create a `Window5` type that is guaranteed to be in range.
+    if (maybeAdxBmi1Bmi2 != null) {
+        bnMulx4xMontGather5(r2, a2, table2, n2, n0, numLimbs, power)
+    } else {
+        bnMul4xMontGather5(r2, a2, table2, n2, n0, numLimbs, power)
+    }
+    return Result.Ok<Unit, LimbSliceError>(Unit)
+}
+
+// SAFETY: `power` must be less than 32.
+public fun power5Amm(inOut: AsChunksMut<Limb>, table: AsChunks<Limb>, n: AsChunks<Limb>, n0: N0, power: Window, maybeAdxBmi1Bmi2: Triple<Adx, Bmi1, Bmi2>?): Result<Unit, LimbSliceError> {
+    val numLimbs = when (val tryResult = checkCommonWithN(inOut.asRef(), table, n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
+    val inOut1 = inOut.asFlattenedMut()
+    val r = inOut1.asMutPtr()
+    val a = inOut1.asPtr()
+    val table1 = table.asFlattened()
+    val table2 = table1.asPtr()
+    val n1 = n.asFlattened()
+    val n2 = n1.asPtr()
+    // SAFETY: We cannot assert that `power` is in range because it is secret.
+    // Note: Create a `Window5` type that is guaranteed to be in range.
+    if (maybeAdxBmi1Bmi2 != null) {
+        bnPowerx5(r, a, table2, n2, n0, numLimbs, power)
+    } else {
+        bnPower5Nohw(r, a, table2, n2, n0, numLimbs, power)
+    }
+    return Result.Ok<Unit, LimbSliceError>(Unit)
+}
+
+// Helps the compiler will be able to hoist all of these checks out of the
+// loops in the caller. Try to help the compiler by doing the checks
+// consistently in each function and also by inlining this function and all the
+// callers.
+internal fun checkCommon(a: AsChunks<Limb>, table: AsChunks<Limb>): Result<NonZeroUsize, LimbSliceError> {
+    check((table.asPtr().rawAddress.toInt()) % 16 == 0)
+    // According to BoringSSL.
+    val a1 = a.asFlattened()
+    val table1 = table.asFlattened()
+    val numLimbs = when (val tryResult = NonZeroUsize.new(a1.size).okOrElse({ LimbSliceError.tooShort(a1.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZeroUsize, LimbSliceError>(tryResult.errValue()) }
+    if (numLimbs.get() > MAX_LIMBS) {
+        return Result.Err<NonZeroUsize, LimbSliceError>(LimbSliceError.tooLong(a1.size))
+    }
+    if (numLimbs.get() * 32 != table1.size) {
+        return Result.Err<NonZeroUsize, LimbSliceError>(LimbSliceError.lenMismatch(LenMismatchError.new(table1.size)))
+    }
+    return Result.Ok<NonZeroUsize, LimbSliceError>(numLimbs)
+}
+
+internal fun checkCommonWithN(a: AsChunks<Limb>, table: AsChunks<Limb>, n: AsChunks<Limb>): Result<NonZeroUsize, LimbSliceError> {
+    // Choose `a` instead of `n` so that every function starts with
+    // `checkCommon` passing the exact same arguments, so that the compiler
+    // can easily de-dupe the checks.
+    val numLimbs = when (val tryResult = checkCommon(a, table)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZeroUsize, LimbSliceError>(tryResult.errValue()) }
+    val n1 = n.asFlattened()
+    if (n1.size != numLimbs.get()) {
+        return Result.Err<NonZeroUsize, LimbSliceError>(LimbSliceError.lenMismatch(LenMismatchError.new(n1.size)))
+    }
+    return Result.Ok<NonZeroUsize, LimbSliceError>(numLimbs)
+}
