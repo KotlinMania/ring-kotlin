@@ -20,10 +20,10 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.ops.range.Range
-import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.untrusted.Input
 import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // PKCS#8 is specified in [RFC 5958].
 //
@@ -121,7 +121,7 @@ public open class Template internal constructor(
  *
  * [RFC 5958]: https://tools.ietf.org/html/rfc5958
  */
-public fun unwrapKey(template: Template, version: Version, input: Input): Result<Pair<Input, Input?>, KeyRejected> = unwrapKey(template.algIdValue(), version, input)
+public fun unwrapKey(template: Template, version: Version, input: Input): RustResult<Pair<Input, Input?>, KeyRejected> = unwrapKey(template.algIdValue(), version, input)
 
 /**
  * Parses an unencrypted PKCS#8 private key, verifies that it is the right type
@@ -135,23 +135,23 @@ public fun unwrapKey(template: Template, version: Version, input: Input): Result
  *
  * [RFC 5958]: https://tools.ietf.org/html/rfc5958
  */
-public fun unwrapKey(algId: Input, version: Version, input: Input): Result<Pair<Input, Input?>, KeyRejected> =
+public fun unwrapKey(algId: Input, version: Version, input: Input): RustResult<Pair<Input, Input?>, KeyRejected> =
     input.readAll(KeyRejected.invalidEncoding(), { input1 ->
         nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, KeyRejected.invalidEncoding(), { input2: Reader -> unwrapKey(algId, version, input2) })
     })
 
-internal fun unwrapKey(algId: Input, version: Version, input: Reader): Result<Pair<Input, Input?>, KeyRejected> {
-    val actualVersion = when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResult<Pair<Input, Input?>, KeyRejected> {
+    val actualVersion = when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
     // Do things in a specific order to return more useful errors:
     // 1. Check for completely unsupported version.
     // 2. Check for algorithm mismatch.
     // 3. Check for algorithm-specific version mismatch.
     if (actualVersion > 1u.toUByte()) {
-        return Result.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.versionNotSupported())
+        return RustResult.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.versionNotSupported())
     }
-    val actualAlgId = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.Sequence).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+    val actualAlgId = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.Sequence).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
     if (actualAlgId.asSliceLessSafe() != algId.asSliceLessSafe()) {
-        return Result.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.wrongAlgorithm())
+        return RustResult.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.wrongAlgorithm())
     }
     val publicKeyOptions =
         run {
@@ -168,16 +168,16 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): Result<Pa
                     options1
                 }
                 else -> {
-                    return Result.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.versionNotSupported())
+                    return RustResult.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.versionNotSupported())
                 }
             }
         }
-    val privateKey = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.OctetString).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+    val privateKey = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.OctetString).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
     // Ignore any attributes that are present.
     if (input.peek(io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0.into())) {
         when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
-            is Result.Ok<*, *> -> tryResult.okValue()
-            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
         }
     }
     val publicKey1 =
@@ -185,7 +185,7 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): Result<Pa
             val options2 = publicKeyOptions
             val INCORRECT_LEGACY: io.github.kotlinmania.ring.io.der.Tag = io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed1
             if (input.atEnd()) {
-                return Result.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.publicKeyIsMissing())
+                return RustResult.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.publicKeyIsMissing())
             }
             val result =
                 if (options2.acceptLegacyEd25519PublicKeyTag && input.peek(INCORRECT_LEGACY.into())) {
@@ -193,12 +193,12 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): Result<Pa
                 } else {
                     bitStringTaggedWithNoUnusedBits(io.github.kotlinmania.ring.io.der.Tag.ContextSpecific1, input)
                 }
-            val publicKey = when (val tryResult = result.mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+            val publicKey = when (val tryResult = result.mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
             publicKey
         } else {
             null
         }
-    return Result.Ok<Pair<Input, Input?>, KeyRejected>(Pair(privateKey, publicKey1))
+    return RustResult.Ok<Pair<Input, Input?>, KeyRejected>(Pair(privateKey, publicKey1))
 }
 
 /**

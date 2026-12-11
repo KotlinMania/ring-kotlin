@@ -19,7 +19,7 @@ import io.github.kotlinmania.untrusted.Input
  * Whether the given limbs are even.
  */
 public fun limbsRejectEvenLeakBit(limbs: List<Limb>): Result<Unit, Unspecified> {
-    val bottom = when (val tryResult = (limbs.first()?.let { Result.Ok<Limb, Unspecified>(it) } ?: Result.Err<Limb, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val bottom = when (val tryResult = (limbs.firstOrNull()?.let { Result.Ok<Limb, Unspecified>(it) } ?: Result.Err<Limb, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
     if (limbIsZero(bottom and 1).leak()) {
         return Result.Err<Unit, Unspecified>(Unspecified())
     }

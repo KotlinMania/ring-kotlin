@@ -11,8 +11,8 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.polyfill.u64FromUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU64Saturated
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugTupleNew
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -89,7 +89,7 @@ public open class Aad<A>(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugTupleNew(f, "Aad").field(this.value).finish()
+            DebugTuple(f, "Aad").field(this.value).finish()
             Result.Ok<Unit, Error>(Unit)
         }
 

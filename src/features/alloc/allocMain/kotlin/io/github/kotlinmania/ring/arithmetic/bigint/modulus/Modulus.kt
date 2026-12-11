@@ -128,7 +128,7 @@ public open class Modulus<M>(
             check(leadingZeroBitsInM < LIMB_BITS)
             // Correct out to 2**(lg m) (mod m). `limbsNegativeOdd` flipped
             // all the leading zero bits to ones. Flip them back.
-            out.lastMut()!! = out.lastMut()!! and ((0.inv()) shr leadingZeroBitsInM)
+            out.lastOrNull()!! = out.lastOrNull()!! and ((0.inv()) shr leadingZeroBitsInM)
             // Now we have out == 2**(lg m) (mod m). Keep doubling until we get
             // to 2**r (mod m).
             for (unused in 0 until leadingZeroBitsInM) {

@@ -36,13 +36,13 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.splitAtMut
-import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 public fun interface FnCallback {
     public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr)
@@ -88,7 +88,7 @@ internal fun elemAddTest(ops: PublicScalarOps, testFile: File) {
         var actualSum1 = b
         q.addAssign(actualSum1, a)
         assertLimbsAreEqual(cops, actualSum1.limbs, expectedSum.limbs)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -109,7 +109,7 @@ internal fun elemSubTest(ops: CommonOps, elemSub: FnCallback, testFile: File) {
             elemSub(actualDifference1.limbs.asMutPtr(), r.limbs.asPtr(), a.limbs.asPtr())
         }
         assertLimbsAreEqual(ops, actualDifference1.limbs, b.limbs)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -124,7 +124,7 @@ internal fun elemDivBy2Test(ops: CommonOps, elemDivBy2: FnCallback1, testFile: F
             elemDivBy2(actualResult.limbs.asMutPtr(), a.limbs.asPtr())
         }
         assertLimbsAreEqual(ops, actualResult.limbs, r.limbs)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -148,7 +148,7 @@ internal fun elemNegTest(ops: CommonOps, elemNeg: FnCallback1, testFile: File) {
             }
             assertLimbsAreEqual(ops, actualResult1.limbs, a.limbs)
         }
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -161,7 +161,7 @@ internal fun elemMulTest(ops: CommonOps, testFile: File) {
         val r = consumeElem(q, testCase, "r")
         q.elemMul(a, b)
         assertLimbsAreEqual(ops, a.limbs, r.limbs)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -176,7 +176,7 @@ internal fun scalarMulTest(ops: ScalarOps, testFile: File) {
         val expectedResult = consumeScalar(n, testCase, "r")
         val actualResult = ops.scalarProduct(a, b, cpu)
         assertLimbsAreEqual(cops, actualResult.limbs, expectedResult.limbs)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -202,7 +202,7 @@ internal fun scalarSquareTest(ops: ScalarOps, sqrRep: FnCallback2, testFile: Fil
             val actualResult1 = ops.scalarProduct(a, a, cpu1)
             assertLimbsAreEqual(cops, actualResult1.limbs, expectedResult.limbs)
         }
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -215,7 +215,7 @@ internal fun pointSumTest(ops: PrivateKeyOps, testFile: File) {
         val rExpected: TestPoint<R> = consumePoint(ops, testCase, "r")
         val rActual = ops.pointSum(a, b, cpu)
         assertPointActualEqualsExpected(ops, rActual, rExpected)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -231,7 +231,7 @@ internal fun pointSumMixedTest(ops: PrivateKeyOps, pointAddAffine: FnCallback, t
             pointAddAffine(rActual.xyz.asMutPtr(), a.xyz.asPtr(), b.xy.asPtr())
         }
         assertPointActualEqualsExpected(ops, rActual, rExpected)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -245,7 +245,7 @@ internal fun pointDoubleTest(ops: PrivateKeyOps, pointDouble: FnCallback1, testF
             pointDouble(rActual.xyz.asMutPtr(), a.xyz.asPtr())
         }
         assertPointActualEqualsExpected(ops, rActual, rExpected)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -267,7 +267,7 @@ internal fun pointMulSerializedTest(privOps: PrivateKeyOps, pubOps: PublicKeyOps
             bigEndianAffineFromJacobian(privOps, q, x, y, product).expect("successful encoding")
         }
         check(expectedResult == actualResult)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 
@@ -280,7 +280,7 @@ public fun pointMulBaseTests(ops: PrivateKeyOps, f: (Scalar, Features) -> Point,
         val expectedResult: TestPoint<Unencoded> = consumePoint(ops, testCase, "r")
         val actualResult = f(gScalar, cpu)
         assertPointActualEqualsExpected(ops, actualResult, expectedResult)
-        Result.Ok<Unit, Unspecified>(Unit)
+        RustResult.Ok<Unit, Unspecified>(Unit)
     })
 }
 

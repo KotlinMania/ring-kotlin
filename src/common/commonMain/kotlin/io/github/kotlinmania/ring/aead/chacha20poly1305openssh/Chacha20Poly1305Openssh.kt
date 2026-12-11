@@ -126,7 +126,7 @@ public open class OpeningKey(
         }
         // Won't panic because the length was checked above.
         val afterPacketLength1 = ciphertextInPlaintextOut.subList(PACKET_LENGTH_LEN, ciphertextInPlaintextOut.size)
-        this.key.k2.encrypt(counter, afterPacketLength1.into(), cpu)
+        this.key.k2.encrypt(counter, Overlapping.from(afterPacketLength1), cpu)
         return Result.Ok<List<UByte>, Unspecified>(afterPacketLength1)
     }
 

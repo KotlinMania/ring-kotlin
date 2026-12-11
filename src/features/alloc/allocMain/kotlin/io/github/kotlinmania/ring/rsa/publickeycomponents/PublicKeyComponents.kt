@@ -2,8 +2,8 @@
 package io.github.kotlinmania.ring.rsa.publickeycomponents
 
 import io.github.kotlinmania.ring.rsa.publickey.PublicKey
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.builders.debugStructNew
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -25,7 +25,7 @@ public open class PublicKeyComponents<B>(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
-            debugStructNew(f, "PublicKeyComponents")
+            DebugStruct(f, "PublicKeyComponents")
                 .field("n", this.n)
                 .field("e", this.e)
                 .finish()

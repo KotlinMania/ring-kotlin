@@ -103,7 +103,7 @@ public sealed class KeyBytes {
 // the FFI.
 public fun Counter.Companion.one(nonce: Nonce): Counter {
     val value = UByteArray(BLOCK_LEN) { 0u.toUByte() }
-    run { val dstTmp0 = value; val srcTmp0 = nonce.asRef(); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+    nonce.asRef().copyInto(value, destinationOffset = 0)
     value[BLOCK_LEN - 1] = 1u.toUByte()
     return Counter(value)
 }
@@ -123,8 +123,8 @@ public fun Counter.incrementByLessSafe(incrementBy: NonZeroU32) {
     val c3 = sliceVal[sliceVal.size - 1]
     val oldValue: UInt =
         run {
-            val bytesTmp1 = ubyteArrayOf(c0, c1, c2, c3)
-            ((bytesTmp1[0].toUInt() shl 24) or (bytesTmp1[1].toUInt() shl 16) or (bytesTmp1[2].toUInt() shl 8) or bytesTmp1[3].toUInt())
+            val bytesTmp0 = ubyteArrayOf(c0, c1, c2, c3)
+            ((bytesTmp0[0].toUInt() shl 24) or (bytesTmp0[1].toUInt() shl 16) or (bytesTmp0[2].toUInt() shl 8) or bytesTmp0[3].toUInt())
         }
     val newValue = oldValue.wrappingAdd(incrementBy.get().toUInt())
     ubyteArrayOf(c0, c1, c2, c3) = UInt.toBeBytes(newValue)
