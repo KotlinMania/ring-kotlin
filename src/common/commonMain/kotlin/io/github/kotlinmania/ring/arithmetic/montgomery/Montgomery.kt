@@ -27,7 +27,7 @@ import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
 public fun interface FnCallback {
-    public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: ConstPtr, len: NonZeroSizeT)
+    public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: N0, len: NonZeroSizeT)
 }
 
 // Indicates that the element is not encoded; there is no *R* factor

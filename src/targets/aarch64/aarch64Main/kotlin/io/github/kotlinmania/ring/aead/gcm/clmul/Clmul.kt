@@ -8,10 +8,9 @@ import io.github.kotlinmania.ring.aead.gcm.ffi.HTable
 import io.github.kotlinmania.ring.aead.gcm.ffi.KeyValue
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
 import io.github.kotlinmania.ring.cpu.arm.PMull
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 public fun interface FnCallback {
-    public operator fun invoke(hTable: HTable, arg1: ConstPtr)
+    public operator fun invoke(hTable: HTable, arg1: ULongArray)
 }
 
 public typealias RequiredCpuFeatures = PMull

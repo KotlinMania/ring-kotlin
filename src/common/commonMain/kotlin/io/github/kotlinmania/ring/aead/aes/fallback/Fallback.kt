@@ -24,7 +24,7 @@ public fun interface FnCallback {
 }
 
 public fun interface FnCallback1 {
-    public operator fun invoke(arg0: ConstPtr, arg1: MutPtr, arg2: ConstPtr)
+    public operator fun invoke(arg0: Block, arg1: MutPtr, arg2: AesKey)
 }
 
 public open class Key(

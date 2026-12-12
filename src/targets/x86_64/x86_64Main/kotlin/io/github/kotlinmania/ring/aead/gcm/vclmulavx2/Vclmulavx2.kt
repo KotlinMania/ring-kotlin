@@ -14,7 +14,7 @@ import io.github.kotlinmania.ring.polyfill.slice.aschunks.AsChunks
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 public fun interface FnCallback {
-    public operator fun invoke(hTable: HTable, arg1: ConstPtr)
+    public operator fun invoke(hTable: HTable, arg1: ULongArray)
 }
 
 public open class Key(

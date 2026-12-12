@@ -18,7 +18,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
 public fun interface FnCallback {
-    public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: ConstPtr, len: NonZeroSizeT)
+    public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: N0, len: NonZeroSizeT)
 }
 
 public val MAX_LIMBS_ADDRESSES_MEMORY_SAFETY_ISSUES: Unit =
