@@ -3,7 +3,6 @@
 
 package io.github.kotlinmania.ring.tests.aeadtests
 
-import io.github.kotlinmania.ring.Error
 import io.github.kotlinmania.ring.aead.Aad
 import io.github.kotlinmania.ring.aead.BoundKey
 import io.github.kotlinmania.ring.aead.NonceSequence
@@ -22,6 +21,7 @@ import io.github.kotlinmania.ring.aead.nonce.NONCE_LEN
 import io.github.kotlinmania.ring.aead.nonce.Nonce
 import io.github.kotlinmania.ring.aead.unboundkey.UnboundKey
 import io.github.kotlinmania.ring.deprecatedtest.testFile
+import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.testutil.File
 import io.github.kotlinmania.ring.testutil.compileTimeAssertClone
 import io.github.kotlinmania.ring.testutil.compileTimeAssertCopy
@@ -252,7 +252,7 @@ internal fun testAead(aeadAlg: Algorithm, f: (Algorithm, KnownAnswerTestCase) ->
                     check(run {
                         val matchVal1 = Nonce.tryAssumeUniqueForKey(nonce)
                         when {
-                            matchVal1 is Result.Err && matchVal1.errValue() == Error.Unspecified -> true
+                            matchVal1 is Result.Err && matchVal1.errValue() == Unspecified -> true
                             else -> false
                         }
                     })
@@ -461,7 +461,7 @@ public open class OneNonceSequence(public var value: Nonce?) : NonceSequence {
         }
 
     public override fun advance(): Result<Nonce, Unspecified> {
-        return ((this.value.also { this.value = null })?.let { Result.Ok<Nonce, Unspecified>(it) } ?: Result.Err<Nonce, Unspecified>(Error.Unspecified))
+        return ((this.value.also { this.value = null })?.let { Result.Ok<Nonce, Unspecified>(it) } ?: Result.Err<Nonce, Unspecified>(Unspecified))
     }
 
     public companion object {

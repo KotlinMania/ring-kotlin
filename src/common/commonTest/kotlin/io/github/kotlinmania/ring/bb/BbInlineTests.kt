@@ -5,6 +5,7 @@ package io.github.kotlinmania.ring.bb
 import io.github.kotlinmania.ring.bb.boolmask.BoolMask
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.rand.SystemRandom
+import io.github.kotlinmania.ring.rand.asMutBytes
 import io.github.kotlinmania.ring.rand.generate
 import io.github.kotlinmania.rustlang.core.result.Result
 
@@ -20,10 +21,10 @@ public class BbInlineTests {
     public fun constantTimeConditionalMemcpy(): Result<Unit, Unspecified> {
         val rng = SystemRandom.new()
         for (unused in 0 until 100) {
-            val out = when (val tryResult = generate<UByteArray>(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
-            val input = when (val tryResult = generate<UByteArray>(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
+            val out = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
+            val input = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
             // Mask to 16 bits to make zero more likely than it would otherwise be.
-            val b = (when (val tryResult = generate<UByteArray>(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()[0] and 0x0f) == 0
+            val b = (when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()[0] and 0x0f) == 0
             val refIn = input
             val refOut =
                 if (b) {
@@ -46,10 +47,10 @@ public class BbInlineTests {
     public fun constantTimeConditionalMemxor(): Result<Unit, Unspecified> {
         val rng = SystemRandom.new()
         for (unused in 0 until 256) {
-            val out = when (val tryResult = generate<UByteArray>(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
-            val input = when (val tryResult = generate<UByteArray>(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
+            val out = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
+            val input = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
             // Mask to 16 bits to make zero more likely than it would otherwise be.
-            val b = (when (val tryResult = generate<UByteArray>(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()[0] and 0x0f) != 0
+            val b = (when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()[0] and 0x0f) != 0
             val refIn = input
             val refOut = out
             if (b) {

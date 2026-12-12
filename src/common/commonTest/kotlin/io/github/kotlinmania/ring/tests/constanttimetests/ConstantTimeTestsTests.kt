@@ -3,8 +3,8 @@
 
 package io.github.kotlinmania.ring.tests.constanttimetests
 
-import io.github.kotlinmania.ring.Error
 import io.github.kotlinmania.ring.bb.verifySlicesAreEqual
+import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.rand.SystemRandom
 import io.github.kotlinmania.ring.rand.generate
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -18,7 +18,7 @@ public class ConstantTimeTestsTests {
             val copy = initial
             for (len in 0 until copy.size) {
                 // Not equal because the lengths do not match.
-                check((verifySlicesAreEqual(initial.asList(), ((copy).sliceArray(0 until len)).asList())).rustEquals(Result.Err<Unit, Unspecified>(Error.Unspecified)))
+                check((verifySlicesAreEqual(initial.asList(), ((copy).sliceArray(0 until len)).asList())).rustEquals(Result.Err<Unit, Unspecified>(Unspecified)))
                 // Equal lengths and equal contents.
                 check((verifySlicesAreEqual(((initial).sliceArray(0 until len)).asList(), ((copy).sliceArray(0 until len)).asList())).rustEquals(Result.Ok<Unit, Unspecified>(Unit)))
             }
@@ -36,7 +36,7 @@ public class ConstantTimeTestsTests {
                     val b = ((copy1).sliceArray(0 until len1))
                     val expectedResult = if (i < len1) {
                         // The flipped bit is within `b` so `a` and `b` are not equal.
-                        Result.Err(Error.Unspecified)
+                        Result.Err(Unspecified)
                     } else {
                         // The flipped bit is outside of `b` so `a` and `b` are equal.
                         Result.Ok(Unit)

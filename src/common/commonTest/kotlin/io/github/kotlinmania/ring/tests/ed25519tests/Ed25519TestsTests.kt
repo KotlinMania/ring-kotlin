@@ -1,11 +1,12 @@
 // port-lint: tests tests/ed25519_tests.rs
 package io.github.kotlinmania.ring.tests.ed25519tests
 
-import io.github.kotlinmania.ring.Error
 import io.github.kotlinmania.ring.deprecatedtest.FixedSliceRandom
 import io.github.kotlinmania.ring.deprecatedtest.testFile
 import io.github.kotlinmania.ring.ec.curve25519.ed25519.signing.Ed25519KeyPair
 import io.github.kotlinmania.ring.ec.curve25519.ed25519.verification.ED25519
+import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
+import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.rand.SystemRandom
 import io.github.kotlinmania.ring.signature.KeyPair
 import io.github.kotlinmania.ring.signature.UnparsedPublicKey
@@ -130,7 +131,7 @@ public class Ed25519TestsTests {
             testSignatureVerification(publicKey, msg, expectedSig, Result.Ok<Unit, Any?>(Unit))
             var tamperedSig = expectedSig
             tamperedSig[0] = tamperedSig[0] xor 1
-            testSignatureVerification(publicKey, msg, tamperedSig, Result.Err(Error.Unspecified))
+            testSignatureVerification(publicKey, msg, tamperedSig, Result.Err(Unspecified))
             Result.Ok<Unit, Any?>(Unit)
         })
     }
@@ -147,7 +148,7 @@ public class Ed25519TestsTests {
             val sig = testCase.consumeBytes("SIG")
             val expectedResult = when (val matchVal = testCase.consumeString("Result")) {
                 "P" -> Result.Ok<Unit, Any?>(Unit)
-                "F" -> Result.Err(Error.Unspecified)
+                "F" -> Result.Err(Unspecified)
                 else -> {
                     val s = matchVal
                     error("$s is not a valid result")
