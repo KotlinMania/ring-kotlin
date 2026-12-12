@@ -9,6 +9,10 @@
 extern "C" {
 #endif
 
+void ringAeadChacha20poly1305IntegratedX8664mainSealExternChacha20Poly1305SealAvx2(void* outCiphertext, void* plaintext, uint64_t plaintextLen, void* ad, uint64_t adLen, void* data);
+void ringAeadChacha20poly1305IntegratedX8664mainSealExternChacha20Poly1305SealSse41(void* outCiphertext, void* plaintext, uint64_t plaintextLen, void* ad, uint64_t adLen, void* data);
+void ringAeadChacha20poly1305IntegratedX8664mainOpenExternChacha20Poly1305OpenAvx2(void* outPlaintext, void* ciphertext, uint64_t plaintextLen, void* ad, uint64_t adLen, void* data);
+void ringAeadChacha20poly1305IntegratedX8664mainOpenExternChacha20Poly1305OpenSse41(void* outPlaintext, void* ciphertext, uint64_t plaintextLen, void* ad, uint64_t adLen, void* data);
 
 #ifdef __cplusplus
 }

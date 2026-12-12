@@ -11,6 +11,7 @@ import io.github.kotlinmania.ring.aead.aes.hw.Key
 import io.github.kotlinmania.ring.aead.aesgcm.openFinish
 import io.github.kotlinmania.ring.aead.aesgcm.sealFinish
 import io.github.kotlinmania.ring.aead.gcm.Context
+import io.github.kotlinmania.ring.aead.gcm.ffi.HTable
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
 import io.github.kotlinmania.ring.aead.gcm.inner
 import io.github.kotlinmania.ring.aead.gcm.updateBlocks
@@ -37,7 +38,7 @@ import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
 
 public fun seal(aesKey: Key, gcmKey: io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key, ctr: Counter, tagIv: Iv, aad: Aad<List<UByte>>, inOut: MutableList<UByte>): Result<Tag, Unspecified> {
-    fun aesniGcmEncrypt(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: ConstPtr, xi: Xi): SizeT = sealExternAesniGcmEncrypt(input, output, len, key, ivec, htable, xi)
+    fun aesniGcmEncrypt(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi): SizeT = sealExternAesniGcmEncrypt(input, output, len, key, ivec, htable, xi)
     val auth = when (val tryResult = Context.new(gcmKey, aad, inOut.size)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
     val (htable, xi) = auth.inner()
     val processed = aesniGcmEncrypt(inOut.asPtr(), inOut.asMutPtr(), inOut.size.toULong(), aesKey.innerLessSafe(), ctr, htable, xi)
@@ -61,7 +62,7 @@ public fun seal(aesKey: Key, gcmKey: io.github.kotlinmania.ring.aead.gcm.clmulav
 }
 
 public fun open(aesKey: Key, gcmKey: io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key, ctr: Counter, tagIv: Iv, aad: Aad<List<UByte>>, inOutSlice: MutableList<UByte>, src: RangeFrom<Int>): Result<Tag, Unspecified> {
-    fun aesniGcmDecrypt(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: ConstPtr, xi: Xi): SizeT = openExternAesniGcmDecrypt(input, output, len, key, ivec, htable, xi)
+    fun aesniGcmDecrypt(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi): SizeT = openExternAesniGcmDecrypt(input, output, len, key, ivec, htable, xi)
     val inOut = when (val tryResult = Overlapping.new(inOutSlice, src.clone()).mapErr({ erase<IndexError>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
     val auth = when (val tryResult = Context.new(gcmKey, aad, inOut.len())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
     val processed =

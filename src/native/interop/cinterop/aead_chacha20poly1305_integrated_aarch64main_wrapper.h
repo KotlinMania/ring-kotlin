@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+void ringAeadChacha20poly1305IntegratedAarch64mainSealExternChacha20Poly1305Seal(void* outCiphertext, void* plaintext, uint64_t plaintextLen, void* ad, uint64_t adLen, void* data);
+void ringAeadChacha20poly1305IntegratedAarch64mainOpenExternChacha20Poly1305Open(void* outPlaintext, void* ciphertext, uint64_t plaintextLen, void* ad, uint64_t adLen, void* data);
 
 #ifdef __cplusplus
 }

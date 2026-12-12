@@ -21,7 +21,6 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // Elliptic curve operations on the birationally equivalent curves Curve25519
@@ -143,6 +142,36 @@ public open class ExtPoint internal constructor(
     }
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<ExtPoint> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "ExtPoint",
+                    fields = listOf(
+                        FieldSpec("x", Elem.typeLayout<T>().sizeBytes, 8L),
+                        FieldSpec("y", Elem.typeLayout<T>().sizeBytes, 8L),
+                        FieldSpec("z", Elem.typeLayout<T>().sizeBytes, 8L),
+                        FieldSpec("t", Elem.typeLayout<T>().sizeBytes, 8L),
+                    ),
+                    repr = ReprKind.C,
+                ),
+                { addr ->
+                    ExtPoint(
+                        (Elem.typeLayout<T>()).readNative(addr),
+                        (Elem.typeLayout<T>()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("y")),
+                        (Elem.typeLayout<T>()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("z")),
+                        (Elem.typeLayout<T>()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("t")),
+                    )
+                },
+                { addr, value ->
+                    (Elem.typeLayout<T>()).writeNative(addr, value.x)
+                    (Elem.typeLayout<T>()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("y"), value.y)
+                    (Elem.typeLayout<T>()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("z"), value.z)
+                    (Elem.typeLayout<T>()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("t"), value.t)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<ExtPoint> = TYPE_LAYOUT
+
         public operator fun invoke(
             x: Elem<T>,
             y: Elem<T>,
@@ -190,6 +219,33 @@ public open class Point internal constructor(
     public open fun intoEncodedPoint(cpuFeatures: Features): EncodedPoint = encodePoint(this.x, this.y, this.z, cpuFeatures)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Point> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Point",
+                    fields = listOf(
+                        FieldSpec("x", Elem.typeLayout<T>().sizeBytes, 8L),
+                        FieldSpec("y", Elem.typeLayout<T>().sizeBytes, 8L),
+                        FieldSpec("z", Elem.typeLayout<T>().sizeBytes, 8L),
+                    ),
+                    repr = ReprKind.C,
+                ),
+                { addr ->
+                    Point(
+                        (Elem.typeLayout<T>()).readNative(addr),
+                        (Elem.typeLayout<T>()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("y")),
+                        (Elem.typeLayout<T>()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("z")),
+                    )
+                },
+                { addr, value ->
+                    (Elem.typeLayout<T>()).writeNative(addr, value.x)
+                    (Elem.typeLayout<T>()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("y"), value.y)
+                    (Elem.typeLayout<T>()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("z"), value.z)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Point> = TYPE_LAYOUT
+
         public operator fun invoke(
             x: Elem<T>,
             y: Elem<T>,
@@ -232,15 +288,15 @@ public fun hasFe25519Adx(cpu: Features): Boolean =
         }
     }
 
-public expect fun x25519FeInvert(out: Elem<T>, z: ConstPtr)
+public expect fun x25519FeInvert(out: Elem<T>, z: Elem<T>)
 
-public expect fun x25519FeIsnegative(elem: ConstPtr): UByte
+public expect fun x25519FeIsnegative(elem: Elem<T>): UByte
 
-public expect fun x25519FeMulTtt(h: Elem<T>, f: ConstPtr, g: ConstPtr)
+public expect fun x25519FeMulTtt(h: Elem<T>, f: Elem<T>, g: Elem<T>)
 
 public expect fun x25519FeNeg(f: Elem<T>)
 
-public expect fun x25519FeTobytes(bytes: EncodedPoint, elem: ConstPtr)
+public expect fun x25519FeTobytes(bytes: EncodedPoint, elem: Elem<T>)
 
 public expect fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result
 

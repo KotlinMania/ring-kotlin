@@ -7,6 +7,7 @@ import io.github.kotlinmania.ring.aead.aes.ffi.AesKey
 import io.github.kotlinmania.ring.aead.aes.ffi.Counter
 import io.github.kotlinmania.ring.aead.aes.hw.Key
 import io.github.kotlinmania.ring.aead.gcm.Context
+import io.github.kotlinmania.ring.aead.gcm.ffi.HTable
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
 import io.github.kotlinmania.ring.aead.gcm.inner
 import io.github.kotlinmania.ring.bits.BitLength
@@ -29,7 +30,7 @@ public fun sealWhole(aesKey: Key, auth: Context<io.github.kotlinmania.ring.aead.
     when (val matchVal = wholeBlockBitsU64.tryInto()) {
         is RustResult.Ok -> {
             val wholeBlockBits1 = matchVal.okValue()
-            fun aesGcmEncKernel(input: ConstPtr, inBits: BitLength<NonZeroU64>, output: MutPtr, xi: Xi, ivec: Counter, key: AesKey, htable: ConstPtr) = sealWholeExternAesGcmEncKernel(input, inBits, output, xi, ivec, key, htable)
+            fun aesGcmEncKernel(input: ConstPtr, inBits: BitLength<NonZeroU64>, output: MutPtr, xi: Xi, ivec: Counter, key: AesKey, htable: HTable) = sealWholeExternAesGcmEncKernel(input, inBits, output, xi, ivec, key, htable)
             val (htable, xi) = auth.inner()
             aesGcmEncKernel(inOut.asPtr(), wholeBlockBits1, inOut.asMutPtr(), xi, ctr, aesKey.innerLessSafe(), htable)
         }
@@ -46,7 +47,7 @@ public fun openWhole(aesKey: Key, auth: Context<io.github.kotlinmania.ring.aead.
         when (val matchVal = wholeBlockBitsU64.tryInto()) {
             is RustResult.Ok -> {
                 val wholeBlockBits1 = matchVal.okValue()
-                fun aesGcmDecKernel(input1: ConstPtr, inBits: BitLength<NonZeroU64>, output1: MutPtr, xi: Xi, ivec: Counter, key: AesKey, htable: ConstPtr) = openWholeExternAesGcmDecKernel(input1, inBits, output1, xi, ivec, key, htable)
+                fun aesGcmDecKernel(input1: ConstPtr, inBits: BitLength<NonZeroU64>, output1: MutPtr, xi: Xi, ivec: Counter, key: AesKey, htable: HTable) = openWholeExternAesGcmDecKernel(input1, inBits, output1, xi, ivec, key, htable)
                 val (htable, xi) = auth.inner()
                 aesGcmDecKernel(input, wholeBlockBits1, output, xi, ctr, aesKey.innerLessSafe(), htable)
             }

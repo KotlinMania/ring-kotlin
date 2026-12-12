@@ -6,6 +6,7 @@ import io.github.kotlinmania.ring.aead.aes.ffi.AesKey
 import io.github.kotlinmania.ring.aead.aes.ffi.Counter
 import io.github.kotlinmania.ring.aead.aesgcm.vaesclmulavx2.cinterop.ringAeadAesgcmVaesclmulavx2X8664mainOpenWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2
 import io.github.kotlinmania.ring.aead.aesgcm.vaesclmulavx2.cinterop.ringAeadAesgcmVaesclmulavx2X8664mainSealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2
+import io.github.kotlinmania.ring.aead.gcm.ffi.HTable
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
 import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
@@ -21,7 +22,7 @@ import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toCPointer
 
-internal fun sealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: ConstPtr, xi: Xi) {
+internal fun sealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi) {
     val keyLayout = AesKey.typeLayout()
     val keySize = maxOf(1L, keyLayout.sizeBytes)
     val keyAlign = maxOf(1L, keyLayout.alignBytes)
@@ -31,6 +32,10 @@ internal fun sealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input: ConstPtr
     val ivecSize = maxOf(1L, ivecLayout.sizeBytes)
     val ivecAlign = maxOf(1L, ivecLayout.alignBytes)
     var ivecAddr = 0L
+    val htableLayout = HTable.typeLayout()
+    val htableSize = maxOf(1L, htableLayout.sizeBytes)
+    val htableAlign = maxOf(1L, htableLayout.alignBytes)
+    var htableAddr = 0L
     val xiValue = xi.value
     val xiLayout = PrimitiveArrayLayouts.uByteArray(xiValue.size)
     val xiSize = maxOf(1L, xiLayout.sizeBytes)
@@ -41,19 +46,22 @@ internal fun sealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input: ConstPtr
         keyLayout.writeNative(keyAddr, key)
         ivecAddr = kmAlloc(ivecSize, ivecAlign)
         ivecLayout.writeNative(ivecAddr, ivecValue)
+        htableAddr = kmAlloc(htableSize, htableAlign)
+        htableLayout.writeNative(htableAddr, htable)
         xiAddr = kmAlloc(xiSize, xiAlign)
         xiLayout.writeNative(xiAddr, xiValue)
-        ringAeadAesgcmVaesclmulavx2X8664mainSealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input.rawAddress.toCPointer<ByteVar>(), output.rawAddress.toCPointer<ByteVar>(), len, keyAddr.toCPointer<ByteVar>(), ivecAddr.toCPointer<ByteVar>(), htable.rawAddress.toCPointer<ByteVar>(), xiAddr.toCPointer<ByteVar>())
+        ringAeadAesgcmVaesclmulavx2X8664mainSealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input.rawAddress.toCPointer<ByteVar>(), output.rawAddress.toCPointer<ByteVar>(), len, keyAddr.toCPointer<ByteVar>(), ivecAddr.toCPointer<ByteVar>(), htableAddr.toCPointer<ByteVar>(), xiAddr.toCPointer<ByteVar>())
         val xiAfter = xiLayout.readNative(xiAddr)
         xi.value = xiAfter
     } finally {
         if (xiAddr != 0L) kmDealloc(xiAddr, xiSize, xiAlign)
+        if (htableAddr != 0L) kmDealloc(htableAddr, htableSize, htableAlign)
         if (ivecAddr != 0L) kmDealloc(ivecAddr, ivecSize, ivecAlign)
         if (keyAddr != 0L) kmDealloc(keyAddr, keySize, keyAlign)
     }
 }
 
-internal fun openWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: ConstPtr, xi: Xi) {
+internal fun openWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi) {
     val keyLayout = AesKey.typeLayout()
     val keySize = maxOf(1L, keyLayout.sizeBytes)
     val keyAlign = maxOf(1L, keyLayout.alignBytes)
@@ -63,6 +71,10 @@ internal fun openWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input: ConstPtr
     val ivecSize = maxOf(1L, ivecLayout.sizeBytes)
     val ivecAlign = maxOf(1L, ivecLayout.alignBytes)
     var ivecAddr = 0L
+    val htableLayout = HTable.typeLayout()
+    val htableSize = maxOf(1L, htableLayout.sizeBytes)
+    val htableAlign = maxOf(1L, htableLayout.alignBytes)
+    var htableAddr = 0L
     val xiValue = xi.value
     val xiLayout = PrimitiveArrayLayouts.uByteArray(xiValue.size)
     val xiSize = maxOf(1L, xiLayout.sizeBytes)
@@ -73,15 +85,18 @@ internal fun openWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input: ConstPtr
         keyLayout.writeNative(keyAddr, key)
         ivecAddr = kmAlloc(ivecSize, ivecAlign)
         ivecLayout.writeNative(ivecAddr, ivecValue)
+        htableAddr = kmAlloc(htableSize, htableAlign)
+        htableLayout.writeNative(htableAddr, htable)
         xiAddr = kmAlloc(xiSize, xiAlign)
         xiLayout.writeNative(xiAddr, xiValue)
-        ringAeadAesgcmVaesclmulavx2X8664mainOpenWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input.rawAddress.toCPointer<ByteVar>(), output.rawAddress.toCPointer<ByteVar>(), len, keyAddr.toCPointer<ByteVar>(), ivecAddr.toCPointer<ByteVar>(), htable.rawAddress.toCPointer<ByteVar>(), xiAddr.toCPointer<ByteVar>())
+        ringAeadAesgcmVaesclmulavx2X8664mainOpenWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input.rawAddress.toCPointer<ByteVar>(), output.rawAddress.toCPointer<ByteVar>(), len, keyAddr.toCPointer<ByteVar>(), ivecAddr.toCPointer<ByteVar>(), htableAddr.toCPointer<ByteVar>(), xiAddr.toCPointer<ByteVar>())
         val ivecAfter = ivecLayout.readNative(ivecAddr)
         ivec.value = ivecAfter
         val xiAfter = xiLayout.readNative(xiAddr)
         xi.value = xiAfter
     } finally {
         if (xiAddr != 0L) kmDealloc(xiAddr, xiSize, xiAlign)
+        if (htableAddr != 0L) kmDealloc(htableAddr, htableSize, htableAlign)
         if (ivecAddr != 0L) kmDealloc(ivecAddr, ivecSize, ivecAlign)
         if (keyAddr != 0L) kmDealloc(keyAddr, keySize, keyAlign)
     }

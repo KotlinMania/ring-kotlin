@@ -2,6 +2,8 @@
 
 package io.github.kotlinmania.ring.cpu.intel
 
+import io.github.kotlinmania.ring.cpu.intel.cinterop.ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternADXBMI2AVAILABLE
+import io.github.kotlinmania.ring.cpu.intel.cinterop.ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternAVX2AVAILABLE
 import io.github.kotlinmania.ring.cpu.intel.cinterop.ringCpuIntelX8664mainGetOrInitExternOpensslCpuidSetup
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
@@ -10,12 +12,13 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicU32
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toCPointer
+import kotlinx.cinterop.toLong
 
 internal val cpuidToCapsAndSetCFlagsExternAVX2_AVAILABLE: AtomicU32
-    get() = throw UnsupportedOperationException("Unsupported C ABI static bridge for cpuidToCapsAndSetCFlagsExternAVX2_AVAILABLE")
+    get() = AtomicU32.TYPE_LAYOUT.readNative((ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternAVX2AVAILABLE()?.toLong() ?: 0L).also { check(it != 0L) { "The C symbol ring_core_0_17_14__avx2_available is not linked" } })
 
 internal val cpuidToCapsAndSetCFlagsExternADX_BMI2_AVAILABLE: AtomicU32
-    get() = throw UnsupportedOperationException("Unsupported C ABI static bridge for cpuidToCapsAndSetCFlagsExternADX_BMI2_AVAILABLE")
+    get() = AtomicU32.TYPE_LAYOUT.readNative((ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternADXBMI2AVAILABLE()?.toLong() ?: 0L).also { check(it != 0L) { "The C symbol ring_core_0_17_14__adx_bmi2_available is not linked" } })
 
 internal fun getOrInitExternOpensslCpuidSetup(out: UIntArray) {
     val outLayout = PrimitiveArrayLayouts.uIntArray(out.size)

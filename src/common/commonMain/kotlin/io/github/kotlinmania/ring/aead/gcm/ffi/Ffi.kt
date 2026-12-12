@@ -133,6 +133,8 @@ public open class HTable internal constructor(
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable = HTable(fieldStorage, fieldLayout)
 
+        public fun typeLayout(): TypeLayout<HTable> = TransparentTypeLayout(AlignedTypeLayout(fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN), 16L), { ptr, layout -> HTable(ptr, layout) }, { it.htable })
+
         public fun new(init: NewInitCallback, value: KeyValue, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable {
             val r = HTable(htable = run { val repeatElem0 = U128(hi = 0uL, lo = 0uL); List(HTABLE_LEN) { repeatElem0 } }, fieldLayout = fixedListTypeLayout(U128.typeLayout(), (HTABLE_LEN).toInt()))
             init(r, value.value)
@@ -202,5 +204,7 @@ public open class Xi internal constructor(
         public operator fun invoke(value: Block, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()): Xi = Xi(value, fieldLayout)
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()): Xi = Xi(fieldStorage, fieldLayout)
+
+        public fun typeLayout(): TypeLayout<Xi> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN), { ptr, layout -> Xi(ptr, layout) }, { it.value })
     }
 }

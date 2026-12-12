@@ -81,6 +81,8 @@ public open class Counter internal constructor(
         public operator fun invoke(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Counter = Counter(value, fieldLayout)
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Counter = Counter(fieldStorage, fieldLayout)
+
+        public fun typeLayout(): TypeLayout<Counter> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN), { ptr, layout -> Counter(ptr, layout) }, { it.value })
     }
 }
 

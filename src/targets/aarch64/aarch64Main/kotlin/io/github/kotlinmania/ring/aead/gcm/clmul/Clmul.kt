@@ -9,7 +9,6 @@ import io.github.kotlinmania.ring.aead.gcm.ffi.KeyValue
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
 import io.github.kotlinmania.ring.aead.gcm.ffi.htableNew
 import io.github.kotlinmania.ring.cpu.arm.PMull
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 public typealias RequiredCpuFeatures = PMull
 
@@ -21,7 +20,7 @@ public open class Key(
     public open fun inner(): HTable = this.hTable
 
     public override fun updateBlock(xi: Xi, a: UByteArray) {
-        fun gcmGmultClmul(xi1: Xi, htable: ConstPtr) = updateBlockExternGcmGmultClmul(xi1, htable)
+        fun gcmGmultClmul(xi1: Xi, htable: HTable) = updateBlockExternGcmGmultClmul(xi1, htable)
         xi.bitxorAssign(a)
         this.hTable.gmult(::gcmGmultClmul, xi)
     }

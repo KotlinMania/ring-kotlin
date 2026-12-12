@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+void ringAeadAesgcmAarch64Aarch64mainSealWholeExternAesGcmEncKernel(void* input, uint64_t inBits, void* output, void* xi, void* ivec, void* key, void* htable);
+void ringAeadAesgcmAarch64Aarch64mainOpenWholeExternAesGcmDecKernel(void* input, uint64_t inBits, void* output, void* xi, void* ivec, void* key, void* htable);
 
 #ifdef __cplusplus
 }

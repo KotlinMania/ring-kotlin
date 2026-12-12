@@ -44,6 +44,8 @@ public open class Scalar internal constructor(
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Scalar = Scalar(fieldStorage, fieldLayout)
 
+        public fun typeLayout(): TypeLayout<Scalar> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(SCALAR_LEN), { ptr, layout -> Scalar(ptr, layout) }, { it.value })
+
         // Constructs a `Scalar` from `bytes`, failing if `bytes` encodes a scalar
         // that is not in the range [0, n).
         public fun fromBytesChecked(bytes: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Result<Scalar, Unspecified> {
@@ -99,6 +101,8 @@ public open class MaskedScalar internal constructor(
         public operator fun invoke(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): MaskedScalar = MaskedScalar(value, fieldLayout)
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): MaskedScalar = MaskedScalar(fieldStorage, fieldLayout)
+
+        public fun typeLayout(): TypeLayout<MaskedScalar> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(SCALAR_LEN), { ptr, layout -> MaskedScalar(ptr, layout) }, { it.value })
 
         public fun fromBytesMasked(bytes: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): MaskedScalar {
             fun x25519ScMask(a: UByteArray) = fromBytesMaskedExternX25519ScMask(a)

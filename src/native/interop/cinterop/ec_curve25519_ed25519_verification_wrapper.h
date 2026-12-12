@@ -9,6 +9,7 @@
 extern "C" {
 #endif
 
+void ringEcCurve25519Ed25519VerificationX25519GeDoubleScalarmultVartime(void* r, void* aCoeff, void* a, void* bCoeff);
 
 #ifdef __cplusplus
 }

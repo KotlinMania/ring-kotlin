@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+void* ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternAVX2AVAILABLE(void);
+void* ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternADXBMI2AVAILABLE(void);
 void ringCpuIntelX8664mainGetOrInitExternOpensslCpuidSetup(void* out);
 
 #ifdef __cplusplus
