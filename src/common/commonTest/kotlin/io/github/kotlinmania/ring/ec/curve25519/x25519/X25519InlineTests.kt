@@ -10,7 +10,7 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // X25519 Key agreement.
 
@@ -58,7 +58,7 @@ private object TestX25519PublicFromPrivateScope {
     internal fun run() {
         val cpuFeatures = features()
         for (testCase in TEST_CASES) {
-            val seed = Seed.fromBytes(CURVE25519, Input.from(testCase.private), cpuFeatures).unwrap()
+            val seed = Seed.fromBytes(CURVE25519, Input.from(testCase.private.asList()), cpuFeatures).unwrap()
             val output = MutableList(32) { 0u.toUByte() }
             x25519PublicFromPrivate(output.toMutableList(), seed, cpuFeatures).unwrap()
             check((output).contentEquals(testCase.public))

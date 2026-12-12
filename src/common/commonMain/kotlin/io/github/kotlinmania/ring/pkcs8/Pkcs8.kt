@@ -10,6 +10,7 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.io.der.bitStringTaggedWithNoUnusedBits
 import io.github.kotlinmania.ring.io.der.bitStringWithNoUnusedBits
 import io.github.kotlinmania.ring.io.der.expectTagAndGetValue
+import io.github.kotlinmania.ring.io.der.fromUByte
 import io.github.kotlinmania.ring.io.der.nested
 import io.github.kotlinmania.ring.io.der.smallNonnegativeInteger
 import io.github.kotlinmania.rustlang.core.convert.AsRef
@@ -21,8 +22,8 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.slice.splitAt
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // PKCS#8 is specified in [RFC 5958].
@@ -174,7 +175,7 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
         }
     val privateKey = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.OctetString).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
     // Ignore any attributes that are present.
-    if (input.peek(io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0.into())) {
+    if (input.peek(fromUByte(io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0))) {
         when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
             is RustResult.Ok<*, *> -> tryResult.okValue()
             is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
@@ -188,7 +189,7 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
                 return RustResult.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.publicKeyIsMissing())
             }
             val result =
-                if (options2.acceptLegacyEd25519PublicKeyTag && input.peek(INCORRECT_LEGACY.into())) {
+                if (options2.acceptLegacyEd25519PublicKeyTag && input.peek(UByte.from(INCORRECT_LEGACY))) {
                     nested(input, INCORRECT_LEGACY, Unspecified(), ::bitStringWithNoUnusedBits)
                 } else {
                     bitStringTaggedWithNoUnusedBits(io.github.kotlinmania.ring.io.der.Tag.ContextSpecific1, input)

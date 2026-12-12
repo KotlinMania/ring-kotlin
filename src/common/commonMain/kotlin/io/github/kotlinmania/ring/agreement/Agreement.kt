@@ -16,7 +16,7 @@ import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Key Agreement: ECDH, including X25519.
 //

@@ -34,11 +34,11 @@ public fun interface FnCallback {
 
 public val NUM_LIMBS: Int = 384 / LIMB_BITS
 
-public val COMMON_OPS: CommonOps = CommonOps(numLimbs = Elem.NumLimbs.P384, q = PublicModulus(p = limbsFromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"), rr = PublicElem.fromHex("10000000200000000fffffffe000000000000000200000000fffffffe00000001")), n = PublicElem.fromHex("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"), a = PublicElem.fromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffc0000000000000003fffffffc"), b = PublicElem.fromHex("cd08114b604fbff9b62b21f41f022094e3374bee94938ae277f2209b1920022ef729add87a4c32ec081188719d412dcc"), elemMulMont = p384ElemMulMont, elemSqrMont = ::p384ElemSqrMont)
+public val COMMON_OPS: CommonOps = CommonOps(numLimbs = Elem.NumLimbs.P384, q = PublicModulus(p = limbsFromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"), rr = PublicElem.fromHex("10000000200000000fffffffe000000000000000200000000fffffffe00000001")), n = PublicElem.fromHex("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"), a = PublicElem.fromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffc0000000000000003fffffffc"), b = PublicElem.fromHex("cd08114b604fbff9b62b21f41f022094e3374bee94938ae277f2209b1920022ef729add87a4c32ec081188719d412dcc"), elemMulMont = ::p384ElemMulMont, elemSqrMont = ::p384ElemSqrMont)
 
 public val GENERATOR: Pair<PublicElem<R>, PublicElem<R>> = Pair(PublicElem.fromHex("4d3aadc2299e1513812ff723614ede2b6454868459a30eff879c3afc541b4d6e20e378e2a0d6ce383dd0756649c0b528"), PublicElem.fromHex("2b78abc25a15c5e9dd8002263969a840c6c3521968f4ffd98bade7562e83b050a1bfa8bf7bb4a9ac23043dad4b03a4fe"))
 
-public val PRIVATE_KEY_OPS: PrivateKeyOps = PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p384ElemInvSquared, pointMulBaseImpl = ::p384PointMulBaseImpl, pointMulImpl = p384PointMul, pointAddJacobianImpl = p384PointAdd)
+public val PRIVATE_KEY_OPS: PrivateKeyOps = PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p384ElemInvSquared, pointMulBaseImpl = ::p384PointMulBaseImpl, pointMulImpl = ::p384PointMul, pointAddJacobianImpl = ::p384PointAdd)
 
 internal fun p384ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
     // Calculate a**-2 (mod q) == a**(q - 3) (mod q)
@@ -85,7 +85,7 @@ internal fun p384PointMulBaseImpl(a: Scalar, cpu: Features): Point {
 
 public val PUBLIC_KEY_OPS: PublicKeyOps = PublicKeyOps(common = COMMON_OPS)
 
-public val SCALAR_OPS: ScalarOps = ScalarOps(common = COMMON_OPS, scalarMulMont = p384ScalarMulMont)
+public val SCALAR_OPS: ScalarOps = ScalarOps(common = COMMON_OPS, scalarMulMont = ::p384ScalarMulMont)
 
 public val PUBLIC_SCALAR_OPS: PublicScalarOps =
     PublicScalarOps(scalarOps = SCALAR_OPS, publicKeyOps = PUBLIC_KEY_OPS, twinMul = { gScalar, pScalar, pXy, cpu ->
@@ -104,10 +104,10 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     //
     // 0xffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf\
     // 581a0db248b0a77aecec196accc52971
-    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(p384ScalarMulMont, a1, b)
-    fun sqr(a1: Scalar<R>): Scalar<R> = binaryOp(p384ScalarMulMont, a1, a1)
+    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(::p384ScalarMulMont, a1, b)
+    fun sqr(a1: Scalar<R>): Scalar<R> = binaryOp(::p384ScalarMulMont, a1, a1)
     fun sqrMut(a1: Scalar<R>) {
-        unaryOpFromBinaryOpAssign(p384ScalarMulMont, a1)
+        unaryOpFromBinaryOpAssign(::p384ScalarMulMont, a1)
     }
 
     // Returns (`a` squared `squarings` times) * `b`.
@@ -126,7 +126,7 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
         for (unused in 0 until squarings) {
             sqrMut(acc)
         }
-        binaryOpAssign(p384ScalarMulMont, acc, b)
+        binaryOpAssign(::p384ScalarMulMont, acc, b)
     }
 
     // Indexes into `d`.
@@ -212,3 +212,11 @@ internal fun p384ElemSqrMont(r: MutPtr, a: ConstPtr) {
         p384ElemMulMont(r, a, a)
     }
 }
+
+public expect fun p384ElemMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p384PointAdd(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p384PointMul(r: MutPtr, pScalar: ConstPtr, pX: ConstPtr, pY: ConstPtr)
+
+public expect fun p384ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)

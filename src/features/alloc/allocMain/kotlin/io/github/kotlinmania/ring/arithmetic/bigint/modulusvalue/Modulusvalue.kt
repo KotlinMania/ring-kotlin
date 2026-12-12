@@ -19,8 +19,8 @@ import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 
 /**
  * `OwnedModulus`, without the overhead of Montgomery multiplication support.

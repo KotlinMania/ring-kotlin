@@ -4,10 +4,11 @@ package io.github.kotlinmania.ring.limb
 import io.github.kotlinmania.cfgif.cfgIf
 import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.ring.bits.BitLength
+import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.alloc.vec.fromIteratorFromIterVecT
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Unsigned multi-precision integer arithmetic.
 //
@@ -59,7 +60,7 @@ public fun limbsMinimalBits(a: List<Limb>): BitLength<Int> {
         // for the most common inputs because usually the most significant bit
         // it set.
         for (highLimbNumBits in ArrayDeque((1..LIMB_BITS).reversed().toList())) {
-            val shifted = LimbShr(highLimb, highLimbNumBits - 1)
+            val shifted = limbShr(highLimb, highLimbNumBits - 1)
             if (shifted != 0) {
                 return BitLength.fromBits(((numLimbs - 1) * LIMB_BITS) + highLimbNumBits)
             }
@@ -68,6 +69,8 @@ public fun limbsMinimalBits(a: List<Limb>): BitLength<Int> {
     // No bits were set.
     return BitLength.fromBits(0)
 }
+
+public expect fun limbShr(a: Limb, shift: SizeT): Limb
 
 public val MAX: LeakyLimb = LeakyWord.MAX
 

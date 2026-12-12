@@ -10,6 +10,7 @@ import io.github.kotlinmania.ring.arithmetic.inout.AliasingSlices3
 import io.github.kotlinmania.ring.arithmetic.limbs.aarch64.mont.sqrMont5
 import io.github.kotlinmania.ring.arithmetic.n0.N0
 import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.GetFeature
 import io.github.kotlinmania.ring.cpu.getFeature
@@ -102,7 +103,8 @@ internal fun bnMulMontFallback(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr,
 // `bigint` needs then when the `alloc` feature is enabled. `bnMulMont` above needs this when
 // we are using the platforms for which we don't have `bnMulMont` in assembly.
 public fun limbsFromMontInPlace(r: MutableList<Limb>, tmp: MutableList<Limb>, m: List<Limb>, n0: N0) {
-    Result.from(bnFromMontgomeryInPlace(r.asMutPtr(), r.size, tmp.asMutPtr(), tmp.size, m.asPtr(), m.size, n0)).unwrap()
+    fun bnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: ConstPtr): io.github.kotlinmania.ring.bssl.Result = limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1, numR, a, numA, n, numN, n01)
+    Result.from(bnFromMontgomeryInPlace(r.asMutPtr(), r.size.toULong(), tmp.asMutPtr(), tmp.size.toULong(), m.asPtr(), m.size.toULong(), n0)).unwrap()
 }
 
 internal fun limbsMul(r: MutableList<Limb>, a: List<Limb>, b: List<Limb>) {
@@ -111,9 +113,11 @@ internal fun limbsMul(r: MutableList<Limb>, a: List<Limb>, b: List<Limb>) {
     val abLen = a.size
     ((r).subList(0, abLen)).fill(0)
     for ((i, bLimb) in b.mapIndexed { index, item -> Pair(index, item) }) {
-        r[abLen + i] = limbsMulAddLimb(((((r).subList(i, (r).size))).subList(0, abLen)).asMutPtr(), a.asPtr(), bLimb, abLen)
+        r[abLen + i] = limbsMulAddLimb(((((r).subList(i, (r).size))).subList(0, abLen)).asMutPtr(), a.asPtr(), bLimb, abLen.toULong())
     }
 }
+
+public expect fun limbsMulAddLimb(r: MutPtr, a: ConstPtr, b: Limb, numLimbs: SizeT): Limb
 
 /**
  * r = r**2
@@ -141,3 +145,5 @@ public fun limbsSquareMont(r: MutableList<Limb>, n: List<Limb>, n0: N0, cpu: Fea
     }
     return limbsMulMont(r, n, n0, cpu)
 }
+
+internal expect fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: ConstPtr): io.github.kotlinmania.ring.bssl.Result

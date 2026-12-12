@@ -15,6 +15,8 @@ import io.github.kotlinmania.ring.arithmetic.montgomery.limbsFromMontInPlace
 import io.github.kotlinmania.ring.arithmetic.montgomery.limbsMulMont
 import io.github.kotlinmania.ring.arithmetic.montgomery.limbsSquareMont
 import io.github.kotlinmania.ring.bits.BitLength
+import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.ring.error.LenMismatchError
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.limb.LIMB_BITS
@@ -36,6 +38,8 @@ import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU64
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 import io.github.kotlinmania.rustlang.core.num.trailingZeros
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
@@ -49,7 +53,7 @@ import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Multi-precision integers.
 //
@@ -203,11 +207,12 @@ public fun <M, E> elemAdd(a: Elem<M, E>, b: Elem<M, E>, m: Modulus<M>): Elem<M, 
 
 // Note: Document why this works for all Montgomery factors.
 public fun <M, E> elemSub(a: Elem<M, E>, b: Elem<M, E>, m: Modulus<M>): Elem<M, E> {
+    fun limbsSubMod(r: MutPtr, a1: ConstPtr, b1: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = elemSubExternLimbsSubMod(r, a1, b1, m1, numLimbs)
     val numLimbs = NonZeroUsize.new(m.limbs().size).unwrap()
     Pair(a.limbs.asMut(), b.limbs.asRef()).withNonDanglingNonNullPointersRab(numLimbs, { r, a1, b1 ->
         val m1 = m.limbs().asPtr()
         // Also non-dangling because numLimbs is non-zero.
-        LimbsSubMod(r, a1, b1, m1, numLimbs)
+        limbsSubMod(r, a1, b1, m1, numLimbs)
     }).unwrapOrElse(::unwrapImpossibleLenMismatchError)
     return a
 }
@@ -374,7 +379,8 @@ public val STORAGE_ENTRIES: Int =
 
 internal fun <N, M> elemExpConsttimeInner(out: Storage<M>, baseModN: Elem<N, Unencoded>, oneRRR: One<M>, exponent: PrivateExponent, m: Modulus<M>, otherPrimeLenBits: BitLength<Int>, storageLimbs: Int): Result<Elem<M, Unencoded>, LimbSliceError> {
     fun <M> gather(table: List<Limb>, acc: Elem<M, R>, i: Window) {
-        Result.from(LimbsSelect51232(acc.limbs.deref().asMutPtr(), table.asPtr(), acc.limbs.deref().len(), i)).unwrap()
+        fun limbsSelect51232(r: MutPtr, table1: ConstPtr, numLimbs: SizeT, i1: Window): io.github.kotlinmania.ring.bssl.Result = gatherExternLimbsSelect51232(r, table1, numLimbs, i1)
+        Result.from(limbsSelect51232(acc.limbs.deref().asMutPtr(), table.asPtr(), acc.limbs.deref().len().toULong(), i)).unwrap()
     }
     fun <M> power(table: List<Limb>, acc: Elem<M, R>, m1: Modulus<M>, i: Window, tmp: Elem<M, R>): Pair<Elem<M, R>, Elem<M, R>> {
         var acc1 = acc
@@ -473,3 +479,7 @@ internal fun unwrapImpossibleLimbSliceError(err: LimbSliceError) {
         is LimbSliceError.TooLong -> error("unreachable")
     }
 }
+
+internal expect fun elemSubExternLimbsSubMod(r: MutPtr, a1: ConstPtr, b1: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT)
+
+internal expect fun gatherExternLimbsSelect51232(r: MutPtr, table1: ConstPtr, numLimbs: SizeT, i1: Window): io.github.kotlinmania.ring.bssl.Result

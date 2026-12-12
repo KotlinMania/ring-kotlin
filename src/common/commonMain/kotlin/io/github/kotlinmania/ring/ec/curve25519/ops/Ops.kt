@@ -14,10 +14,12 @@ import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.limb.LIMB_BITS
 import io.github.kotlinmania.ring.limb.Limb
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // Elliptic curve operations on the birationally equivalent curves Curve25519
@@ -128,6 +130,7 @@ public open class ExtPoint internal constructor(
 
         // Returns the result of multiplying the base point by the scalar in constant time.
         public fun fromScalarmultBase(scalar: Scalar, cpu: Features): ExtPoint {
+            fun x25519GeScalarmultBase(h: ExtPoint, a: ConstPtr, hasFe25519Adx: CInt) = fromScalarmultBaseExternX25519GeScalarmultBase(h, a, hasFe25519Adx)
             val r = ExtPoint(x = Elem.zero(), y = Elem.zero(), z = Elem.zero(), t = Elem.zero())
             run {
                 x25519GeScalarmultBase(r, scalar, hasFe25519Adx(cpu).into())
@@ -201,3 +204,17 @@ public fun hasFe25519Adx(cpu: Features): Boolean =
             else -> false
         }
     }
+
+public expect fun x25519FeInvert(out: Elem<T>, z: ConstPtr)
+
+public expect fun x25519FeIsnegative(elem: ConstPtr): UByte
+
+public expect fun x25519FeMulTtt(h: Elem<T>, f: ConstPtr, g: ConstPtr)
+
+public expect fun x25519FeNeg(f: Elem<T>)
+
+public expect fun x25519FeTobytes(bytes: EncodedPoint, elem: ConstPtr)
+
+public expect fun x25519GeFrombytesVartime(h: ExtPoint, s: ConstPtr): Result
+
+internal expect fun fromScalarmultBaseExternX25519GeScalarmultBase(h: ExtPoint, a: ConstPtr, hasFe25519Adx: CInt)

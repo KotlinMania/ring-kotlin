@@ -73,6 +73,7 @@ internal fun p256ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
 }
 
 internal fun p256PointMulBaseImpl(gScalar: Scalar, cpu: Features): Point {
+    fun p256PointMulBase(r: MutPtr, gScalar1: ConstPtr) = p256PointMulBaseImplExternP256PointMulBase(r, gScalar1)
     val r = Point.newAtInfinity()
     run {
         p256PointMulBase(r.xyz.asMutPtr(), gScalar.limbs.asPtr())
@@ -96,6 +97,7 @@ internal fun twinMulNistz256(gScalar: Scalar, pScalar: Scalar, pXy: Pair<Elem<R>
 }
 
 internal fun pointMulBaseVartime(gScalar: Scalar, cpu: Features): Point {
+    fun p256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr) = pointMulBaseVartimeExternP256PointMulBaseVartime(r, gScalar1)
     val scaledG = Point.newAtInfinity()
     run {
         p256PointMulBaseVartime(scaledG.xyz.asMutPtr(), gScalar.limbs.asPtr())
@@ -114,7 +116,7 @@ internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // The exponent (n - 2) is:
     //
     // 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63254f
-    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(p256ScalarMulMont, a1, b)
+    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(::p256ScalarMulMont, a1, b)
     fun sqr(a1: Scalar<R>): Scalar<R> {
         val tmp = Elem.zero()
         p256ScalarSqrRepMont(tmp.limbs.asMutPtr(), a1.limbs.asPtr(), 1)
@@ -133,7 +135,7 @@ internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     fun sqrMulAcc(acc: Scalar<R>, squarings: LeakyWord, b: Scalar<R>) {
         check(squarings >= 1)
         p256ScalarSqrRepMont(acc.limbs.asMutPtr(), acc.limbs.asPtr(), squarings)
-        binaryOpAssign(p256ScalarMulMont, acc, b)
+        binaryOpAssign(::p256ScalarMulMont, acc, b)
     }
     val v1 = a
     val v10 = sqr(v1)
@@ -203,3 +205,19 @@ internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     sqrMulAcc(acc, 1 + 7, v1001111)
     return acc
 }
+
+public expect fun p256MulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p256SqrMont(r: MutPtr, a: ConstPtr)
+
+public expect fun p256PointAdd(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p256PointMul(r: MutPtr, pScalar: ConstPtr, pX: ConstPtr, pY: ConstPtr)
+
+public expect fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord)
+
+internal expect fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr)
+
+internal expect fun pointMulBaseVartimeExternP256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr)

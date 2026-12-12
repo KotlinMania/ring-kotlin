@@ -2,9 +2,12 @@
 
 package io.github.kotlinmania.ring.bb
 
+import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -27,7 +30,7 @@ public fun verifySlicesAreEqual(a: List<UByte>, b: List<UByte>): Result<Unit, Un
             val b1 = b.asPtr()
             // SAFETY: `a` and `b` are valid non-null non-dangling pointers to `len`
             // bytes.
-            val result = CryptoMemcmp(a1, b1, len1)
+            val result = cryptoMemcmp(a1, b1, len1)
             when (result) {
                 0 -> Result.Ok<Unit, Unspecified>(Unit)
                 else -> Result.Err<Unit, Unspecified>(Unspecified())
@@ -35,6 +38,8 @@ public fun verifySlicesAreEqual(a: List<UByte>, b: List<UByte>): Result<Unit, Un
         }
     }
 }
+
+public expect fun cryptoMemcmp(a: ConstPtr, b: ConstPtr, len: NonZeroSizeT): CInt
 
 public fun xor16(a: UByteArray, b: UByteArray): UByteArray {
     val a1 = U128.fromLeBytes(a)

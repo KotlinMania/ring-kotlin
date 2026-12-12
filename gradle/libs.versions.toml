@@ -17,6 +17,7 @@ cfgIf = "0.1.1"
 libc = "0.1.13"
 windowsSys = "0.1.4"
 getrandom = "0.2.1"
+untrusted = "0.1.1"
 
 [plugins]
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "androidKmp" }
@@ -43,6 +44,7 @@ cfg-if-kotlin = { module = "io.github.kotlinmania:cfg-if-kotlin", version.ref = 
 libc-kotlin = { module = "io.github.kotlinmania:libc-kotlin", version.ref = "libc" }
 windows-sys-kotlin = { module = "io.github.kotlinmania:windows-sys-kotlin", version.ref = "windowsSys" }
 getrandom-kotlin = { module = "io.github.kotlinmania:getrandom-kotlin", version.ref = "getrandom" }
+untrusted-kotlin = { module = "io.github.kotlinmania:untrusted-kotlin", version.ref = "untrusted" }
 
 [bundles]
 ring-commonMain = [
@@ -53,13 +55,16 @@ ring-commonMain = [
   "rust-lang-kotlin",
   "windows-sys-kotlin",
   "getrandom-kotlin",
+  "untrusted-kotlin",
 ]
 rust-lang-commonMain = [
   "rust-lang-kotlin",
 ]
 ring-kotlin-alloc-featureMain = [
   "rust-lang-kotlin",
+  "untrusted-kotlin",
 ]
 ring-kotlin-alloc-featureTest = [
   "rust-lang-kotlin",
+  "untrusted-kotlin",
 ]

@@ -61,6 +61,7 @@ public open class Scalar internal constructor(
 
         // Constructs a `Scalar` from `digest` reduced modulo n.
         public fun fromSha512DigestReduced(digest: Digest, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Scalar {
+            fun x25519ScReduce(s: UnreducedScalar) = fromSha512DigestReducedExternX25519ScReduce(s)
             val unreduced = UByteArray((SHA512_OUTPUT_LEN).toInt()) { 0u.toUByte() }
             run { val dstTmp0 = unreduced; val srcTmp0 = digest.asRef(); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
             x25519ScReduce(unreduced)
@@ -100,6 +101,7 @@ public open class MaskedScalar internal constructor(
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): MaskedScalar = MaskedScalar(fieldStorage, fieldLayout)
 
         public fun fromBytesMasked(bytes: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): MaskedScalar {
+            fun x25519ScMask(a: UByteArray) = fromBytesMaskedExternX25519ScMask(a)
             val r = MaskedScalar(bytes, fieldLayout = PrimitiveArrayLayouts.uByteArray((SCALAR_LEN).toInt()))
             x25519ScMask(r.value)
             return r
@@ -110,3 +112,7 @@ public open class MaskedScalar internal constructor(
 public typealias UnreducedScalar = UByteArray
 
 public val UNREDUCED_SCALAR_LEN: Int = SCALAR_LEN * 2
+
+internal expect fun fromSha512DigestReducedExternX25519ScReduce(s: UnreducedScalar)
+
+internal expect fun fromBytesMaskedExternX25519ScMask(a: UByteArray)

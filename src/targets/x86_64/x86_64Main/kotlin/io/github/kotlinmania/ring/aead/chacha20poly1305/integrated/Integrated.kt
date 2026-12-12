@@ -110,13 +110,15 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
             else -> false
         }
     ) {
+        fun chacha20Poly1305SealAvx2(outCiphertext: MutPtr, plaintext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<SealDataIn>) = sealExternChacha20Poly1305SealAvx2(outCiphertext, plaintext, plaintextLen, ad1, adLen1, data1)
         tag = run {
-            chacha20Poly1305SealAvx2(output, input, len, ad, adLen, data)
+            chacha20Poly1305SealAvx2(output, input, len.toULong(), ad, adLen.toULong(), data)
             data.out.tag
         }
     } else {
+        fun chacha20Poly1305SealSse41(outCiphertext: MutPtr, plaintext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<SealDataIn>) = sealExternChacha20Poly1305SealSse41(outCiphertext, plaintext, plaintextLen, ad1, adLen1, data1)
         tag = run {
-            chacha20Poly1305SealSse41(output, input, len, ad, adLen, data)
+            chacha20Poly1305SealSse41(output, input, len.toULong(), ad, adLen.toULong(), data)
             data.out.tag
         }
     }
@@ -182,13 +184,15 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
                 else -> false
             }
         ) {
+            fun chacha20Poly1305OpenAvx2(outPlaintext: MutPtr, ciphertext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<OpenDataIn>) = openExternChacha20Poly1305OpenAvx2(outPlaintext, ciphertext, plaintextLen, ad1, adLen1, data1)
             tag = run {
-                chacha20Poly1305OpenAvx2(output, input, len, ad, adLen, data)
+                chacha20Poly1305OpenAvx2(output, input, len.toULong(), ad, adLen.toULong(), data)
                 data.out.tag
             }
         } else {
+            fun chacha20Poly1305OpenSse41(outPlaintext: MutPtr, ciphertext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<OpenDataIn>) = openExternChacha20Poly1305OpenSse41(outPlaintext, ciphertext, plaintextLen, ad1, adLen1, data1)
             tag = run {
-                chacha20Poly1305OpenSse41(output, input, len, ad, adLen, data)
+                chacha20Poly1305OpenSse41(output, input, len.toULong(), ad, adLen.toULong(), data)
                 data.out.tag
             }
         }

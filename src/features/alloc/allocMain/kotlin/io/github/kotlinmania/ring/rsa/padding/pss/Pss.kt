@@ -14,6 +14,7 @@ import io.github.kotlinmania.ring.digest.Digest
 import io.github.kotlinmania.ring.digest.SHA256
 import io.github.kotlinmania.ring.digest.SHA384
 import io.github.kotlinmania.ring.digest.SHA512
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.ring.rsa.PUBLIC_KEY_PUBLIC_MODULUS_MAX_LEN
@@ -29,7 +30,7 @@ import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.reader.Reader
 
 // Note: Until we implement cargo-semver-checks
 
@@ -114,7 +115,7 @@ public open class Pss(
         // strip before we start the PSS decoding steps which is an artifact of
         // the `Verification` interface.
         if (metrics.topByteMask == 0xffu.toUByte()) {
-            if (when (val tryResult = m.readByte()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) } != 0) {
+            if (when (val tryResult = m.readByte()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue())) } != 0u.toUByte()) {
                 return Result.Err<Unit, Unspecified>(Unspecified())
             }
         }
@@ -124,10 +125,10 @@ public open class Pss(
         // Steps 1 and 2 are done by the caller to produce `mHash`.
         // Step 3 is done by `PSSMetrics.new()` above.
         // Step 5, out of order.
-        val maskedDb = when (val tryResult = em.readBytes(metrics.dbLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-        val hHash = when (val tryResult = em.readBytes(metrics.hLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+        val maskedDb = when (val tryResult = em.readBytes(metrics.dbLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue())) }
+        val hHash = when (val tryResult = em.readBytes(metrics.hLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue())) }
         // Step 4.
-        if (when (val tryResult = em.readByte()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) } != 0xbc) {
+        if (when (val tryResult = em.readByte()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue())) } != 0xbcu.toUByte()) {
             return Result.Err<Unit, Unspecified>(Unspecified())
         }
         // Step 7.

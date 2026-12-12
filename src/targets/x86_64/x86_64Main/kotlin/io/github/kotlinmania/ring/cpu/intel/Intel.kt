@@ -38,11 +38,12 @@ public val ASSUMED_REF_SIZE: Unit = check(sizeOf<UByte>(typeLayoutT = PrimitiveL
 public val ASSUMED_ENDIANNESS: Unit = check(true)
 
 public fun getOrInit(): Features {
+    fun opensslCpuidSetup(out: UIntArray) = getOrInitExternOpensslCpuidSetup(out)
     run<NonZeroUsize> { FEATURES.getOrInit({
-        val cpuid = MutableList(4) { 0 }
+        var cpuid = UIntArray(4) { 0u }
         // SAFETY: We assume that it is safe to execute CPUID and XGETBV.
         run {
-            OpensslCpuidSetup(cpuid)
+            opensslCpuidSetup(cpuid)
         }
         val detected = cpuidToCapsAndSetCFlags(cpuid)
         val merged = CAPS_STATIC or detected
@@ -173,12 +174,13 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
         // `OpensslCpuidSetup` clears this bit when it detects the OS doesn't
         // support AVX state.
         if (check(extendedFeaturesEbx, 5u)) {
+            val AVX2_AVAILABLE: AtomicU32 = cpuidToCapsAndSetCFlagsExternAVX2_AVAILABLE
             set(localStorageL142C4, Shift.Avx2)
             // SAFETY: The C code only reads `avx2Available`, and its reads are
             // synchronized through the `OnceNonZeroUsize` Acquire/Release
             // semantics as we ensure we have a `cpu.Features` instance before
             // calling into the C code.
-            val flag = avx2Available
+            val flag = AVX2_AVAILABLE
             flag.store(1, Ordering.Relaxed)
         }
         // Intel: "12.13.4 Checking for Intel AES-NI Support"
@@ -234,11 +236,12 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
                 set(localStorageL142C4, Shift.Bmi2)
             }
             if (adxAvailable && bmi2Available) {
+                val ADX_BMI2_AVAILABLE: AtomicU32 = cpuidToCapsAndSetCFlagsExternADX_BMI2_AVAILABLE
                 // SAFETY: The C code only reads `adxBmi2Available`, and its
                 // reads are synchronized through the `OnceNonZeroUsize`
                 // Acquire/Release semantics as we ensure we have a
                 // `cpu.Features` instance before calling into the C code.
-                val flag1 = adxBmi2Available
+                val flag1 = ADX_BMI2_AVAILABLE
                 flag1.store(1, Ordering.Relaxed)
             }
         }

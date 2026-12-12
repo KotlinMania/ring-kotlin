@@ -14,6 +14,7 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOp
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOpAssign
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOpFromBinaryOpAssign
 import io.github.kotlinmania.ring.error.LenMismatchError
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.limb.AllowZero
 import io.github.kotlinmania.ring.limb.LIMB_BYTES
@@ -37,8 +38,8 @@ import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 public fun interface CommonOpsElemMulMontCallback {
@@ -322,7 +323,7 @@ public open class PublicKeyOps(
     // in the interval [0, p-1] in the case that q is an odd prime p[.]"
     public open fun elemParse(q: Modulus<Q>, input: Reader): RustResult<Elem<R>, Unspecified> {
         features()
-        val encodedValue = when (val tryResult = input.readBytes(this.common.len())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(tryResult.errValue()) }
+        val encodedValue = when (val tryResult = input.readBytes(this.common.len())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(fromUnspecified(tryResult.errValue())) }
         val parsed = when (val tryResult = elemParseBigEndianFixedConsttime(q, encodedValue)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(tryResult.errValue()) }
         val r = Elem.zero()
         val rr = Elem.from(this.common.q.rr)

@@ -7,7 +7,6 @@ import io.github.kotlinmania.cfgif.cfgif.cfgIf
 import io.github.kotlinmania.ring.aead.Aad
 import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.aead.algorithm.chacha20Poly1305Open
-import io.github.kotlinmania.ring.aead.algorithm.chacha20Poly1305Seal
 import io.github.kotlinmania.ring.aead.asRef
 import io.github.kotlinmania.ring.aead.chacha.Overlapping
 import io.github.kotlinmania.ring.aead.chacha20poly1305.KEY_LEN
@@ -42,6 +41,7 @@ public typealias OptionalCpuFeatures = Unit
 
 public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, requiredCpuFeatures: RequiredCpuFeatures, optionalCpuFeatures: OptionalCpuFeatures?): Result<Tag, InputTooLongError<Int>> {
     val key = destructuredArg0.value
+
     // Note: BoringSSL uses `alignas(16)` on `key` instead of on the
     // structure, but Rust can't do that yet; see
     // https://github.com/rust-lang/rust/issues/73557.
@@ -91,6 +91,7 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
             },
         )
     }
+    fun chacha20Poly1305Seal(outCiphertext: MutPtr, plaintext: ConstPtr, plaintextLen: ULong, ad: ConstPtr, adLen: ULong, data: InOut<SealDataIn>) = sealExternChacha20Poly1305Seal(outCiphertext, plaintext, plaintextLen, ad, adLen, data)
     when (val tryResult = checkInputLengths(aad, inOut)) {
         is Result.Ok<*, *> -> tryResult.okValue()
         is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue())
@@ -106,7 +107,7 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
     run<Neon> { requiredCpuFeatures }
     run<Unit?> { optionalCpuFeatures }
     tag = run {
-        chacha20Poly1305Seal(output, input, len, ad, adLen, data)
+        chacha20Poly1305Seal(output, input, len.toULong(), ad, adLen.toULong(), data)
         data.out.tag
     }
     return Result.Ok<Tag, InputTooLongError<Int>>(Tag(tag))
@@ -164,7 +165,7 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
         val ad = aad.asRef().asPtr()
         val adLen = aad.asRef().size
         val tag: UByteArray
-
+        fun chacha20Poly1305Open(outPlaintext: MutPtr, ciphertext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<OpenDataIn>) = openExternChacha20Poly1305Open(outPlaintext, ciphertext, plaintextLen, ad1, adLen1, data1)
         run<Neon> { requiredCpuFeatures }
         run<Unit?> { optionalCpuFeatures }
         tag = run {

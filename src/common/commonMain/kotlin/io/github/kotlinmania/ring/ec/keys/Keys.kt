@@ -19,7 +19,7 @@ import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 public fun interface FnCallback {
     public operator fun invoke(rng: SecureRandom, arg1: MutableList<UByte>, cpu: Features): Result<Unit, Unspecified>

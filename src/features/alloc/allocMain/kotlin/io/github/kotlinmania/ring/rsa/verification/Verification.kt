@@ -25,7 +25,7 @@ import io.github.kotlinmania.ring.rsa.publicexponent.PublicExponent
 import io.github.kotlinmania.ring.rsa.publickey.Inner
 import io.github.kotlinmania.ring.rsa.publickeycomponents.PublicKeyComponents
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Verification of RSA signatures.
 

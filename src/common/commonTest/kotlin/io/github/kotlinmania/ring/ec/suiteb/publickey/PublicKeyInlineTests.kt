@@ -10,7 +10,7 @@ import io.github.kotlinmania.ring.testutil.TestCase
 import io.github.kotlinmania.ring.testutil.run
 import io.github.kotlinmania.ring.testutil.testVectorFile
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Functionality shared by operations on public keys (ECDSA verification and
 // ECDH agreement).
@@ -32,7 +32,7 @@ public class PublicKeyInlineTests {
             check(section == "")
             val curveName = testCase.consumeString("Curve")
             val publicKey = testCase.consumeBytes("Q")
-            val publicKey1 = Input.from(publicKey)
+            val publicKey1 = Input.from(publicKey.asSlice())
             val isValid = testCase.consumeString("Result") == "P"
             val curveOps = publicKeyOpsFromCurveName(curveName)
             val q = curveOps.common.elemModulus(cpu)

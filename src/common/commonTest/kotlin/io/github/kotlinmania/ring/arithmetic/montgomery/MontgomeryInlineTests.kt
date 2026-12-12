@@ -45,7 +45,7 @@ public class MontgomeryInlineTests {
                 var r2 = localStorageL368C12
                 check(r2.size == a.len())
                 // Sanity check
-                val actualRetval = limbsMulAddLimb(localStorageL368C12.asMutPtr(), a.asPtr(), w, a.len())
+                val actualRetval = limbsMulAddLimb(localStorageL368C12.asMutPtr(), a.asPtr(), w, a.len().toULong())
                 check(r2 == expectedR)
                 check(actualRetval == expectedRetval)
             }

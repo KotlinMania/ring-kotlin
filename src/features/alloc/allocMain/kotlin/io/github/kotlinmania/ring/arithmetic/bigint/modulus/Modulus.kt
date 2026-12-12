@@ -88,6 +88,7 @@ public open class OwnedModulus<M>(
             // nModR = n % r. As explained in the documentation for `n0`, this is
             // done by taking the lowest `N0.LIMBS_USED` limbs of `n`.
             val n0 = run {
+                fun bnNegInvModRU64(n1: ULong): ULong = fromExternBnNegInvModRU64(n1)
                 // Note: u64.from isn't guaranteed to be constant time.
                 var nModR: ULong = ULong.from(n.limbs()[0])
                 if (N0.LIMBS_USED == 2) {
@@ -151,3 +152,5 @@ public open class Modulus<M>(
 
     public companion object
 }
+
+internal expect fun fromExternBnNegInvModRU64(n1: ULong): ULong
