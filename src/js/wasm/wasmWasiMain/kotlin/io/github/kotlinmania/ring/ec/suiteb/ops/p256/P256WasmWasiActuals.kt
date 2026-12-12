@@ -6,35 +6,59 @@ import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 
-// The host must provide the C companion wrapper exports in import module ring.
+// The host provides the C wrapper as import module ring, over this module's linear memory.
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase")
+private external fun wasiRingEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(p0: Int, p1: Int)
+
 internal actual fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase")
+    wasiRingEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(r.rawAddress.toInt(), gScalar1.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime")
+private external fun wasiRingEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(p0: Int, p1: Int)
 
 internal actual fun pointMulBaseVartimeExternP256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime")
+    wasiRingEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(r.rawAddress.toInt(), gScalar1.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256P256MulMont")
+private external fun wasiRingEcSuitebOpsP256P256MulMont(p0: Int, p1: Int, p2: Int)
 
 public actual fun p256MulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256P256MulMont")
+    wasiRingEcSuitebOpsP256P256MulMont(r.rawAddress.toInt(), a.rawAddress.toInt(), b.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256P256SqrMont")
+private external fun wasiRingEcSuitebOpsP256P256SqrMont(p0: Int, p1: Int)
 
 public actual fun p256SqrMont(r: MutPtr, a: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256P256SqrMont")
+    wasiRingEcSuitebOpsP256P256SqrMont(r.rawAddress.toInt(), a.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256P256PointAdd")
+private external fun wasiRingEcSuitebOpsP256P256PointAdd(p0: Int, p1: Int, p2: Int)
 
 public actual fun p256PointAdd(r: MutPtr, a: ConstPtr, b: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256P256PointAdd")
+    wasiRingEcSuitebOpsP256P256PointAdd(r.rawAddress.toInt(), a.rawAddress.toInt(), b.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256P256PointMul")
+private external fun wasiRingEcSuitebOpsP256P256PointMul(p0: Int, p1: Int, p2: Int, p3: Int)
 
 public actual fun p256PointMul(r: MutPtr, pScalar: ConstPtr, pX: ConstPtr, pY: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256P256PointMul")
+    wasiRingEcSuitebOpsP256P256PointMul(r.rawAddress.toInt(), pScalar.rawAddress.toInt(), pX.rawAddress.toInt(), pY.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256P256ScalarMulMont")
+private external fun wasiRingEcSuitebOpsP256P256ScalarMulMont(p0: Int, p1: Int, p2: Int)
 
 public actual fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256P256ScalarMulMont")
+    wasiRingEcSuitebOpsP256P256ScalarMulMont(r.rawAddress.toInt(), a.rawAddress.toInt(), b.rawAddress.toInt())
 }
 
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsP256P256ScalarSqrRepMont")
+private external fun wasiRingEcSuitebOpsP256P256ScalarSqrRepMont(p0: Int, p1: Int, p2: Long)
+
 public actual fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsP256P256ScalarSqrRepMont")
+    wasiRingEcSuitebOpsP256P256ScalarSqrRepMont(r.rawAddress.toInt(), a.rawAddress.toInt(), rep.toLong())
 }

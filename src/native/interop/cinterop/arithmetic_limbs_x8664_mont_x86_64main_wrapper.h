@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+void ringArithmeticLimbsX8664MontX8664mainMulMont54xExternBnMulx4xMont(void* r, void* a, void* b, void* n, void* n0, uint64_t len);
+void ringArithmeticLimbsX8664MontX8664mainMulMont54xExternBnMul4xMont(void* r, void* a, void* b, void* n, void* n0, uint64_t len);
 void ringArithmeticLimbsX8664MontX8664mainSqrMont5ExternBnSqr8xMont(void* rp, void* ap, uint64_t mulxAdxCapable, void* np, void* n0, uint64_t num);
 void ringArithmeticLimbsX8664MontX8664mainScatter5ExternBnScatter5(void* inp, uint64_t num, void* table, uint64_t power);
 void ringArithmeticLimbsX8664MontX8664mainGather5ExternBnGather5(void* out, uint64_t num, void* table, uint64_t power);

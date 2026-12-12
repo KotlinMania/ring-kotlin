@@ -15,6 +15,62 @@
 #endif
 #endif
 
+void ringArithmeticLimbsX8664MontX8664mainMulMont54xExternBnMulx4xMont(void* r, void* a, void* b, void* n, void* n0, uint64_t len) {
+    typedef void (*km_fn_t)(void*, void*, void*, void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = NULL;
+#ifdef _WIN32
+    if (km_fn_ptr == NULL) {
+        HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+        if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+        if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__bn_mulx4x_mont");
+        if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__bn_mulx4x_mont");
+        if (km_fn_ptr == NULL) {
+            HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+            if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+            if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__bn_mulx4x_mont");
+            if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__bn_mulx4x_mont");
+        }
+    }
+#else
+    if (km_fn_ptr == NULL) {
+        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__bn_mulx4x_mont");
+    }
+#endif
+    if (km_fn_ptr != NULL) {
+        km_fn_ptr(r, a, b, n, n0, len);
+        return;
+    }
+    errno = ENOSYS;
+}
+
+void ringArithmeticLimbsX8664MontX8664mainMulMont54xExternBnMul4xMont(void* r, void* a, void* b, void* n, void* n0, uint64_t len) {
+    typedef void (*km_fn_t)(void*, void*, void*, void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = NULL;
+#ifdef _WIN32
+    if (km_fn_ptr == NULL) {
+        HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+        if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+        if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__bn_mul4x_mont");
+        if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__bn_mul4x_mont");
+        if (km_fn_ptr == NULL) {
+            HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+            if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+            if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__bn_mul4x_mont");
+            if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__bn_mul4x_mont");
+        }
+    }
+#else
+    if (km_fn_ptr == NULL) {
+        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__bn_mul4x_mont");
+    }
+#endif
+    if (km_fn_ptr != NULL) {
+        km_fn_ptr(r, a, b, n, n0, len);
+        return;
+    }
+    errno = ENOSYS;
+}
+
 void ringArithmeticLimbsX8664MontX8664mainSqrMont5ExternBnSqr8xMont(void* rp, void* ap, uint64_t mulxAdxCapable, void* np, void* n0, uint64_t num) {
     typedef void (*km_fn_t)(void*, void*, uint64_t, void*, void*, uint64_t);
     static km_fn_t km_fn_ptr = NULL;

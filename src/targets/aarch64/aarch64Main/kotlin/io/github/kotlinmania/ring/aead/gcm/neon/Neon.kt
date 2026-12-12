@@ -5,13 +5,17 @@ package io.github.kotlinmania.ring.aead.gcm.neon
 
 import io.github.kotlinmania.ring.aead.gcm.UpdateBlock
 import io.github.kotlinmania.ring.aead.gcm.UpdateBlocks
-import io.github.kotlinmania.ring.aead.gcm.fallback.ghash
 import io.github.kotlinmania.ring.aead.gcm.ffi.HTable
 import io.github.kotlinmania.ring.aead.gcm.ffi.KeyValue
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
-import io.github.kotlinmania.ring.aead.gcm.ffi.htableNew
+import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.ring.cpu.arm.Neon
 import io.github.kotlinmania.ring.polyfill.slice.aschunks.AsChunks
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+
+public fun interface FnCallback {
+    public operator fun invoke(hTable: HTable, arg1: ConstPtr)
+}
 
 public typealias RequiredCpuFeatures = Neon
 
@@ -28,10 +32,17 @@ public open class Key(
     }
 
     public override fun updateBlocks(xi: Xi, input: AsChunks<UByte>) {
-        ghash(gcmGhashNeon, xi, this.hTable, input)
+        run {
+            fun gcmGhashNeon(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT) = updateBlocksExternGcmGhashNeon(xi1, htable, inp, len)
+            this.hTable.ghash(::gcmGhashNeon, xi, input)
+        }
     }
 
     public companion object {
-        public fun new(value: KeyValue, cpu: RequiredCpuFeatures): Key = Key(hTable = htableNew(gcmInitNeon, value))
+        public fun new(value: KeyValue, cpu: RequiredCpuFeatures): Key =
+            Key(hTable = run {
+                fun gcmInitNeon(hTable: HTable, h: ULongArray) = newExternGcmInitNeon(hTable, h)
+                HTable.new(::gcmInitNeon, value)
+            })
     }
 }

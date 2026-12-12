@@ -2,6 +2,7 @@
 
 package io.github.kotlinmania.ring.aead.gcm.clmul
 
+import io.github.kotlinmania.ring.aead.gcm.clmul.cinterop.ringAeadGcmClmulAarch64mainNewExternGcmInitClmul
 import io.github.kotlinmania.ring.aead.gcm.clmul.cinterop.ringAeadGcmClmulAarch64mainUpdateBlockExternGcmGmultClmul
 import io.github.kotlinmania.ring.aead.gcm.ffi.HTable
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
@@ -11,6 +12,29 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toCPointer
+
+internal fun newExternGcmInitClmul(hTable: HTable, h: ULongArray) {
+    val hTableLayout = HTable.typeLayout()
+    val hTableSize = maxOf(1L, hTableLayout.sizeBytes)
+    val hTableAlign = maxOf(1L, hTableLayout.alignBytes)
+    var hTableAddr = 0L
+    val hLayout = PrimitiveArrayLayouts.uLongArray(h.size)
+    val hSize = maxOf(1L, hLayout.sizeBytes)
+    val hAlign = maxOf(1L, hLayout.alignBytes)
+    var hAddr = 0L
+    try {
+        hTableAddr = kmAlloc(hTableSize, hTableAlign)
+        hTableLayout.writeNative(hTableAddr, hTable)
+        hAddr = kmAlloc(hSize, hAlign)
+        hLayout.writeNative(hAddr, h)
+        ringAeadGcmClmulAarch64mainNewExternGcmInitClmul(hTableAddr.toCPointer<ByteVar>(), hAddr.toCPointer<ByteVar>())
+        val hTableAfter = hTableLayout.readNative(hTableAddr)
+        hTable.htable = hTableAfter.htable
+    } finally {
+        if (hAddr != 0L) kmDealloc(hAddr, hSize, hAlign)
+        if (hTableAddr != 0L) kmDealloc(hTableAddr, hTableSize, hTableAlign)
+    }
+}
 
 internal fun updateBlockExternGcmGmultClmul(xi1: Xi, htable: HTable) {
     val xi1Value = xi1.value

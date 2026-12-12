@@ -26,6 +26,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
+public fun interface FnCallback {
+    public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: ConstPtr, len: NonZeroSizeT)
+}
+
 // Indicates that the element is not encoded; there is no *R* factor
 // that needs to be canceled out.
 public object Unencoded : Encoding, ReductionEncoding<RInverse>
@@ -71,13 +75,19 @@ public fun limbsMulMont(inOut: AliasingSlices3<Limb>, n: List<Limb>, n0: N0, cpu
     val MOD_4X: Int = 4
     run<Features> { cpu }
     return if (n.size >= MIN_4X && n.size % MOD_4X == 0) {
-        bnMulMontFfi(inOut, n, n0, Unit, MIN_4X, MOD_4X, bnMul4xMont)
+        run {
+            // Note: Stop calling this from C and un-export it.
+            fun bnMul4xMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT) = limbsMulMontExternBnMul4xMont(r, a, b, n1, n01, len)
+            bnMulMontFfi<Unit>(inOut, n, n0, Unit, ::bnMul4xMont, MIN_4X, MOD_4X)
+        }
     } else {
-        bnMulMontFfi(inOut, n, n0, Unit, MIN_LIMBS, MOD_FALLBACK, bnMulMontNohw)
+        run {
+            fun bnMulMontNohw(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT) = limbsMulMontExternBnMulMontNohw(r, a, b, n1, n01, len)
+            bnMulMontFfi<Unit>(inOut, n, n0, Unit, ::bnMulMontNohw, MIN_LIMBS, MOD_FALLBACK)
+        }
     }
 }
 
-// Note: Stop calling this from C and un-export it.
 internal fun bnMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: N0, numLimbs: NonZeroSizeT) {
     bnMulMontFallback(r, a, b, n, n0, numLimbs)
 }
@@ -145,5 +155,9 @@ public fun limbsSquareMont(r: MutableList<Limb>, n: List<Limb>, n0: N0, cpu: Fea
     }
     return limbsMulMont(r, n, n0, cpu)
 }
+
+internal expect fun limbsMulMontExternBnMul4xMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT)
+
+internal expect fun limbsMulMontExternBnMulMontNohw(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT)
 
 internal expect fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: N0): io.github.kotlinmania.ring.bssl.Result

@@ -4,6 +4,7 @@
       "target_name": "ring_native",
       "sources": [
         "../src/ring_napi_module.cpp",
+    "../src/ring_aead_aes_fallback_bindings.cpp",
     "../src/ring_aead_poly1305_ffi_fallback_bindings.cpp",
     "../src/ring_arithmetic_bigint_bindings.cpp",
     "../src/ring_arithmetic_bigint_modulus_bindings.cpp",

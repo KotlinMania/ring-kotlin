@@ -9,6 +9,7 @@
 extern "C" {
 #endif
 
+void ringAeadGcmClmulAarch64mainNewExternGcmInitClmul(void* hTable, void* h);
 void ringAeadGcmClmulAarch64mainUpdateBlockExternGcmGmultClmul(void* xi, void* htable);
 
 #ifdef __cplusplus

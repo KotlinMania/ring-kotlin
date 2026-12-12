@@ -15,10 +15,10 @@ import kotlinx.cinterop.toCPointer
 import kotlinx.cinterop.toLong
 
 internal val cpuidToCapsAndSetCFlagsExternAVX2_AVAILABLE: AtomicU32
-    get() = AtomicU32.TYPE_LAYOUT.readNative((ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternAVX2AVAILABLE()?.toLong() ?: 0L).also { check(it != 0L) { "The C symbol ring_core_0_17_14__avx2_available is not linked" } })
+    get() = AtomicU32.TYPE_LAYOUT.readNative(ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternAVX2AVAILABLE()?.toLong() ?: 0L)
 
 internal val cpuidToCapsAndSetCFlagsExternADX_BMI2_AVAILABLE: AtomicU32
-    get() = AtomicU32.TYPE_LAYOUT.readNative((ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternADXBMI2AVAILABLE()?.toLong() ?: 0L).also { check(it != 0L) { "The C symbol ring_core_0_17_14__adx_bmi2_available is not linked" } })
+    get() = AtomicU32.TYPE_LAYOUT.readNative(ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternADXBMI2AVAILABLE()?.toLong() ?: 0L)
 
 internal fun getOrInitExternOpensslCpuidSetup(out: UIntArray) {
     val outLayout = PrimitiveArrayLayouts.uIntArray(out.size)

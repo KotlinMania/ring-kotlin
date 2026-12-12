@@ -6,31 +6,52 @@ import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 
-// The host must provide the C companion wrapper exports in import module ring.
+// The host provides the C wrapper as import module ring, over this module's linear memory.
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsCommonTestP384ElemSubTestExternP384ElemSub")
+private external fun wasiRingEcSuitebOpsCommonTestP384ElemSubTestExternP384ElemSub(p0: Int, p1: Int, p2: Int)
+
 internal actual fun p384ElemSubTestExternP384ElemSub(r: MutPtr, a: ConstPtr, b: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsCommonTestP384ElemSubTestExternP384ElemSub")
+    wasiRingEcSuitebOpsCommonTestP384ElemSubTestExternP384ElemSub(r.rawAddress.toInt(), a.rawAddress.toInt(), b.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsCommonTestP384ElemDivBy2TestExternP384ElemDivBy2")
+private external fun wasiRingEcSuitebOpsCommonTestP384ElemDivBy2TestExternP384ElemDivBy2(p0: Int, p1: Int)
 
 internal actual fun p384ElemDivBy2TestExternP384ElemDivBy2(r: MutPtr, a: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsCommonTestP384ElemDivBy2TestExternP384ElemDivBy2")
+    wasiRingEcSuitebOpsCommonTestP384ElemDivBy2TestExternP384ElemDivBy2(r.rawAddress.toInt(), a.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsCommonTestP384ElemNegTestExternP384ElemNeg")
+private external fun wasiRingEcSuitebOpsCommonTestP384ElemNegTestExternP384ElemNeg(p0: Int, p1: Int)
 
 internal actual fun p384ElemNegTestExternP384ElemNeg(r: MutPtr, a: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsCommonTestP384ElemNegTestExternP384ElemNeg")
+    wasiRingEcSuitebOpsCommonTestP384ElemNegTestExternP384ElemNeg(r.rawAddress.toInt(), a.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsCommonTestP256ScalarSquareTestExternP256ScalarSqrRepMont")
+private external fun wasiRingEcSuitebOpsCommonTestP256ScalarSquareTestExternP256ScalarSqrRepMont(p0: Int, p1: Int, p2: Long)
 
 internal actual fun p256ScalarSquareTestExternP256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsCommonTestP256ScalarSquareTestExternP256ScalarSqrRepMont")
+    wasiRingEcSuitebOpsCommonTestP256ScalarSquareTestExternP256ScalarSqrRepMont(r.rawAddress.toInt(), a.rawAddress.toInt(), rep.toLong())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsCommonTestP256PointSumMixedTestExternP256PointAddAffine")
+private external fun wasiRingEcSuitebOpsCommonTestP256PointSumMixedTestExternP256PointAddAffine(p0: Int, p1: Int, p2: Int)
 
 internal actual fun p256PointSumMixedTestExternP256PointAddAffine(r: MutPtr, a: ConstPtr, b: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsCommonTestP256PointSumMixedTestExternP256PointAddAffine")
+    wasiRingEcSuitebOpsCommonTestP256PointSumMixedTestExternP256PointAddAffine(r.rawAddress.toInt(), a.rawAddress.toInt(), b.rawAddress.toInt())
 }
+
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsCommonTestP256PointDoubleTestExternP256PointDouble")
+private external fun wasiRingEcSuitebOpsCommonTestP256PointDoubleTestExternP256PointDouble(p0: Int, p1: Int)
 
 internal actual fun p256PointDoubleTestExternP256PointDouble(r: MutPtr, a: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsCommonTestP256PointDoubleTestExternP256PointDouble")
+    wasiRingEcSuitebOpsCommonTestP256PointDoubleTestExternP256PointDouble(r.rawAddress.toInt(), a.rawAddress.toInt())
 }
 
+@kotlin.wasm.WasmImport("ring", "ringEcSuitebOpsCommonTestP384PointDoubleTestExternP384PointDouble")
+private external fun wasiRingEcSuitebOpsCommonTestP384PointDoubleTestExternP384PointDouble(p0: Int, p1: Int)
+
 internal actual fun p384PointDoubleTestExternP384PointDouble(r: MutPtr, a: ConstPtr) {
-    throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringEcSuitebOpsCommonTestP384PointDoubleTestExternP384PointDouble")
+    wasiRingEcSuitebOpsCommonTestP384PointDoubleTestExternP384PointDouble(r.rawAddress.toInt(), a.rawAddress.toInt())
 }

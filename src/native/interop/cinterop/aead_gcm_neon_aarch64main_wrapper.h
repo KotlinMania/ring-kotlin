@@ -9,7 +9,9 @@
 extern "C" {
 #endif
 
+void ringAeadGcmNeonAarch64mainNewExternGcmInitNeon(void* hTable, void* h);
 void ringAeadGcmNeonAarch64mainUpdateBlockExternGcmGmultNeon(void* xi, void* htable);
+void ringAeadGcmNeonAarch64mainUpdateBlocksExternGcmGhashNeon(void* xi, void* htable, void* inp, uint64_t len);
 
 #ifdef __cplusplus
 }

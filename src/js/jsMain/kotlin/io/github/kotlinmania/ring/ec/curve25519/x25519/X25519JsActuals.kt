@@ -14,7 +14,6 @@ private val ecCurve25519X25519NapiAddon: dynamic =
     js("(function() { if (typeof globalThis !== 'undefined' && typeof globalThis.__km_napi_ring !== 'undefined') return globalThis.__km_napi_ring; if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null; var mod = process.getBuiltinModule ? process.getBuiltinModule('module') : (process.mainModule && process.mainModule.constructor); var req = (mod && mod.createRequire) ? mod.createRequire((process.cwd ? process.cwd() : '.') + '/package.json') : (process.mainModule ? process.mainModule.require : null); if (!req) return null; try { var pkg = req('@kotlinmania/ring-native-bindings'); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = pkg; return pkg; } catch (_) {} var fs = req('fs'); var path = req('path'); var dir = process.cwd ? process.cwd() : '.'; var rels = ['node-ring/index.js', 'kotlin/node-ring/index.js', 'src/js/node-ring/dist/index.js', 'ring_native.node', 'build/node-ffi/ring_native.node', 'build/node-ffi/release/ring_native.node', 'build/node-ffi/debug/ring_native.node', 'src/js/node-ring/build/Release/ring_native.node', 'src/js/node-ring/build/Debug/ring_native.node', 'src/js/node-ring/dist/build/Release/ring_native.node', 'src/js/node-ring/dist/build/Debug/ring_native.node']; for (var d = 0; d < 8; d++) { for (var i = 0; i < rels.length; i++) { var c = path.resolve(dir, rels[i]); if (fs.existsSync(c)) { var loaded = req(c); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = loaded; return loaded; } } var parent = path.dirname(dir); if (parent === dir) break; dir = parent; } if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = null; return null; })()")
 
 internal actual fun x25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOut: PublicKey, privateKey1: ConstPtr, useAdx: CInt) {
-    if (!(ecCurve25519X25519NapiAddon != null)) throw UnsupportedOperationException("Native FFI addon is not available")
     val publicKeyOutLayout = PrimitiveArrayLayouts.uByteArray(publicKeyOut.size)
     val publicKeyOutSize = maxOf(1L, publicKeyOutLayout.sizeBytes)
     val publicKeyOutAlign = maxOf(1L, publicKeyOutLayout.alignBytes)
@@ -31,7 +30,6 @@ internal actual fun x25519PublicFromPrivateExternX25519PublicFromPrivateGenericM
 }
 
 internal actual fun scalarMultExternX25519ScalarMultGenericMasked(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) {
-    if (!(ecCurve25519X25519NapiAddon != null)) throw UnsupportedOperationException("Native FFI addon is not available")
     val out2Layout = PrimitiveArrayLayouts.uByteArray(out2.size)
     val out2Size = maxOf(1L, out2Layout.sizeBytes)
     val out2Align = maxOf(1L, out2Layout.alignBytes)
@@ -63,7 +61,6 @@ internal actual fun scalarMultExternX25519ScalarMultGenericMasked(out2: EncodedP
 }
 
 internal actual fun scalarMultExternX25519ScalarMultAdx(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) {
-    if (!(ecCurve25519X25519NapiAddon != null)) throw UnsupportedOperationException("Native FFI addon is not available")
     val out2Layout = PrimitiveArrayLayouts.uByteArray(out2.size)
     val out2Size = maxOf(1L, out2Layout.sizeBytes)
     val out2Align = maxOf(1L, out2Layout.alignBytes)

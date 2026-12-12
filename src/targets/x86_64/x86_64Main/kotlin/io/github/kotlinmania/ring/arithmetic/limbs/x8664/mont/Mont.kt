@@ -26,6 +26,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
+public fun interface FnCallback {
+    public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: ConstPtr, len: NonZeroSizeT)
+}
+
 public val C_512_IS_LIMB_BITS_TIMES_8: Unit = check(8 * 64u == 512)
 
 public fun mulMont5(r: AsChunksMut<Limb>, a: AsChunks<Limb>, b: AsChunks<Limb>, m: AsChunks<Limb>, n0: N0, maybeAdxBmi2: Pair<Adx, Bmi2>?): Result<Unit, LimbSliceError> = mulMont54x(Triple(r.asFlattenedMut(), a.asFlattened(), b.asFlattened()), m, n0, maybeAdxBmi2)
@@ -37,9 +41,15 @@ public fun mulMont54x(inOut: AliasingSlices3<Limb>, n: AsChunks<Limb>, n0: N0, m
     val n1 = n.asFlattened()
     return if (maybeAdxBmi2 != null) {
         val cpu = maybeAdxBmi2
-        bnMulMontFfi(inOut, n1, n0, cpu, MIN_4X, MOD_4X, Adx, Bmi2, bnMulx4xMont)
+        run {
+            fun bnMulx4xMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n2: ConstPtr, n01: N0, len: NonZeroSizeT) = mulMont54xExternBnMulx4xMont(r, a, b, n2, n01, len)
+            bnMulMontFfi<Pair<Adx, Bmi2>>(inOut, n1, n0, cpu, ::bnMulx4xMont, MIN_4X, MOD_4X)
+        }
     } else {
-        bnMulMontFfi(inOut, n1, n0, Unit, MIN_4X, MOD_4X, bnMul4xMont)
+        run {
+            fun bnMul4xMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n2: ConstPtr, n01: N0, len: NonZeroSizeT) = mulMont54xExternBnMul4xMont(r, a, b, n2, n01, len)
+            bnMulMontFfi<Unit>(inOut, n, n0, Unit, ::bnMul4xMont, MIN_4X, MOD_4X)
+        }
     }
 }
 
