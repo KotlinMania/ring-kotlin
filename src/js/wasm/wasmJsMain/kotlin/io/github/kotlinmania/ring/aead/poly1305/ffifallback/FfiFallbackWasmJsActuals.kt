@@ -13,6 +13,9 @@ private val aeadPoly1305FfiFallbackNapiAvailable: Boolean = initAeadPoly1305FfiF
 @JsFun("(p0, p1) => globalThis.__km_napi_ring.ringAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init(p0, p1)")
 private external fun wasmRingAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init(p0: String, p1: String)
 
+@JsFun("(p0, p1, p2) => globalThis.__km_napi_ring.ringAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update(p0, p1, p2)")
+private external fun wasmRingAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update(p0: String, p1: String, p2: String)
+
 @JsFun("(p0, p1) => globalThis.__km_napi_ring.ringAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish(p0, p1)")
 private external fun wasmRingAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish(p0: String, p1: String)
 
@@ -25,7 +28,11 @@ internal actual fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, k
 }
 
 internal actual fun updateInternalExternCryptoPoly1305Update(state: Poly1305StateSt, input1: ConstPtr, inLen: NonZeroSizeT) {
-    throw UnsupportedOperationException("Native FFI addon is not available")
+    if (aeadPoly1305FfiFallbackNapiAvailable) {
+        wasmRingAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update(state.rawAddress.toString(), input1.rawAddress.toString(), inLen.get().toLong().toString())
+    } else {
+        throw UnsupportedOperationException("Native FFI addon is not available")
+    }
 }
 
 internal actual fun finishExternCryptoPoly1305Finish(statep: Poly1305StateSt, mac: UByteArray) {

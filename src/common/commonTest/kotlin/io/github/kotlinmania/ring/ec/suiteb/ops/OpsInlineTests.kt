@@ -1,4 +1,6 @@
 // port-lint: tests ec/suite_b/ops.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.ring.ec.suiteb.ops
 
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
@@ -27,8 +29,15 @@ import io.github.kotlinmania.ring.testutil.testVectorFile
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.asMutPtr
+import io.github.kotlinmania.rustlang.core.mem.asPtr
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -193,7 +202,7 @@ internal fun scalarSquareTest(ops: ScalarOps, sqrRep: FnCallback2, testFile: Fil
         run {
             val actualResult: Scalar<R> = Scalar(limbs = List((NumLimbs.MAX).toInt()) { 0 }, m = PhantomData(), encoding = PhantomData())
             run {
-                sqrRep(actualResult.limbs.asMutPtr(), a.limbs.asPtr(), 1)
+                sqrRep(actualResult.limbs.asMutPtr(), a.limbs.asPtr(), 1uL)
             }
             assertLimbsAreEqual(cops, actualResult.limbs, expectedResult.limbs)
         }
@@ -318,16 +327,37 @@ internal fun consumeJacobianPoint(ops: PrivateKeyOps, testCase: TestCase, name: 
     val elems = Vec.from(input.split(", ").toList(), NativeHandleTypeLayout<String>())
     check(elems.len() == 3)
     val p = Point.newAtInfinity()
-    consumePointElem(q, p.xyz.toMutableList(), elems.asSlice(), 0)
-    consumePointElem(q, p.xyz.toMutableList(), elems.asSlice(), 1)
-    consumePointElem(q, p.xyz.toMutableList(), elems.asSlice(), 2)
+    consumePointElem(q, p.xyz, elems.asSlice(), 0)
+    consumePointElem(q, p.xyz, elems.asSlice(), 1)
+    consumePointElem(q, p.xyz, elems.asSlice(), 2)
     return p
 }
 
 public open class AffinePoint(
-    public var xy: List<Limb>,
+    public var xy: ULongArray,
 ) {
-    public companion object
+    public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<AffinePoint> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "AffinePoint",
+                    fields = listOf(
+                        FieldSpec("xy", ((2 * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                    ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    AffinePoint(
+                        (PrimitiveArrayLayouts.uLongArray((2 * NumLimbs.MAX).toInt())).readNative(addr),
+                    )
+                },
+                { addr, value ->
+                    (PrimitiveArrayLayouts.uLongArray((2 * NumLimbs.MAX).toInt())).writeNative(addr, value.xy)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<AffinePoint> = TYPE_LAYOUT
+    }
 }
 
 internal fun consumeAffinePoint(ops: PrivateKeyOps, testCase: TestCase, name: String): AffinePoint {
@@ -335,9 +365,9 @@ internal fun consumeAffinePoint(ops: PrivateKeyOps, testCase: TestCase, name: St
     val input = testCase.consumeString(name)
     val elems = Vec.from(input.split(", ").toList(), NativeHandleTypeLayout<String>())
     check(elems.len() == 2)
-    val p = AffinePoint(xy = List((2 * NumLimbs.MAX).toInt()) { 0 })
-    consumePointElem(q, p.xy.toMutableList(), elems.asSlice(), 0)
-    consumePointElem(q, p.xy.toMutableList(), elems.asSlice(), 1)
+    val p = AffinePoint(xy = ULongArray((2 * NumLimbs.MAX).toInt()) { 0uL })
+    consumePointElem(q, p.xy, elems.asSlice(), 0)
+    consumePointElem(q, p.xy, elems.asSlice(), 1)
     return p
 }
 
@@ -414,9 +444,9 @@ internal fun <E : Encoding> assertElemsAreEqual(q: Modulus<Q>, a: Elem<E>, b: El
     assertLimbsAreEqual(q.cops, a.limbs, b.limbs)
 }
 
-internal fun assertLimbsAreEqual(ops: CommonOps, actual: List<Limb>, expected: List<Limb>) {
+internal fun assertLimbsAreEqual(ops: CommonOps, actual: ULongArray, expected: ULongArray) {
     val numLimbs = ops.numLimbs.into()
-    if (((actual).subList(0, numLimbs)) != ((expected).subList(0, numLimbs))) {
+    if (!((actual).sliceArray(0 until numLimbs)).contentEquals(((expected).sliceArray(0 until numLimbs)))) {
         val actualS = RustAllocString.new()
         val expectedS = RustAllocString.new()
         for (j in 0 until numLimbs) {

@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+void ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderNohw(void* state, void* data, uint64_t num);
+void ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderHw(void* state, void* data, uint64_t num);
 
 #ifdef __cplusplus
 }

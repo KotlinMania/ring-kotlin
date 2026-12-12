@@ -66,5 +66,9 @@ public actual fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {
 }
 
 public actual fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord) {
-    throw UnsupportedOperationException("Native FFI addon is not available")
+    if (ecSuitebOpsP256NapiAddon != null) {
+        ecSuitebOpsP256NapiAddon.ringEcSuitebOpsP256P256ScalarSqrRepMont(r.rawAddress.toString(), a.rawAddress.toString(), rep.toLong().toString())
+    } else {
+        throw UnsupportedOperationException("Native FFI addon is not available")
+    }
 }

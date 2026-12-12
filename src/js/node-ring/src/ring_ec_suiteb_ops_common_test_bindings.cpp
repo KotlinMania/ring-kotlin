@@ -51,7 +51,7 @@ namespace {
     return 0;
 }
 
-static Napi::Value ringEcSuitebOpsP384ElemSubTestExternP384ElemSub_napi(const Napi::CallbackInfo& km_info) {
+static Napi::Value ringEcSuitebOpsCommonTestP384ElemSubTestExternP384ElemSub_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
@@ -84,7 +84,7 @@ static Napi::Value ringEcSuitebOpsP384ElemSubTestExternP384ElemSub_napi(const Na
     return km_env.Undefined();
 }
 
-static Napi::Value ringEcSuitebOpsP384ElemDivBy2TestExternP384ElemDivBy2_napi(const Napi::CallbackInfo& km_info) {
+static Napi::Value ringEcSuitebOpsCommonTestP384ElemDivBy2TestExternP384ElemDivBy2_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
@@ -116,7 +116,7 @@ static Napi::Value ringEcSuitebOpsP384ElemDivBy2TestExternP384ElemDivBy2_napi(co
     return km_env.Undefined();
 }
 
-static Napi::Value ringEcSuitebOpsP384ElemNegTestExternP384ElemNeg_napi(const Napi::CallbackInfo& km_info) {
+static Napi::Value ringEcSuitebOpsCommonTestP384ElemNegTestExternP384ElemNeg_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
@@ -148,7 +148,40 @@ static Napi::Value ringEcSuitebOpsP384ElemNegTestExternP384ElemNeg_napi(const Na
     return km_env.Undefined();
 }
 
-static Napi::Value ringEcSuitebOpsP256PointSumMixedTestExternP256PointAddAffine_napi(const Napi::CallbackInfo& km_info) {
+static Napi::Value ringEcSuitebOpsCommonTestP256ScalarSquareTestExternP256ScalarSqrRepMont_napi(const Napi::CallbackInfo& km_info) {
+    Napi::Env km_env = km_info.Env();
+    void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
+    void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
+    uint64_t rep = km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0;
+    typedef void (*km_fn_t)(void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = nullptr;
+#ifdef _WIN32
+    if (km_fn_ptr == nullptr) {
+        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+        if (km_fn_ptr == nullptr) {
+            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+        }
+    }
+#else
+    if (km_fn_ptr == nullptr) {
+        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__p256_scalar_sqr_rep_mont"));
+    }
+#endif
+    if (km_fn_ptr != nullptr) {
+        km_fn_ptr(r, a, rep);
+    } else {
+        errno = ENOSYS;
+    }
+    return km_env.Undefined();
+}
+
+static Napi::Value ringEcSuitebOpsCommonTestP256PointSumMixedTestExternP256PointAddAffine_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
@@ -181,7 +214,7 @@ static Napi::Value ringEcSuitebOpsP256PointSumMixedTestExternP256PointAddAffine_
     return km_env.Undefined();
 }
 
-static Napi::Value ringEcSuitebOpsP256PointDoubleTestExternP256PointDouble_napi(const Napi::CallbackInfo& km_info) {
+static Napi::Value ringEcSuitebOpsCommonTestP256PointDoubleTestExternP256PointDouble_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
@@ -213,7 +246,7 @@ static Napi::Value ringEcSuitebOpsP256PointDoubleTestExternP256PointDouble_napi(
     return km_env.Undefined();
 }
 
-static Napi::Value ringEcSuitebOpsP384PointDoubleTestExternP384PointDouble_napi(const Napi::CallbackInfo& km_info) {
+static Napi::Value ringEcSuitebOpsCommonTestP384PointDoubleTestExternP384PointDouble_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
@@ -245,16 +278,17 @@ static Napi::Value ringEcSuitebOpsP384PointDoubleTestExternP384PointDouble_napi(
     return km_env.Undefined();
 }
 
-static void register_ec_suiteb_ops_napi(Napi::Env env, Napi::Object exports) {
-    exports.Set("ringEcSuitebOpsP384ElemSubTestExternP384ElemSub", Napi::Function::New(env, ringEcSuitebOpsP384ElemSubTestExternP384ElemSub_napi));
-    exports.Set("ringEcSuitebOpsP384ElemDivBy2TestExternP384ElemDivBy2", Napi::Function::New(env, ringEcSuitebOpsP384ElemDivBy2TestExternP384ElemDivBy2_napi));
-    exports.Set("ringEcSuitebOpsP384ElemNegTestExternP384ElemNeg", Napi::Function::New(env, ringEcSuitebOpsP384ElemNegTestExternP384ElemNeg_napi));
-    exports.Set("ringEcSuitebOpsP256PointSumMixedTestExternP256PointAddAffine", Napi::Function::New(env, ringEcSuitebOpsP256PointSumMixedTestExternP256PointAddAffine_napi));
-    exports.Set("ringEcSuitebOpsP256PointDoubleTestExternP256PointDouble", Napi::Function::New(env, ringEcSuitebOpsP256PointDoubleTestExternP256PointDouble_napi));
-    exports.Set("ringEcSuitebOpsP384PointDoubleTestExternP384PointDouble", Napi::Function::New(env, ringEcSuitebOpsP384PointDoubleTestExternP384PointDouble_napi));
+static void register_ec_suiteb_ops_common_test_napi(Napi::Env env, Napi::Object exports) {
+    exports.Set("ringEcSuitebOpsCommonTestP384ElemSubTestExternP384ElemSub", Napi::Function::New(env, ringEcSuitebOpsCommonTestP384ElemSubTestExternP384ElemSub_napi));
+    exports.Set("ringEcSuitebOpsCommonTestP384ElemDivBy2TestExternP384ElemDivBy2", Napi::Function::New(env, ringEcSuitebOpsCommonTestP384ElemDivBy2TestExternP384ElemDivBy2_napi));
+    exports.Set("ringEcSuitebOpsCommonTestP384ElemNegTestExternP384ElemNeg", Napi::Function::New(env, ringEcSuitebOpsCommonTestP384ElemNegTestExternP384ElemNeg_napi));
+    exports.Set("ringEcSuitebOpsCommonTestP256ScalarSquareTestExternP256ScalarSqrRepMont", Napi::Function::New(env, ringEcSuitebOpsCommonTestP256ScalarSquareTestExternP256ScalarSqrRepMont_napi));
+    exports.Set("ringEcSuitebOpsCommonTestP256PointSumMixedTestExternP256PointAddAffine", Napi::Function::New(env, ringEcSuitebOpsCommonTestP256PointSumMixedTestExternP256PointAddAffine_napi));
+    exports.Set("ringEcSuitebOpsCommonTestP256PointDoubleTestExternP256PointDouble", Napi::Function::New(env, ringEcSuitebOpsCommonTestP256PointDoubleTestExternP256PointDouble_napi));
+    exports.Set("ringEcSuitebOpsCommonTestP384PointDoubleTestExternP384PointDouble", Napi::Function::New(env, ringEcSuitebOpsCommonTestP384PointDoubleTestExternP384PointDouble_napi));
 }
 
-static KmNapiRegistrarNode registrar_node = { &register_ec_suiteb_ops_napi, nullptr };
+static KmNapiRegistrarNode registrar_node = { &register_ec_suiteb_ops_common_test_napi, nullptr };
 struct KmNapiAutoRegister {
     KmNapiAutoRegister() {
         registrar_node.next = km_napi_registrar_head;

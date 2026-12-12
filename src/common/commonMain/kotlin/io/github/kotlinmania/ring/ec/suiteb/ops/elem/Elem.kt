@@ -1,14 +1,22 @@
 // port-lint: source ec/suite_b/ops/elem.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.ring.ec.suiteb.ops.elem
 
 import io.github.kotlinmania.ring.arithmetic.constant.limbsFromHex
 import io.github.kotlinmania.ring.arithmetic.montgomery.Encoding
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
 import io.github.kotlinmania.ring.bb.leaky.LeakyWord
-import io.github.kotlinmania.ring.limb.LeakyLimb
-import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.rustlang.core.array.fromFn
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.asMutPtr
+import io.github.kotlinmania.rustlang.core.mem.asPtr
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
@@ -67,7 +75,7 @@ public sealed class NumLimbs {
  */
 public open class Elem<M, E : Encoding> internal constructor(
     // Note: pub
-    public var limbs: List<Limb>,
+    public var limbs: ULongArray,
     /**
      * The modulus *m* for the ring ℤ/mℤ for which this element is a value.
      */
@@ -84,8 +92,36 @@ public open class Elem<M, E : Encoding> internal constructor(
     public open fun clone(): Elem<M, E> = Elem(limbs, m, encoding)
 
     public companion object {
+        public fun <M, E : Encoding> typeLayout(): StructTypeLayout<Elem<M, E>> {
+            val structLayout =
+                StructLayout.compute(
+                    name = "Elem",
+                    fields = listOf(
+                        FieldSpec("limbs", ((NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                        FieldSpec("m", 0L, 1L),
+                        FieldSpec("encoding", 0L, 1L),
+                    ),
+                    repr = ReprKind.RUST,
+                )
+            return StructTypeLayout(
+                structLayout,
+                { addr ->
+                    Elem(
+                        (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).readNative(addr),
+                        (PhantomData.typeLayout<M>()).readNative(addr + structLayout.offsetOf("m")),
+                        (PhantomData.typeLayout<E>()).readNative(addr + structLayout.offsetOf("encoding")),
+                    )
+                },
+                { addr, value ->
+                    (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).writeNative(addr, value.limbs)
+                    (PhantomData.typeLayout<M>()).writeNative(addr + structLayout.offsetOf("m"), value.m)
+                    (PhantomData.typeLayout<E>()).writeNative(addr + structLayout.offsetOf("encoding"), value.encoding)
+                },
+            )
+        }
+
         public operator fun <M, E : Encoding> invoke(
-            limbs: List<Limb>,
+            limbs: ULongArray,
             m: PhantomData<M>,
             encoding: PhantomData<E>,
         ): Elem<M, E> = Elem<M, E>(
@@ -99,12 +135,12 @@ public open class Elem<M, E : Encoding> internal constructor(
         // There's no need to convert `value` to the Montgomery domain since
         // 0 * R**2 (mod m) == 0, so neither the modulus nor the encoding are needed
         // as inputs for constructing a zero-valued element.
-        public fun <M, E : Encoding> zero(): Elem<M, E> = Elem<M, E>(limbs = List(NumLimbs.MAX) { 0 }, m = PhantomData(), encoding = PhantomData())
+        public fun <M, E : Encoding> zero(): Elem<M, E> = Elem<M, E>(limbs = ULongArray(NumLimbs.MAX) { 0uL }, m = PhantomData(), encoding = PhantomData())
     }
 }
 
 public open class PublicElem<M, E : Encoding> internal constructor(
-    public var limbs: List<LeakyLimb>,
+    public var limbs: ULongArray,
     public var m: PhantomData<M>,
     encodingCtorArg: PhantomData<E>,
 ) {
@@ -112,8 +148,36 @@ public open class PublicElem<M, E : Encoding> internal constructor(
         internal set
 
     public companion object {
+        public fun <M, E : Encoding> typeLayout(): StructTypeLayout<PublicElem<M, E>> {
+            val structLayout =
+                StructLayout.compute(
+                    name = "PublicElem",
+                    fields = listOf(
+                        FieldSpec("limbs", ((NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                        FieldSpec("m", 0L, 1L),
+                        FieldSpec("encoding", 0L, 1L),
+                    ),
+                    repr = ReprKind.RUST,
+                )
+            return StructTypeLayout(
+                structLayout,
+                { addr ->
+                    PublicElem(
+                        (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).readNative(addr),
+                        (PhantomData.typeLayout<M>()).readNative(addr + structLayout.offsetOf("m")),
+                        (PhantomData.typeLayout<E>()).readNative(addr + structLayout.offsetOf("encoding")),
+                    )
+                },
+                { addr, value ->
+                    (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).writeNative(addr, value.limbs)
+                    (PhantomData.typeLayout<M>()).writeNative(addr + structLayout.offsetOf("m"), value.m)
+                    (PhantomData.typeLayout<E>()).writeNative(addr + structLayout.offsetOf("encoding"), value.encoding)
+                },
+            )
+        }
+
         public operator fun <M, E : Encoding> invoke(
-            limbs: List<LeakyLimb>,
+            limbs: ULongArray,
             m: PhantomData<M>,
             encoding: PhantomData<E>,
         ): PublicElem<M, E> = PublicElem<M, E>(
@@ -128,7 +192,7 @@ public open class PublicElem<M, E : Encoding> internal constructor(
 
 public fun <M> Elem.Companion.one(): Elem<M, Unencoded> {
     val r = Elem.zero<M, Unencoded>()
-    r.limbs[0] = 1
+    r.limbs[0] = 1uL
     return r
 }
 

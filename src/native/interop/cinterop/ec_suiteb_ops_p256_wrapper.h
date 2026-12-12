@@ -16,6 +16,7 @@ void ringEcSuitebOpsP256P256SqrMont(void* r, void* a);
 void ringEcSuitebOpsP256P256PointAdd(void* r, void* a, void* b);
 void ringEcSuitebOpsP256P256PointMul(void* r, void* pScalar, void* pX, void* pY);
 void ringEcSuitebOpsP256P256ScalarMulMont(void* r, void* a, void* b);
+void ringEcSuitebOpsP256P256ScalarSqrRepMont(void* r, void* a, uint64_t rep);
 
 #ifdef __cplusplus
 }

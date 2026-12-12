@@ -9,7 +9,7 @@ import io.github.kotlinmania.ring.arithmetic.n0.N0
 import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
-import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -24,7 +24,7 @@ public fun interface FnCallback {
 public val MAX_LIMBS_ADDRESSES_MEMORY_SAFETY_ISSUES: Unit =
     run {
         // BoringSSL's limit: 8 kiloBYTES.
-        val BN_MONTGOMERY_MAX_WORDS: Int = (8 * 1092) / sizeOf<Limb>(typeLayoutT = NativeHandleTypeLayout<Limb>())
+        val BN_MONTGOMERY_MAX_WORDS: Int = (8 * 1092) / sizeOf<Limb>(typeLayoutT = PrimitiveLayouts.U64)
         check(MAX_LIMBS <= BN_MONTGOMERY_MAX_WORDS)
         // Some 64-bit assembly implementations were written to take `len` as a
         // `cInt`, so they zero out the undefined top half of `len` to convert it

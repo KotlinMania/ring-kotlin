@@ -9,6 +9,11 @@
 extern "C" {
 #endif
 
+uint64_t ringLimbLimbsLessThanLimbsExternLimbsLessThan(void* a, void* b, uint64_t numLimbs);
+uint64_t ringLimbLimbIsZeroExternLimbIsZero(uint64_t limb);
+void ringLimbLimbsReduceOnceExternLimbsReduceOnce(void* r, void* m, uint64_t numLimbs);
+void ringLimbLimbsAddAssignModExternLimbsAddMod(void* r, void* a, void* b, void* m, uint64_t numLimbs);
+void ringLimbLimbsDoubleModExternLimbsShlMod(void* r, void* a, void* m, uint64_t numLimbs);
 
 #ifdef __cplusplus
 }

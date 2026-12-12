@@ -211,3 +211,31 @@ void ringEcSuitebOpsP256P256ScalarMulMont(void* r, void* a, void* b) {
     errno = ENOSYS;
 }
 
+void ringEcSuitebOpsP256P256ScalarSqrRepMont(void* r, void* a, uint64_t rep) {
+    typedef void (*km_fn_t)(void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = NULL;
+#ifdef _WIN32
+    if (km_fn_ptr == NULL) {
+        HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+        if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+        if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__p256_scalar_sqr_rep_mont");
+        if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__p256_scalar_sqr_rep_mont");
+        if (km_fn_ptr == NULL) {
+            HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+            if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+            if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__p256_scalar_sqr_rep_mont");
+            if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__p256_scalar_sqr_rep_mont");
+        }
+    }
+#else
+    if (km_fn_ptr == NULL) {
+        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__p256_scalar_sqr_rep_mont");
+    }
+#endif
+    if (km_fn_ptr != NULL) {
+        km_fn_ptr(r, a, rep);
+        return;
+    }
+    errno = ENOSYS;
+}
+

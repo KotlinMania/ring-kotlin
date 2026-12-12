@@ -3,6 +3,7 @@
 package io.github.kotlinmania.ring.arithmetic.montgomery
 
 import io.github.kotlinmania.ring.arithmetic.montgomery.cinterop.ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace
+import io.github.kotlinmania.ring.arithmetic.montgomery.cinterop.ringArithmeticMontgomeryLimbsMulAddLimb
 import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -16,4 +17,4 @@ internal actual fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr
     Result(ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1.rawAddress.toCPointer<ByteVar>(), numR, a.rawAddress.toCPointer<ByteVar>(), numA, n.rawAddress.toCPointer<ByteVar>(), numN, n01.rawAddress.toCPointer<ByteVar>()))
 
 public actual fun limbsMulAddLimb(r: MutPtr, a: ConstPtr, b: Limb, numLimbs: SizeT): Limb =
-    throw UnsupportedOperationException("Unsupported C ABI bridge for limbsMulAddLimb")
+    ringArithmeticMontgomeryLimbsMulAddLimb(r.rawAddress.toCPointer<ByteVar>(), a.rawAddress.toCPointer<ByteVar>(), b, numLimbs)

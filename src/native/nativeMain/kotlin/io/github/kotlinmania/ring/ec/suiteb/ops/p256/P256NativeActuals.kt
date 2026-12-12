@@ -8,6 +8,7 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP25
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256PointMul
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256ScalarMulMont
+import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256ScalarSqrRepMont
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256SqrMont
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -45,5 +46,5 @@ public actual fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {
 }
 
 public actual fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for p256ScalarSqrRepMont")
+    ringEcSuitebOpsP256P256ScalarSqrRepMont(r.rawAddress.toCPointer<ByteVar>(), a.rawAddress.toCPointer<ByteVar>(), rep)
 }

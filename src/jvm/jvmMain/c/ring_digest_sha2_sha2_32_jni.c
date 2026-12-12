@@ -55,3 +55,63 @@ struct JNINativeInterface_ {
 #endif
 #endif
 
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_digest_sha2_sha232_DigestSha2Sha232JniBridge_ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderNohw(JNIEnv* km_env, jclass km_clazz, jlong state, jlong data, jlong num) {
+    (void)km_env;
+    (void)km_clazz;
+    typedef void (*km_fn_t)(void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = NULL;
+#ifdef _WIN32
+    if (km_fn_ptr == NULL) {
+        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__sha256_block_data_order_nohw");
+        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__sha256_block_data_order_nohw");
+        if (km_fn_ptr == NULL) {
+            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__sha256_block_data_order_nohw");
+            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__sha256_block_data_order_nohw");
+        }
+    }
+#else
+    if (km_fn_ptr == NULL) {
+        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__sha256_block_data_order_nohw");
+    }
+#endif
+    if (km_fn_ptr != NULL) {
+        km_fn_ptr((void*)(uintptr_t)state, (void*)(uintptr_t)data, (uint64_t)num);
+    } else {
+        errno = ENOSYS;
+    }
+}
+
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_digest_sha2_sha232_DigestSha2Sha232JniBridge_ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderHw(JNIEnv* km_env, jclass km_clazz, jlong state, jlong data, jlong num) {
+    (void)km_env;
+    (void)km_clazz;
+    typedef void (*km_fn_t)(void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = NULL;
+#ifdef _WIN32
+    if (km_fn_ptr == NULL) {
+        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__sha256_block_data_order_hw");
+        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__sha256_block_data_order_hw");
+        if (km_fn_ptr == NULL) {
+            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__sha256_block_data_order_hw");
+            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__sha256_block_data_order_hw");
+        }
+    }
+#else
+    if (km_fn_ptr == NULL) {
+        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__sha256_block_data_order_hw");
+    }
+#endif
+    if (km_fn_ptr != NULL) {
+        km_fn_ptr((void*)(uintptr_t)state, (void*)(uintptr_t)data, (uint64_t)num);
+    } else {
+        errno = ENOSYS;
+    }
+}
+

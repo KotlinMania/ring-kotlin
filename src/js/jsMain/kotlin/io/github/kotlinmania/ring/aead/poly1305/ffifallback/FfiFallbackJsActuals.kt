@@ -17,7 +17,11 @@ internal actual fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, k
 }
 
 internal actual fun updateInternalExternCryptoPoly1305Update(state: Poly1305StateSt, input1: ConstPtr, inLen: NonZeroSizeT) {
-    throw UnsupportedOperationException("Native FFI addon is not available")
+    if (aeadPoly1305FfiFallbackNapiAddon != null) {
+        aeadPoly1305FfiFallbackNapiAddon.ringAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update(state.rawAddress.toString(), input1.rawAddress.toString(), inLen.get().toLong().toString())
+    } else {
+        throw UnsupportedOperationException("Native FFI addon is not available")
+    }
 }
 
 internal actual fun finishExternCryptoPoly1305Finish(statep: Poly1305StateSt, mac: UByteArray) {

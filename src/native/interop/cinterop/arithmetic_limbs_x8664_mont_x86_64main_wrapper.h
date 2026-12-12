@@ -9,6 +9,13 @@
 extern "C" {
 #endif
 
+void ringArithmeticLimbsX8664MontX8664mainSqrMont5ExternBnSqr8xMont(void* rp, void* ap, uint64_t mulxAdxCapable, void* np, void* n0, uint64_t num);
+void ringArithmeticLimbsX8664MontX8664mainScatter5ExternBnScatter5(void* inp, uint64_t num, void* table, uint64_t power);
+void ringArithmeticLimbsX8664MontX8664mainGather5ExternBnGather5(void* out, uint64_t num, void* table, uint64_t power);
+void ringArithmeticLimbsX8664MontX8664mainMulMontGather5AmmExternBnMul4xMontGather5(void* rp, void* ap, void* table, void* np, void* n0, uint64_t num, uint64_t power);
+void ringArithmeticLimbsX8664MontX8664mainMulMontGather5AmmExternBnMulx4xMontGather5(void* rp, void* ap, void* table, void* np, void* n0, uint64_t num, uint64_t power);
+void ringArithmeticLimbsX8664MontX8664mainPower5AmmExternBnPower5Nohw(void* rp, void* ap, void* table, void* np, void* n0, uint64_t num, uint64_t power);
+void ringArithmeticLimbsX8664MontX8664mainPower5AmmExternBnPowerx5(void* rp, void* ap, void* table, void* np, void* n0, uint64_t num, uint64_t power);
 
 #ifdef __cplusplus
 }

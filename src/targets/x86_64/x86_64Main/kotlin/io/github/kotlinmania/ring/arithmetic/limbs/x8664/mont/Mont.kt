@@ -26,7 +26,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
-public val C_512_IS_LIMB_BITS_TIMES_8: Unit = check(8 * LeakyWord.BITS == 512)
+public val C_512_IS_LIMB_BITS_TIMES_8: Unit = check(8 * 64u == 512)
 
 public fun mulMont5(r: AsChunksMut<Limb>, a: AsChunks<Limb>, b: AsChunks<Limb>, m: AsChunks<Limb>, n0: N0, maybeAdxBmi2: Pair<Adx, Bmi2>?): Result<Unit, LimbSliceError> = mulMont54x(Triple(r.asFlattenedMut(), a.asFlattened(), b.asFlattened()), m, n0, maybeAdxBmi2)
 
@@ -70,7 +70,7 @@ public fun scatter5(a: AsChunks<Limb>, table: AsChunksMut<Limb>, power: LeakyWin
     val numLimbs = when (val tryResult = checkCommon(a, table.asRef())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
     val a1 = a.asFlattened()
     val table1 = table.asFlattenedMut()
-    check(power < 32)
+    check(power < 32uL)
     bnScatter5(a1.asPtr(), numLimbs, table1.asMutPtr(), power)
     return Result.Ok<Unit, LimbSliceError>(Unit)
 }

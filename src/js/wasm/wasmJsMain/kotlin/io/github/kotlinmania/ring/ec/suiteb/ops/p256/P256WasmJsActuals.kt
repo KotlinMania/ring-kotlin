@@ -32,6 +32,9 @@ private external fun wasmRingEcSuitebOpsP256P256PointMul(p0: String, p1: String,
 @JsFun("(p0, p1, p2) => globalThis.__km_napi_ring.ringEcSuitebOpsP256P256ScalarMulMont(p0, p1, p2)")
 private external fun wasmRingEcSuitebOpsP256P256ScalarMulMont(p0: String, p1: String, p2: String)
 
+@JsFun("(p0, p1, p2) => globalThis.__km_napi_ring.ringEcSuitebOpsP256P256ScalarSqrRepMont(p0, p1, p2)")
+private external fun wasmRingEcSuitebOpsP256P256ScalarSqrRepMont(p0: String, p1: String, p2: String)
+
 internal actual fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr) {
     if (ecSuitebOpsP256NapiAvailable) {
         wasmRingEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(r.rawAddress.toString(), gScalar1.rawAddress.toString())
@@ -89,5 +92,9 @@ public actual fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {
 }
 
 public actual fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord) {
-    throw UnsupportedOperationException("Native FFI addon is not available")
+    if (ecSuitebOpsP256NapiAvailable) {
+        wasmRingEcSuitebOpsP256P256ScalarSqrRepMont(r.rawAddress.toString(), a.rawAddress.toString(), rep.toLong().toString())
+    } else {
+        throw UnsupportedOperationException("Native FFI addon is not available")
+    }
 }

@@ -3,14 +3,18 @@
 package io.github.kotlinmania.ring.digest.sha2.sha232
 
 import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.ring.digest.sha2.sha232.cinterop.ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderHw
+import io.github.kotlinmania.ring.digest.sha2.sha232.cinterop.ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderNohw
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toCPointer
 
 internal actual fun blockDataOrder32ExternSha256BlockDataOrderNohw(state1: MutPtr, data1: ConstPtr, num: NonZeroSizeT) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for blockDataOrder32ExternSha256BlockDataOrderNohw")
+    ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderNohw(state1.rawAddress.toCPointer<ByteVar>(), data1.rawAddress.toCPointer<ByteVar>(), num.get().toULong())
 }
 
 internal actual fun blockDataOrder32ExternSha256BlockDataOrderHw(state1: MutPtr, data1: ConstPtr, num: NonZeroSizeT) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for blockDataOrder32ExternSha256BlockDataOrderHw")
+    ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderHw(state1.rawAddress.toCPointer<ByteVar>(), data1.rawAddress.toCPointer<ByteVar>(), num.get().toULong())
 }

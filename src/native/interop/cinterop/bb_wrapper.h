@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-int32_t ringBbTestConstantTimeExternBsslConstantTimeTestMain(void);
+int32_t ringBbCryptoMemcmp(void* a, void* b, uint64_t len);
 
 #ifdef __cplusplus
 }

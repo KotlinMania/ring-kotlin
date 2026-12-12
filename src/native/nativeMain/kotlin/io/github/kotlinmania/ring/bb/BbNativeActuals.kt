@@ -2,19 +2,13 @@
 
 package io.github.kotlinmania.ring.bb
 
-import io.github.kotlinmania.ring.bb.boolmask.BoolMask
-import io.github.kotlinmania.ring.bb.cinterop.ringBbTestConstantTimeExternBsslConstantTimeTestMain
+import io.github.kotlinmania.ring.bb.cinterop.ringBbCryptoMemcmp
+import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.result.Result
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toCPointer
 
-internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result =
-    Result(ringBbTestConstantTimeExternBsslConstantTimeTestMain())
-
-internal actual fun constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: ConstPtr, b: BoolMask) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy")
-}
-
-internal actual fun constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst: UByteArray, src: ConstPtr, b: BoolMask) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor")
-}
+public actual fun cryptoMemcmp(a: ConstPtr, b: ConstPtr, len: NonZeroSizeT): CInt =
+    ringBbCryptoMemcmp(a.rawAddress.toCPointer<ByteVar>(), b.rawAddress.toCPointer<ByteVar>(), len.get().toULong())

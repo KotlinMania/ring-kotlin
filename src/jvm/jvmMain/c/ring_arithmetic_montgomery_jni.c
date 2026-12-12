@@ -88,3 +88,36 @@ JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_arithmetic_montgomery_Ari
     return (jint)km_res;
 }
 
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_ring_arithmetic_montgomery_ArithmeticMontgomeryJniBridge_ringArithmeticMontgomeryLimbsMulAddLimb(JNIEnv* km_env, jclass km_clazz, jlong r, jlong a, jlong b, jlong numLimbs) {
+    (void)km_env;
+    (void)km_clazz;
+    typedef uint64_t (*km_fn_t)(void*, void*, uint64_t, uint64_t);
+    static km_fn_t km_fn_ptr = NULL;
+#ifdef _WIN32
+    if (km_fn_ptr == NULL) {
+        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__limbs_mul_add_limb");
+        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__limbs_mul_add_limb");
+        if (km_fn_ptr == NULL) {
+            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__limbs_mul_add_limb");
+            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__limbs_mul_add_limb");
+        }
+    }
+#else
+    if (km_fn_ptr == NULL) {
+        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__limbs_mul_add_limb");
+    }
+#endif
+    uint64_t km_res;
+    if (km_fn_ptr != NULL) {
+        km_res = km_fn_ptr((void*)(uintptr_t)r, (void*)(uintptr_t)a, (uint64_t)b, (uint64_t)numLimbs);
+    } else {
+        errno = ENOSYS;
+        km_res = 0;
+    }
+    return (jlong)km_res;
+}
+

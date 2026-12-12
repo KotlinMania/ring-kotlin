@@ -16,8 +16,11 @@ private val arithmeticMontgomeryNapiAvailable: Boolean = initArithmeticMontgomer
 @JsFun("(p0, p1, p2, p3, p4, p5, p6) => globalThis.__km_napi_ring.ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(p0, p1, p2, p3, p4, p5, p6)")
 private external fun wasmRingArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(p0: String, p1: String, p2: String, p3: String, p4: String, p5: String, p6: String): Int
 
+@JsFun("(p0, p1, p2, p3) => globalThis.__km_napi_ring.ringArithmeticMontgomeryLimbsMulAddLimb(p0, p1, p2, p3)")
+private external fun wasmRingArithmeticMontgomeryLimbsMulAddLimb(p0: String, p1: String, p2: String, p3: String): String
+
 internal actual fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: ConstPtr): io.github.kotlinmania.ring.bssl.Result =
     if (arithmeticMontgomeryNapiAvailable) Result(wasmRingArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1.rawAddress.toString(), numR.toLong().toString(), a.rawAddress.toString(), numA.toLong().toString(), n.rawAddress.toString(), numN.toLong().toString(), n01.rawAddress.toString())) else throw UnsupportedOperationException("Native FFI addon is not available")
 
 public actual fun limbsMulAddLimb(r: MutPtr, a: ConstPtr, b: Limb, numLimbs: SizeT): Limb =
-    throw UnsupportedOperationException("Native FFI addon is not available")
+    if (arithmeticMontgomeryNapiAvailable) wasmRingArithmeticMontgomeryLimbsMulAddLimb(r.rawAddress.toString(), a.rawAddress.toString(), b.toLong().toString(), numLimbs.toLong().toString()).toULong() else throw UnsupportedOperationException("Native FFI addon is not available")

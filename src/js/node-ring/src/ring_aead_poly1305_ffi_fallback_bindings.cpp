@@ -83,6 +83,39 @@ static Napi::Value ringAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init
     return km_env.Undefined();
 }
 
+static Napi::Value ringAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update_napi(const Napi::CallbackInfo& km_info) {
+    Napi::Env km_env = km_info.Env();
+    void* state = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
+    void* input = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
+    uint64_t inLen = km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0;
+    typedef void (*km_fn_t)(void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = nullptr;
+#ifdef _WIN32
+    if (km_fn_ptr == nullptr) {
+        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__CRYPTO_poly1305_update")));
+        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__CRYPTO_poly1305_update")));
+        if (km_fn_ptr == nullptr) {
+            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__CRYPTO_poly1305_update")));
+            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__CRYPTO_poly1305_update")));
+        }
+    }
+#else
+    if (km_fn_ptr == nullptr) {
+        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__CRYPTO_poly1305_update"));
+    }
+#endif
+    if (km_fn_ptr != nullptr) {
+        km_fn_ptr(state, input, inLen);
+    } else {
+        errno = ENOSYS;
+    }
+    return km_env.Undefined();
+}
+
 static Napi::Value ringAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* statep = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
@@ -117,6 +150,7 @@ static Napi::Value ringAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish_n
 
 static void register_aead_poly1305_ffi_fallback_napi(Napi::Env env, Napi::Object exports) {
     exports.Set("ringAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init", Napi::Function::New(env, ringAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init_napi));
+    exports.Set("ringAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update", Napi::Function::New(env, ringAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update_napi));
     exports.Set("ringAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish", Napi::Function::New(env, ringAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish_napi));
 }
 

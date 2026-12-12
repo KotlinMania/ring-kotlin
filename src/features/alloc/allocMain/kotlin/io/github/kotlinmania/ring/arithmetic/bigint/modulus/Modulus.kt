@@ -20,7 +20,6 @@ import io.github.kotlinmania.ring.limb.limbsNegativeOdd
 import io.github.kotlinmania.ring.limb.unstrippedBeBytes
 import io.github.kotlinmania.ring.polyfill.leadingzerosskipped.LeadingZerosStripped
 import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.result.Result
 
@@ -90,12 +89,12 @@ public open class OwnedModulus<M>(
             val n0 = run {
                 fun bnNegInvModRU64(n1: ULong): ULong = fromExternBnNegInvModRU64(n1)
                 // Note: u64.from isn't guaranteed to be constant time.
-                var nModR: ULong = ULong.from(n.limbs()[0])
+                var nModR: ULong = n.limbs()[0]
                 if (N0.LIMBS_USED == 2) {
                     // Note: If we use `<< LIMB_BITS` here then 64-bit builds
                     // fail to compile because of `deny(exceedingBitshifts)`.
                     check(LIMB_BITS == 32)
-                    nModR = nModR or (ULong.from(n.limbs()[1]) shl 32)
+                    nModR = nModR or (n.limbs()[1] shl 32)
                 }
                 N0.precalculated(bnNegInvModRU64(nModR))
             }
@@ -129,7 +128,7 @@ public open class Modulus<M>(
             check(leadingZeroBitsInM < LIMB_BITS)
             // Correct out to 2**(lg m) (mod m). `limbsNegativeOdd` flipped
             // all the leading zero bits to ones. Flip them back.
-            out.lastOrNull()!! = out.lastOrNull()!! and ((0.inv()) shr leadingZeroBitsInM)
+            out.lastOrNull()!! = out.lastOrNull()!! and ((0uL.inv()) shr leadingZeroBitsInM)
             // Now we have out == 2**(lg m) (mod m). Keep doubling until we get
             // to 2**r (mod m).
             for (unused in 0 until leadingZeroBitsInM) {

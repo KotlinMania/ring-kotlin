@@ -52,24 +52,24 @@ internal fun p384ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
         elemSqrMulAcc(COMMON_OPS, a1, squarings, b, q1.cpu())
     }
     val b1 = a
-    val b11 = sqrMul(q, b1, 1, b1)
-    val b111 = sqrMul(q, b11, 1, b1)
-    val f11 = sqrMul(q, b111, 3, b111)
-    val fff = sqrMul(q, f11, 6, f11)
-    val fff111 = sqrMul(q, fff, 3, b111)
-    val fffffff11 = sqrMul(q, fff111, 15, fff111)
-    val fffffffffffffff = sqrMul(q, fffffff11, 30, fffffff11)
-    val ffffffffffffffffffffffffffffff = sqrMul(q, fffffffffffffff, 60, fffffffffffffff)
+    val b11 = sqrMul(q, b1, 1uL, b1)
+    val b111 = sqrMul(q, b11, 1uL, b1)
+    val f11 = sqrMul(q, b111, 3uL, b111)
+    val fff = sqrMul(q, f11, 6uL, f11)
+    val fff111 = sqrMul(q, fff, 3uL, b111)
+    val fffffff11 = sqrMul(q, fff111, 15uL, fff111)
+    val fffffffffffffff = sqrMul(q, fffffff11, 30uL, fffffff11)
+    val ffffffffffffffffffffffffffffff = sqrMul(q, fffffffffffffff, 60uL, fffffffffffffff)
     // ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-    val acc = sqrMul(q, ffffffffffffffffffffffffffffff, 120, ffffffffffffffffffffffffffffff)
+    val acc = sqrMul(q, ffffffffffffffffffffffffffffff, 120uL, ffffffffffffffffffffffffffffff)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff111
-    sqrMulAcc(q, acc, 15, fff111)
+    sqrMulAcc(q, acc, 15uL, fff111)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff
-    sqrMulAcc(q, acc, 1 + 30, fffffff11)
-    sqrMulAcc(q, acc, 2, b11)
+    sqrMulAcc(q, acc, 1uL + 30uL, fffffff11)
+    sqrMulAcc(q, acc, 2uL, b11)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff
     // 0000000000000000fffffff11
-    sqrMulAcc(q, acc, 64 + 30, fffffff11)
+    sqrMulAcc(q, acc, 64uL + 30uL, fffffff11)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff
     // 0000000000000000fffffffc
     q.elemSquare(acc)
@@ -112,9 +112,9 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
 
     // Returns (`a` squared `squarings` times) * `b`.
     fun sqrMul(a1: Scalar<R>, squarings: LeakyWord, b: Scalar<R>): Scalar<R> {
-        check(squarings >= 1)
+        check(squarings >= 1uL)
         val tmp = sqr(a1)
-        for (unused in 1 until squarings) {
+        for (unused in 1uL until squarings) {
             sqrMut(tmp)
         }
         return mul(tmp, b)
@@ -122,8 +122,8 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
 
     // Sets `acc` = (`acc` squared `squarings` times) * `b`.
     fun sqrMulAcc(acc: Scalar<R>, squarings: LeakyWord, b: Scalar<R>) {
-        check(squarings >= 1)
-        for (unused in 0 until squarings) {
+        check(squarings >= 1uL)
+        for (unused in 0uL until squarings) {
             sqrMut(acc)
         }
         binaryOpAssign(::p384ScalarMulMont, acc, b)
@@ -193,13 +193,13 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     for (i in B_11 until DIGIT_COUNT) {
         d[i] = mul(d[i - 1], b10)
     }
-    val ff = sqrMul(d[B_1111], 0 + 4, d[B_1111])
-    val ffff = sqrMul(ff, 0 + 8, ff)
-    val ffffffff = sqrMul(ffff, 0 + 16, ffff)
-    val ffffffffffffffff = sqrMul(ffffffff, 0 + 32, ffffffff)
-    val ffffffffffffffffffffffff = sqrMul(ffffffffffffffff, 0 + 32, ffffffff)
+    val ff = sqrMul(d[B_1111], 0uL + 4uL, d[B_1111])
+    val ffff = sqrMul(ff, 0uL + 8uL, ff)
+    val ffffffff = sqrMul(ffff, 0uL + 16uL, ffff)
+    val ffffffffffffffff = sqrMul(ffffffff, 0uL + 32uL, ffffffff)
+    val ffffffffffffffffffffffff = sqrMul(ffffffffffffffff, 0uL + 32uL, ffffffff)
     // ffffffffffffffffffffffffffffffffffffffffffffffff
-    val acc = sqrMul(ffffffffffffffffffffffff, 0 + 96, ffffffffffffffffffffffff)
+    val acc = sqrMul(ffffffffffffffffffffffff, 0uL + 96uL, ffffffffffffffffffffffff)
     for ((squarings, digit) in REMAINING_WINDOWS) {
         sqrMulAcc(acc, LeakyWord.from(squarings), d[digit.toInt()])
     }

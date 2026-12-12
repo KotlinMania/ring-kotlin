@@ -9,6 +9,7 @@
 extern "C" {
 #endif
 
+void ringArithmeticLimbsAarch64MontAarch64mainSqrMont5ExternBnSqr8xMont(void* rp, void* ap, void* apAgain, void* np, void* n0, uint64_t num);
 
 #ifdef __cplusplus
 }

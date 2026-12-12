@@ -96,6 +96,9 @@ private object EcSuitebOpsP256JniBridge {
 
     @JvmStatic
     external fun ringEcSuitebOpsP256P256ScalarMulMont(r: Long, a: Long, b: Long)
+
+    @JvmStatic
+    external fun ringEcSuitebOpsP256P256ScalarSqrRepMont(r: Long, a: Long, rep: Long)
 }
 
 internal actual fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr) {
@@ -127,5 +130,5 @@ public actual fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {
 }
 
 public actual fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for p256ScalarSqrRepMont")
+    EcSuitebOpsP256JniBridge.ringEcSuitebOpsP256P256ScalarSqrRepMont(r.rawAddress, a.rawAddress, rep.toLong())
 }

@@ -13,9 +13,11 @@ import io.github.kotlinmania.ring.cpu.intel.Bmi2
 import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.limb.LIMB_BITS
-import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
@@ -29,7 +31,7 @@ import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 // Elem<L> is `feLoose` in curve25519/internal.h.
 // Keep this in sync with curve25519/internal.h.
 public open class Elem<E : Encoding> internal constructor(
-    public var limbs: List<Limb>,
+    public var limbs: ULongArray,
     encodingCtorArg: PhantomData<E>,
 ) {
     // This is called `v` in the C code.
@@ -37,15 +39,40 @@ public open class Elem<E : Encoding> internal constructor(
         internal set
 
     public companion object {
+        public fun <E : Encoding> typeLayout(): StructTypeLayout<Elem<E>> {
+            val structLayout =
+                StructLayout.compute(
+                    name = "Elem",
+                    fields = listOf(
+                        FieldSpec("limbs", ((ELEM_LIMBS).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                        FieldSpec("encoding", 0L, 1L),
+                    ),
+                    repr = ReprKind.C,
+                )
+            return StructTypeLayout(
+                structLayout,
+                { addr ->
+                    Elem(
+                        (PrimitiveArrayLayouts.uLongArray(ELEM_LIMBS)).readNative(addr),
+                        (PhantomData.typeLayout<E>()).readNative(addr + structLayout.offsetOf("encoding")),
+                    )
+                },
+                { addr, value ->
+                    (PrimitiveArrayLayouts.uLongArray(ELEM_LIMBS)).writeNative(addr, value.limbs)
+                    (PhantomData.typeLayout<E>()).writeNative(addr + structLayout.offsetOf("encoding"), value.encoding)
+                },
+            )
+        }
+
         public operator fun <E : Encoding> invoke(
-            limbs: List<Limb>,
+            limbs: ULongArray,
             encoding: PhantomData<E>,
         ): Elem<E> = Elem<E>(
             limbs = limbs,
             encodingCtorArg = encoding,
         )
 
-        public fun <E : Encoding> zero(): Elem<E> = Elem<E>(limbs = emptyList(), encoding = PhantomData())
+        public fun <E : Encoding> zero(): Elem<E> = Elem<E>(limbs = Default.default(), encoding = PhantomData())
     }
 }
 

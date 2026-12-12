@@ -17,7 +17,7 @@ import io.github.kotlinmania.ring.cpu.getFeature
 import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.ring.polyfill.slice.aschunks.asChunks
 import io.github.kotlinmania.ring.polyfill.slice.aschunksmut.asChunksMut
-import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -88,15 +88,15 @@ internal fun bnMulMontFallback(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr,
     // any slices for `a` or `b` must not overlap with the scope of any
     // mutable for `r`.
     // Nothing aliases `n`
-    val n1 = linearSliceView(n, numLimbs1, NativeHandleTypeLayout<Limb>())
-    val tmp = MutableList(2 * MAX_LIMBS) { 0 }
+    val n1 = linearSliceView(n, numLimbs1, PrimitiveLayouts.U64)
+    val tmp = MutableList(2 * MAX_LIMBS) { 0uL }
     val tmp1 = tmp.subList(0, (2 * numLimbs1))
     run {
-        val a1: List<Limb> = linearSliceView(a, numLimbs1, NativeHandleTypeLayout<Limb>())
-        val b1: List<Limb> = linearSliceView(b, numLimbs1, NativeHandleTypeLayout<Limb>())
+        val a1: List<Limb> = linearSliceView(a, numLimbs1, PrimitiveLayouts.U64)
+        val b1: List<Limb> = linearSliceView(b, numLimbs1, PrimitiveLayouts.U64)
         limbsMul(tmp1, a1, b1)
     }
-    val r1: MutableList<Limb> = linearMutSliceView(r, numLimbs1, NativeHandleTypeLayout<Limb>())
+    val r1: MutableList<Limb> = linearMutSliceView(r, numLimbs1, PrimitiveLayouts.U64)
     limbsFromMontInPlace(r1, tmp1, n1, n0)
 }
 

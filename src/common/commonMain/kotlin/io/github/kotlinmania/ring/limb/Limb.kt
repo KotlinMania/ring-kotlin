@@ -35,7 +35,7 @@ public typealias Limb = Word
 
 public typealias LeakyLimb = LeakyWord
 
-public val LIMB_BITS: Int = usizeFromU32(LeakyWord.BITS)
+public val LIMB_BITS: Int = usizeFromU32(64u)
 
 public val LIMB_BYTES: Int = (LIMB_BITS + 7) / 8
 
@@ -240,7 +240,7 @@ public fun limbsNegativeOdd(r: MutableList<Limb>, a: List<Limb>) {
     })
     // Two's complement step 2: Add one. Since `a` is odd, `r` is even. Thus we
     // can use a bitwise or for addition.
-    r1[0] = r1[0] or 1
+    r1[0] = r1[0] or 1uL
 }
 
 internal expect fun limbsLessThanLimbsExternLimbsLessThan(a1: ConstPtr, b1: ConstPtr, numLimbs: NonZeroSizeT): LimbMask

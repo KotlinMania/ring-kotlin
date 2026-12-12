@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.ec.suiteb.ops.cinterop
+headers = ec_suiteb_ops_common_test_wrapper.h
+headerFilter = ec_suiteb_ops_common_test_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = ec_suiteb_ops_common_test_wrapper.a

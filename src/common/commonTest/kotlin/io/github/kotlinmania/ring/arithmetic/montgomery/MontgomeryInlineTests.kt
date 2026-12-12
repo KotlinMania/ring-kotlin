@@ -19,16 +19,16 @@ public class MontgomeryInlineTests {
     // Note: wasm
     @kotlin.test.Test
     public fun testMulAddWords() {
-        val ZERO: Limb = 0
-        val MAX: Limb = ZERO.wrappingSub(1)
+        val ZERO: Limb = 0uL
+        val MAX: Limb = ZERO.wrappingSub(1uL)
         val TEST_CASES: List<List<Any?>> =
             listOf(
                 listOf(listOf(0), listOf(0), 0, 0, listOf(0)),
                 listOf(listOf(MAX), listOf(0), MAX, 0, listOf(MAX)),
-                listOf(listOf(0), listOf(MAX), MAX, MAX - 1, listOf(1)),
+                listOf(listOf(0), listOf(MAX), MAX, MAX - 1uL, listOf(1)),
                 listOf(listOf(MAX), listOf(MAX), MAX, MAX, listOf(0)),
-                listOf(listOf(0, 0), listOf(MAX, MAX), MAX, MAX - 1, listOf(1, MAX)),
-                listOf(listOf(1, 0), listOf(MAX, MAX), MAX, MAX - 1, listOf(2, MAX)),
+                listOf(listOf(0, 0), listOf(MAX, MAX), MAX, MAX - 1uL, listOf(1, MAX)),
+                listOf(listOf(1, 0), listOf(MAX, MAX), MAX, MAX - 1uL, listOf(2, MAX)),
                 listOf(listOf(MAX, 0), listOf(MAX, MAX), MAX, MAX, listOf(0, 0)),
                 listOf(listOf(0, 1), listOf(MAX, MAX), MAX, MAX, listOf(1, 0)),
                 listOf(listOf(MAX, MAX), listOf(MAX, MAX), MAX, MAX, listOf(0, MAX)),

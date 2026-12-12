@@ -47,11 +47,11 @@ public open class Scalar internal constructor(
         // Constructs a `Scalar` from `bytes`, failing if `bytes` encodes a scalar
         // that is not in the range [0, n).
         public fun fromBytesChecked(bytes: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Result<Scalar, Unspecified> {
-            val ORDER: List<Limb> = limbsFromHex("1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed")
+            val ORDER: ULongArray = limbsFromHex("1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed")
             val order = ORDER.map({ Limb.from(it) })
             val (limbsAsBytes: AsChunks<UByte>, empty) = asChunks(bytes)
             check(empty.isEmpty())
-            val limbs: List<Limb> = fromFn({ i -> Limb.fromLeBytes(limbsAsBytes[i]) })
+            val limbs: ULongArray = fromFn({ i -> Limb.fromLeBytes(limbsAsBytes[i]) })
             when (val tryResult = verifyLimbsLessThanLimbsLeakBit(limbs, order)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Scalar, Unspecified>(tryResult.errValue())

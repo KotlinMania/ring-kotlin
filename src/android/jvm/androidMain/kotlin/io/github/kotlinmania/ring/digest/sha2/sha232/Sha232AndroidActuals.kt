@@ -6,10 +6,22 @@ import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 
+private object DigestSha2Sha232JniBridge {
+    init {
+        System.loadLibrary("ring_jni")
+    }
+
+    @JvmStatic
+    external fun ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderNohw(state1: Long, data1: Long, num: Long)
+
+    @JvmStatic
+    external fun ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderHw(state1: Long, data1: Long, num: Long)
+}
+
 internal actual fun blockDataOrder32ExternSha256BlockDataOrderNohw(state1: MutPtr, data1: ConstPtr, num: NonZeroSizeT) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for blockDataOrder32ExternSha256BlockDataOrderNohw")
+    DigestSha2Sha232JniBridge.ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderNohw(state1.rawAddress, data1.rawAddress, num.get().toLong())
 }
 
 internal actual fun blockDataOrder32ExternSha256BlockDataOrderHw(state1: MutPtr, data1: ConstPtr, num: NonZeroSizeT) {
-    throw UnsupportedOperationException("Unsupported C ABI bridge for blockDataOrder32ExternSha256BlockDataOrderHw")
+    DigestSha2Sha232JniBridge.ringDigestSha2Sha232BlockDataOrder32ExternSha256BlockDataOrderHw(state1.rawAddress, data1.rawAddress, num.get().toLong())
 }

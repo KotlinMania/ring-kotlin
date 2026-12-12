@@ -280,6 +280,39 @@ static Napi::Value ringEcSuitebOpsP256P256ScalarMulMont_napi(const Napi::Callbac
     return km_env.Undefined();
 }
 
+static Napi::Value ringEcSuitebOpsP256P256ScalarSqrRepMont_napi(const Napi::CallbackInfo& km_info) {
+    Napi::Env km_env = km_info.Env();
+    void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
+    void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
+    uint64_t rep = km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0;
+    typedef void (*km_fn_t)(void*, void*, uint64_t);
+    static km_fn_t km_fn_ptr = nullptr;
+#ifdef _WIN32
+    if (km_fn_ptr == nullptr) {
+        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
+        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
+        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+        if (km_fn_ptr == nullptr) {
+            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
+            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
+            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__p256_scalar_sqr_rep_mont")));
+        }
+    }
+#else
+    if (km_fn_ptr == nullptr) {
+        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__p256_scalar_sqr_rep_mont"));
+    }
+#endif
+    if (km_fn_ptr != nullptr) {
+        km_fn_ptr(r, a, rep);
+    } else {
+        errno = ENOSYS;
+    }
+    return km_env.Undefined();
+}
+
 static void register_ec_suiteb_ops_p256_napi(Napi::Env env, Napi::Object exports) {
     exports.Set("ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase", Napi::Function::New(env, ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase_napi));
     exports.Set("ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime", Napi::Function::New(env, ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime_napi));
@@ -288,6 +321,7 @@ static void register_ec_suiteb_ops_p256_napi(Napi::Env env, Napi::Object exports
     exports.Set("ringEcSuitebOpsP256P256PointAdd", Napi::Function::New(env, ringEcSuitebOpsP256P256PointAdd_napi));
     exports.Set("ringEcSuitebOpsP256P256PointMul", Napi::Function::New(env, ringEcSuitebOpsP256P256PointMul_napi));
     exports.Set("ringEcSuitebOpsP256P256ScalarMulMont", Napi::Function::New(env, ringEcSuitebOpsP256P256ScalarMulMont_napi));
+    exports.Set("ringEcSuitebOpsP256P256ScalarSqrRepMont", Napi::Function::New(env, ringEcSuitebOpsP256P256ScalarSqrRepMont_napi));
 }
 
 static KmNapiRegistrarNode registrar_node = { &register_ec_suiteb_ops_p256_napi, nullptr };

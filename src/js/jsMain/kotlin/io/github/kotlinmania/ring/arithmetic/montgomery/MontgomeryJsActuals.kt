@@ -15,4 +15,4 @@ internal actual fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr
     if (arithmeticMontgomeryNapiAddon != null) Result((arithmeticMontgomeryNapiAddon.ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1.rawAddress.toString(), numR.toLong().toString(), a.rawAddress.toString(), numA.toLong().toString(), n.rawAddress.toString(), numN.toLong().toString(), n01.rawAddress.toString()) as Int)) else throw UnsupportedOperationException("Native FFI addon is not available")
 
 public actual fun limbsMulAddLimb(r: MutPtr, a: ConstPtr, b: Limb, numLimbs: SizeT): Limb =
-    throw UnsupportedOperationException("Native FFI addon is not available")
+    if (arithmeticMontgomeryNapiAddon != null) (arithmeticMontgomeryNapiAddon.ringArithmeticMontgomeryLimbsMulAddLimb(r.rawAddress.toString(), a.rawAddress.toString(), b.toLong().toString(), numLimbs.toLong().toString()) as String).toULong() else throw UnsupportedOperationException("Native FFI addon is not available")
