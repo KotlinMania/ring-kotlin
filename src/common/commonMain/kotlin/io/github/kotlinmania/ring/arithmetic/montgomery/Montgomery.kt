@@ -103,7 +103,7 @@ internal fun bnMulMontFallback(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr,
 // `bigint` needs then when the `alloc` feature is enabled. `bnMulMont` above needs this when
 // we are using the platforms for which we don't have `bnMulMont` in assembly.
 public fun limbsFromMontInPlace(r: MutableList<Limb>, tmp: MutableList<Limb>, m: List<Limb>, n0: N0) {
-    fun bnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: ConstPtr): io.github.kotlinmania.ring.bssl.Result = limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1, numR, a, numA, n, numN, n01)
+    fun bnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: N0): io.github.kotlinmania.ring.bssl.Result = limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1, numR, a, numA, n, numN, n01)
     Result.from(bnFromMontgomeryInPlace(r.asMutPtr(), r.size.toULong(), tmp.asMutPtr(), tmp.size.toULong(), m.asPtr(), m.size.toULong(), n0)).unwrap()
 }
 
@@ -146,4 +146,4 @@ public fun limbsSquareMont(r: MutableList<Limb>, n: List<Limb>, n0: N0, cpu: Fea
     return limbsMulMont(r, n, n0, cpu)
 }
 
-internal expect fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: ConstPtr): io.github.kotlinmania.ring.bssl.Result
+internal expect fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: N0): io.github.kotlinmania.ring.bssl.Result

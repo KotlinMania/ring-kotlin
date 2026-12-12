@@ -3,6 +3,7 @@ package io.github.kotlinmania.ring.aead.aesgcm.vaesclmulavx2
 
 import io.github.kotlinmania.ring.BlockLen
 import io.github.kotlinmania.ring.aead.aes.Overlapping
+import io.github.kotlinmania.ring.aead.aes.ffi.AesKey
 import io.github.kotlinmania.ring.aead.aes.ffi.Counter
 import io.github.kotlinmania.ring.aead.aes.hw.Key
 import io.github.kotlinmania.ring.aead.aes.incrementByLessSafe
@@ -23,7 +24,7 @@ import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
 
 public fun sealWholeVaesClmulAvx2(aesKey: Key, auth: Context<io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key>, ctr: Counter, inOut: AsChunksMut<UByte>) {
-    fun aesGcmEncUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: ConstPtr, ivec: ConstPtr, htable: ConstPtr, xi: Xi) = sealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input, output, len, key, ivec, htable, xi)
+    fun aesGcmEncUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: ConstPtr, xi: Xi) = sealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input, output, len, key, ivec, htable, xi)
     val inOut1 = inOut.asFlattenedMut()
     // Precondition: Since we have a `gcm.Context` then the number of blocks
     // must fit in `UInt`.
@@ -44,7 +45,7 @@ public fun sealWholeVaesClmulAvx2(aesKey: Key, auth: Context<io.github.kotlinman
 }
 
 public fun openWholeVaesClmulAvx2(aesKey: Key, auth: Context<io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key>, inOut: Overlapping, ctr: Counter) {
-    fun aesGcmDecUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: ConstPtr, ivec: Counter, htable: ConstPtr, xi: Xi) = openWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input, output, len, key, ivec, htable, xi)
+    fun aesGcmDecUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: ConstPtr, xi: Xi) = openWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input, output, len, key, ivec, htable, xi)
     // Precondition. Note: Create an overlapping.AsChunks for this.
     check(inOut.len() % BlockLen == 0)
     // Precondition: Since we have a `gcm.Context` then the number of blocks

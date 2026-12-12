@@ -7,7 +7,6 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.rand.SystemRandom
 import io.github.kotlinmania.ring.rand.asMutBytes
 import io.github.kotlinmania.ring.rand.generate
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.result.Result
 
 // Building blocks.
@@ -25,7 +24,7 @@ public class BbInlineTests {
     public fun constantTimeConditionalMemcpy(): Result<Unit, Unspecified> {
         val rng = SystemRandom.new()
         for (unused in 0 until 100) {
-            fun bsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: ConstPtr, b: BoolMask) = constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst, src, b)
+            fun bsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: UByteArray, b: BoolMask) = constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst, src, b)
             val out = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
             val input = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
             // Mask to 16 bits to make zero more likely than it would otherwise be.
@@ -52,7 +51,7 @@ public class BbInlineTests {
     public fun constantTimeConditionalMemxor(): Result<Unit, Unspecified> {
         val rng = SystemRandom.new()
         for (unused in 0 until 256) {
-            fun bsslConstantTimeTestConditionalMemxor(dst: UByteArray, src: ConstPtr, b: BoolMask) = constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst, src, b)
+            fun bsslConstantTimeTestConditionalMemxor(dst: UByteArray, src: UByteArray, b: BoolMask) = constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst, src, b)
             val out = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
             val input = when (val tryResult = generate<UByteArray>(rng, { wArg0 -> wArg0.asMutBytes() }, { UByteArray.zero() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }.expose()
             // Mask to 16 bits to make zero more likely than it would otherwise be.
@@ -86,6 +85,6 @@ public class BbInlineTests {
 
 internal expect fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result
 
-internal expect fun constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: ConstPtr, b: BoolMask)
+internal expect fun constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: UByteArray, b: BoolMask)
 
-internal expect fun constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst: UByteArray, src: ConstPtr, b: BoolMask)
+internal expect fun constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst: UByteArray, src: UByteArray, b: BoolMask)

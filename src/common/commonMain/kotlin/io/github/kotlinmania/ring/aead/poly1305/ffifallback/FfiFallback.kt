@@ -67,7 +67,7 @@ public open class State(
 
         public fun newContext(structArg0: Key): Context {
             val keyAndNonce = structArg0.keyAndNonce
-            fun cryptoPoly1305Init(state: Poly1305StateSt, key: ConstPtr) = newContextExternCryptoPoly1305Init(state, key)
+            fun cryptoPoly1305Init(state: Poly1305StateSt, key: UByteArray) = newContextExternCryptoPoly1305Init(state, key)
             val r = State(state = Poly1305StateSt(r0 = 0u, r1 = 0u, r2 = 0u, r3 = 0u, r4 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, s4 = 0u, h0 = 0u, h1 = 0u, h2 = 0u, h3 = 0u, h4 = 0u, key = UByteArray(16) { 0u.toUByte() }))
             cryptoPoly1305Init(r.state, keyAndNonce)
             return Context.Fallback(r)
@@ -160,7 +160,7 @@ public open class Poly1305StateSt(
     }
 }
 
-internal expect fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, key: ConstPtr)
+internal expect fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, key: UByteArray)
 
 internal expect fun updateInternalExternCryptoPoly1305Update(state: Poly1305StateSt, input1: ConstPtr, inLen: NonZeroSizeT)
 

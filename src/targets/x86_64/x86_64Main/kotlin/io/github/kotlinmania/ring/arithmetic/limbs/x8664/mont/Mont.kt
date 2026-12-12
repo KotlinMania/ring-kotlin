@@ -44,7 +44,7 @@ public fun mulMont54x(inOut: AliasingSlices3<Limb>, n: AsChunks<Limb>, n0: N0, m
 }
 
 public fun sqrMont5(inOut: AsChunksMut<Limb>, n: AsChunks<Limb>, n0: N0, maybeAdxBmi2: Pair<Adx, Bmi2>?): Result<Unit, LimbSliceError> {
-    fun bnSqr8xMont(rp: MutPtr, ap: ConstPtr, mulxAdxCapable: Limb, np: ConstPtr, n01: ConstPtr, num: NonZeroSizeT) = sqrMont5ExternBnSqr8xMont(rp, ap, mulxAdxCapable, np, n01, num)
+    fun bnSqr8xMont(rp: MutPtr, ap: ConstPtr, mulxAdxCapable: Limb, np: ConstPtr, n01: N0, num: NonZeroSizeT) = sqrMont5ExternBnSqr8xMont(rp, ap, mulxAdxCapable, np, n01, num)
     val inOut1 = inOut.asFlattenedMut()
     val n1 = n.asFlattened()
     val numLimbs = when (val tryResult = NonZeroUsize.new(n1.size).okOrElse({ LimbSliceError.tooShort(n1.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
@@ -89,9 +89,9 @@ public fun gather5(r: AsChunksMut<Limb>, table: AsChunks<Limb>, power: Window): 
 
 // SAFETY: `power` must be less than 32.
 public fun mulMontGather5Amm(r: AsChunksMut<Limb>, a: AsChunks<Limb>, table: AsChunks<Limb>, n: AsChunks<Limb>, n0: N0, power: Window, maybeAdxBmi1Bmi2: Triple<Adx, Bmi1, Bmi2>?): Result<Unit, LimbSliceError> {
-    fun bnMul4xMontGather5(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: ConstPtr, num: NonZeroSizeT, power1: Window) = mulMontGather5AmmExternBnMul4xMontGather5(rp, ap, table1, np, n01, num, power1)
+    fun bnMul4xMontGather5(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: N0, num: NonZeroSizeT, power1: Window) = mulMontGather5AmmExternBnMul4xMontGather5(rp, ap, table1, np, n01, num, power1)
 
-    fun bnMulx4xMontGather5(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: ConstPtr, num: NonZeroSizeT, power1: Window) = mulMontGather5AmmExternBnMulx4xMontGather5(rp, ap, table1, np, n01, num, power1)
+    fun bnMulx4xMontGather5(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: N0, num: NonZeroSizeT, power1: Window) = mulMontGather5AmmExternBnMulx4xMontGather5(rp, ap, table1, np, n01, num, power1)
     val numLimbs = when (val tryResult = checkCommonWithN(r.asRef(), table, n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
     val a1 = a.asFlattened()
     if (a1.size != numLimbs.get()) {
@@ -116,9 +116,9 @@ public fun mulMontGather5Amm(r: AsChunksMut<Limb>, a: AsChunks<Limb>, table: AsC
 
 // SAFETY: `power` must be less than 32.
 public fun power5Amm(inOut: AsChunksMut<Limb>, table: AsChunks<Limb>, n: AsChunks<Limb>, n0: N0, power: Window, maybeAdxBmi1Bmi2: Triple<Adx, Bmi1, Bmi2>?): Result<Unit, LimbSliceError> {
-    fun bnPower5Nohw(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: ConstPtr, num: NonZeroSizeT, power1: Window) = power5AmmExternBnPower5Nohw(rp, ap, table1, np, n01, num, power1)
+    fun bnPower5Nohw(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: N0, num: NonZeroSizeT, power1: Window) = power5AmmExternBnPower5Nohw(rp, ap, table1, np, n01, num, power1)
 
-    fun bnPowerx5(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: ConstPtr, num: NonZeroSizeT, power1: Window) = power5AmmExternBnPowerx5(rp, ap, table1, np, n01, num, power1)
+    fun bnPowerx5(rp: MutPtr, ap: ConstPtr, table1: ConstPtr, np: ConstPtr, n01: N0, num: NonZeroSizeT, power1: Window) = power5AmmExternBnPowerx5(rp, ap, table1, np, n01, num, power1)
     val numLimbs = when (val tryResult = checkCommonWithN(inOut.asRef(), table, n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
     val inOut1 = inOut.asFlattenedMut()
     val r = inOut1.asMutPtr()

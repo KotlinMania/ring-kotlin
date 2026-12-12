@@ -43,8 +43,6 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.splitAtMut
 import io.github.kotlinmania.rustlang.core.ops.range.Range
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
@@ -76,7 +74,7 @@ public open class Ed25519KeyPair(
     public open fun sign(msg: List<UByte>): Signature {
         val cpuFeatures = features()
         return Signature.new({ signatureBytes: UByteArray ->
-            fun x25519ScMuladd(s: UByteArray, a: ConstPtr, b: ConstPtr, c: ConstPtr) = signExternX25519ScMuladd(s, a, b, c)
+            fun x25519ScMuladd(s: UByteArray, a: Scalar, b: Scalar, c: Scalar) = signExternX25519ScMuladd(s, a, b, c)
             val (signatureBytes1, unused) = signatureBytes.splitAtMut(ELEM_LEN + SCALAR_LEN)
             val (signatureR, signatureS) = signatureBytes1.splitAtMut(ELEM_LEN)
             val nonce = run {
@@ -292,4 +290,4 @@ public val SEED_LEN: Int = 32
 
 public val PKCS8_TEMPLATE: Template = Template(bytes = Base64.decode("MFECAQEwBQYDK2VwBCIEIIEhAA==").map { it.toUByte() }, algIdRange = Range(start = 7, end = 12), curveIdIndex = 0, privateKeyIndex = 0x10)
 
-internal expect fun signExternX25519ScMuladd(s: UByteArray, a: ConstPtr, b: ConstPtr, c: ConstPtr)
+internal expect fun signExternX25519ScMuladd(s: UByteArray, a: Scalar, b: Scalar, c: Scalar)

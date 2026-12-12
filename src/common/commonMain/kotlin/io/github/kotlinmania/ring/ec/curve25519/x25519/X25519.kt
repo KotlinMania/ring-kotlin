@@ -56,9 +56,9 @@ internal fun x25519PublicFromPrivate(publicOut: MutableList<UByte>, privateKey: 
 
 internal fun x25519Ecdh(out: MutableList<UByte>, myPrivateKey: Seed, peerPublicKey: Input, cpuFeatures: Features): Result<Unit, Unspecified> {
     fun scalarMult(out1: EncodedPoint, scalar: MaskedScalar, point: EncodedPoint, cpuFeatures1: Features) {
-        fun x25519ScalarMultGenericMasked(out2: EncodedPoint, scalar1: ConstPtr, point1: ConstPtr) = scalarMultExternX25519ScalarMultGenericMasked(out2, scalar1, point1)
+        fun x25519ScalarMultGenericMasked(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) = scalarMultExternX25519ScalarMultGenericMasked(out2, scalar1, point1)
         if (hasFe25519Adx(cpuFeatures1)) {
-            fun x25519ScalarMultAdx(out2: EncodedPoint, scalar1: ConstPtr, point1: ConstPtr) = scalarMultExternX25519ScalarMultAdx(out2, scalar1, point1)
+            fun x25519ScalarMultAdx(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) = scalarMultExternX25519ScalarMultAdx(out2, scalar1, point1)
             return x25519ScalarMultAdx(out1, scalar, point)
         }
         run {
@@ -95,6 +95,6 @@ public val SHARED_SECRET_LEN: Int = ELEM_AND_SCALAR_LEN
 
 internal expect fun x25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOut: PublicKey, privateKey1: ConstPtr, useAdx: CInt)
 
-internal expect fun scalarMultExternX25519ScalarMultGenericMasked(out2: EncodedPoint, scalar1: ConstPtr, point1: ConstPtr)
+internal expect fun scalarMultExternX25519ScalarMultGenericMasked(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint)
 
-internal expect fun scalarMultExternX25519ScalarMultAdx(out2: EncodedPoint, scalar1: ConstPtr, point1: ConstPtr)
+internal expect fun scalarMultExternX25519ScalarMultAdx(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint)

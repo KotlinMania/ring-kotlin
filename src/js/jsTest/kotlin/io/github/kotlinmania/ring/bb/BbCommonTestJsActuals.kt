@@ -3,7 +3,9 @@
 package io.github.kotlinmania.ring.bb
 
 import io.github.kotlinmania.ring.bb.boolmask.BoolMask
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
 
 private val bbCommonTestNapiAddon: dynamic =
@@ -12,18 +14,50 @@ private val bbCommonTestNapiAddon: dynamic =
 internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result =
     if (bbCommonTestNapiAddon != null) Result((bbCommonTestNapiAddon.ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain() as Int)) else throw UnsupportedOperationException("Native FFI addon is not available")
 
-internal actual fun constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: ConstPtr, b: BoolMask) {
-    if (bbCommonTestNapiAddon != null) {
-        bbCommonTestNapiAddon.ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst.rawAddress.toString(), src.rawAddress.toString(), b.value.toLong().toString())
-    } else {
-        throw UnsupportedOperationException("Native FFI addon is not available")
+internal actual fun constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: UByteArray, b: BoolMask) {
+    if (!(bbCommonTestNapiAddon != null)) throw UnsupportedOperationException("Native FFI addon is not available")
+    val dstLayout = PrimitiveArrayLayouts.uByteArray(dst.size)
+    val dstSize = maxOf(1L, dstLayout.sizeBytes)
+    val dstAlign = maxOf(1L, dstLayout.alignBytes)
+    var dstAddr = 0L
+    val srcLayout = PrimitiveArrayLayouts.uByteArray(src.size)
+    val srcSize = maxOf(1L, srcLayout.sizeBytes)
+    val srcAlign = maxOf(1L, srcLayout.alignBytes)
+    var srcAddr = 0L
+    try {
+        dstAddr = kmAlloc(dstSize, dstAlign)
+        dstLayout.writeNative(dstAddr, dst)
+        srcAddr = kmAlloc(srcSize, srcAlign)
+        srcLayout.writeNative(srcAddr, src)
+        bbCommonTestNapiAddon.ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dstAddr.toString(), srcAddr.toString(), b.value.toLong().toString())
+        val dstAfter = dstLayout.readNative(dstAddr)
+        dstAfter.copyInto(dst)
+    } finally {
+        if (srcAddr != 0L) kmDealloc(srcAddr, srcSize, srcAlign)
+        if (dstAddr != 0L) kmDealloc(dstAddr, dstSize, dstAlign)
     }
 }
 
-internal actual fun constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst: UByteArray, src: ConstPtr, b: BoolMask) {
-    if (bbCommonTestNapiAddon != null) {
-        bbCommonTestNapiAddon.ringBbCommonTestConstantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst.rawAddress.toString(), src.rawAddress.toString(), b.value.toLong().toString())
-    } else {
-        throw UnsupportedOperationException("Native FFI addon is not available")
+internal actual fun constantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst: UByteArray, src: UByteArray, b: BoolMask) {
+    if (!(bbCommonTestNapiAddon != null)) throw UnsupportedOperationException("Native FFI addon is not available")
+    val dstLayout = PrimitiveArrayLayouts.uByteArray(dst.size)
+    val dstSize = maxOf(1L, dstLayout.sizeBytes)
+    val dstAlign = maxOf(1L, dstLayout.alignBytes)
+    var dstAddr = 0L
+    val srcLayout = PrimitiveArrayLayouts.uByteArray(src.size)
+    val srcSize = maxOf(1L, srcLayout.sizeBytes)
+    val srcAlign = maxOf(1L, srcLayout.alignBytes)
+    var srcAddr = 0L
+    try {
+        dstAddr = kmAlloc(dstSize, dstAlign)
+        dstLayout.writeNative(dstAddr, dst)
+        srcAddr = kmAlloc(srcSize, srcAlign)
+        srcLayout.writeNative(srcAddr, src)
+        bbCommonTestNapiAddon.ringBbCommonTestConstantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dstAddr.toString(), srcAddr.toString(), b.value.toLong().toString())
+        val dstAfter = dstLayout.readNative(dstAddr)
+        dstAfter.copyInto(dst)
+    } finally {
+        if (srcAddr != 0L) kmDealloc(srcAddr, srcSize, srcAlign)
+        if (dstAddr != 0L) kmDealloc(dstAddr, dstSize, dstAlign)
     }
 }

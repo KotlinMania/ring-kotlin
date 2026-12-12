@@ -6,7 +6,7 @@ import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 // The host must provide the C companion wrapper exports in import module ring.
-internal actual fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, key: ConstPtr) {
+internal actual fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, key: UByteArray) {
     throw UnsupportedOperationException("WasmWasi FFI requires a host memory/callback/aggregate or variadic ABI adapter for ringAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init")
 }
 

@@ -2,8 +2,12 @@
 
 package io.github.kotlinmania.ring.arithmetic.montgomery
 
+import io.github.kotlinmania.ring.arithmetic.n0.N0
 import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.ring.limb.Limb
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -19,8 +23,22 @@ private external fun wasmRingArithmeticMontgomeryLimbsFromMontInPlaceExternBnFro
 @JsFun("(p0, p1, p2, p3) => globalThis.__km_napi_ring.ringArithmeticMontgomeryLimbsMulAddLimb(p0, p1, p2, p3)")
 private external fun wasmRingArithmeticMontgomeryLimbsMulAddLimb(p0: String, p1: String, p2: String, p3: String): String
 
-internal actual fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: ConstPtr): io.github.kotlinmania.ring.bssl.Result =
-    if (arithmeticMontgomeryNapiAvailable) Result(wasmRingArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1.rawAddress.toString(), numR.toLong().toString(), a.rawAddress.toString(), numA.toLong().toString(), n.rawAddress.toString(), numN.toLong().toString(), n01.rawAddress.toString())) else throw UnsupportedOperationException("Native FFI addon is not available")
+internal actual fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: N0): io.github.kotlinmania.ring.bssl.Result {
+    if (!(arithmeticMontgomeryNapiAvailable)) throw UnsupportedOperationException("Native FFI addon is not available")
+    val n01Value = n01.value
+    val n01Layout = PrimitiveArrayLayouts.uLongArray(n01Value.size)
+    val n01Size = maxOf(1L, n01Layout.sizeBytes)
+    val n01Align = maxOf(1L, n01Layout.alignBytes)
+    var n01Addr = 0L
+    try {
+        n01Addr = kmAlloc(n01Size, n01Align)
+        n01Layout.writeNative(n01Addr, n01Value)
+        val kmResult = Result(wasmRingArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1.rawAddress.toString(), numR.toLong().toString(), a.rawAddress.toString(), numA.toLong().toString(), n.rawAddress.toString(), numN.toLong().toString(), n01Addr.toString()))
+        return kmResult
+    } finally {
+        if (n01Addr != 0L) kmDealloc(n01Addr, n01Size, n01Align)
+    }
+}
 
 public actual fun limbsMulAddLimb(r: MutPtr, a: ConstPtr, b: Limb, numLimbs: SizeT): Limb =
     if (arithmeticMontgomeryNapiAvailable) wasmRingArithmeticMontgomeryLimbsMulAddLimb(r.rawAddress.toString(), a.rawAddress.toString(), b.toLong().toString(), numLimbs.toLong().toString()).toULong() else throw UnsupportedOperationException("Native FFI addon is not available")

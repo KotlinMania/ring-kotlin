@@ -15,7 +15,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
 public fun sqrMont5(inOut: AsChunksMut<Limb>, n: AsChunks<Limb>, n0: N0): Result<Unit, LimbSliceError> {
-    fun bnSqr8xMont(rp: MutPtr, ap: ConstPtr, apAgain: ConstPtr, np: ConstPtr, n01: ConstPtr, num: NonZeroSizeT) = sqrMont5ExternBnSqr8xMont(rp, ap, apAgain, np, n01, num)
+    fun bnSqr8xMont(rp: MutPtr, ap: ConstPtr, apAgain: ConstPtr, np: ConstPtr, n01: N0, num: NonZeroSizeT) = sqrMont5ExternBnSqr8xMont(rp, ap, apAgain, np, n01, num)
     val inOut1 = inOut.asFlattenedMut()
     val n1 = n.asFlattened()
     val numLimbs = when (val tryResult = NonZeroUsize.new(n1.size).okOrElse({ LimbSliceError.tooShort(n1.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LimbSliceError>(tryResult.errValue()) }
