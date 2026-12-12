@@ -7,7 +7,7 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.PublicKeyOps
 import io.github.kotlinmania.ring.ec.suiteb.verifyAffinePointIsOnTheCurve
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Functionality shared by operations on public keys (ECDSA verification and
 // ECDH agreement).

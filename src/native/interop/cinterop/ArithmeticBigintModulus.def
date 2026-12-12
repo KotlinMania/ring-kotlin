@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.arithmetic.bigint.modulus.cinterop
+headers = arithmetic_bigint_modulus_wrapper.h
+headerFilter = arithmetic_bigint_modulus_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = arithmetic_bigint_modulus_wrapper.a

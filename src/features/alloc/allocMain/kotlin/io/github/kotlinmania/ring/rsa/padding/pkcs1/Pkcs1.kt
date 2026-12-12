@@ -21,7 +21,7 @@ import io.github.kotlinmania.ring.rsa.padding.RsaEncoding
 import io.github.kotlinmania.ring.rsa.padding.Verification
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.reader.Reader
 
 /**
  * PKCS#1 1.5 padding as described in [RFC 3447 Section 8.2].

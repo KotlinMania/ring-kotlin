@@ -13,7 +13,7 @@ import io.github.kotlinmania.ring.ec.suiteb.privatekey.privateKeyAsScalar
 import io.github.kotlinmania.ring.ec.suiteb.publickey.parseUncompressedPoint
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // ECDH key agreement using the P-256 and P-384 curves.
 //

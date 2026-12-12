@@ -5,6 +5,7 @@ package io.github.kotlinmania.ring.aead.chacha20poly1305.integrated
 
 import io.github.kotlinmania.cfgif.cfgif.cfgIf
 import io.github.kotlinmania.ring.aead.Aad
+import io.github.kotlinmania.ring.aead.TAG_LEN
 import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.aead.asRef
 import io.github.kotlinmania.ring.aead.chacha.Overlapping
@@ -27,6 +28,7 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
+import io.github.kotlinmania.rustlang.core.mem.alignUpBytes
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -110,13 +112,15 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
             else -> false
         }
     ) {
+        fun chacha20Poly1305SealAvx2(outCiphertext: MutPtr, plaintext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<SealDataIn>) = sealExternChacha20Poly1305SealAvx2(outCiphertext, plaintext, plaintextLen, ad1, adLen1, data1, localTypeLayoutL82C11())
         tag = run {
-            chacha20Poly1305SealAvx2(output, input, len, ad, adLen, data)
+            chacha20Poly1305SealAvx2(output, input, len.toULong(), ad, adLen.toULong(), data)
             data.out.tag
         }
     } else {
+        fun chacha20Poly1305SealSse41(outCiphertext: MutPtr, plaintext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<SealDataIn>) = sealExternChacha20Poly1305SealSse41(outCiphertext, plaintext, plaintextLen, ad1, adLen1, data1, localTypeLayoutL82C11())
         tag = run {
-            chacha20Poly1305SealSse41(output, input, len, ad, adLen, data)
+            chacha20Poly1305SealSse41(output, input, len.toULong(), ad, adLen.toULong(), data)
             data.out.tag
         }
     }
@@ -182,13 +186,15 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
                 else -> false
             }
         ) {
+            fun chacha20Poly1305OpenAvx2(outPlaintext: MutPtr, ciphertext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<OpenDataIn>) = openExternChacha20Poly1305OpenAvx2(outPlaintext, ciphertext, plaintextLen, ad1, adLen1, data1, localTypeLayoutL159C11())
             tag = run {
-                chacha20Poly1305OpenAvx2(output, input, len, ad, adLen, data)
+                chacha20Poly1305OpenAvx2(output, input, len.toULong(), ad, adLen.toULong(), data)
                 data.out.tag
             }
         } else {
+            fun chacha20Poly1305OpenSse41(outPlaintext: MutPtr, ciphertext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<OpenDataIn>) = openExternChacha20Poly1305OpenSse41(outPlaintext, ciphertext, plaintextLen, ad1, adLen1, data1, localTypeLayoutL159C11())
             tag = run {
-                chacha20Poly1305OpenSse41(output, input, len, ad, adLen, data)
+                chacha20Poly1305OpenSse41(output, input, len.toULong(), ad, adLen.toULong(), data)
                 data.out.tag
             }
         }
@@ -201,7 +207,21 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
 public open class InOut<T>(
     public var input: T? = null,
     public var out: Out? = null,
-)
+) {
+    public companion object {
+        public fun <T> typeLayout(typeLayoutT: TypeLayout<T>): TypeLayout<InOut<T>> =
+            object : TypeLayout<InOut<T>> {
+                override val alignBytes: Long = listOf((typeLayoutT).alignBytes, (Out.typeLayout()).alignBytes).max()
+                override val sizeBytes: Long = alignUpBytes(listOf((typeLayoutT).sizeBytes, (Out.typeLayout()).sizeBytes).max(), alignBytes)
+                override fun readNative(addr: Long): InOut<T> =
+                    InOut<T>(input = (typeLayoutT).readNative(addr), out = Out(Out.typeLayout().readNative(addr).tag))
+                override fun writeNative(addr: Long, value: InOut<T>) {
+                    value.input?.let { (typeLayoutT).writeNative(addr, it) }
+                    value.out?.let { (Out.typeLayout()).writeNative(addr, it) }
+                }
+            }
+    }
+}
 
 // It isn't obvious whether the assembly code works for tags that aren't
 // 16-byte aligned. In practice it will always be 16-byte aligned because it
@@ -225,5 +245,7 @@ public open class Out internal constructor(
         public operator fun invoke(tag: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Out = Out(tag, fieldLayout)
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Out = Out(fieldStorage, fieldLayout)
+
+        public fun typeLayout(): TypeLayout<Out> = TransparentTypeLayout(AlignedTypeLayout(PrimitiveArrayLayouts.uByteArray(TAG_LEN), 16L), { ptr, layout -> Out(ptr, layout) }, { it.tag })
     }
 }

@@ -34,8 +34,8 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 
 // Elliptic curve operations on P-256 & P-384.
 

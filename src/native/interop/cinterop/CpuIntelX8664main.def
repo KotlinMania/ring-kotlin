@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.cpu.intel.cinterop
+headers = cpu_intel_x86_64main_wrapper.h
+headerFilter = cpu_intel_x86_64main_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = cpu_intel_x86_64main_wrapper.a

@@ -25,6 +25,7 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.elemSqrMulAcc
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemSquare
 import io.github.kotlinmania.ring.ec.suiteb.ops.twinMulInefficient
 import io.github.kotlinmania.ring.limb.LIMB_BITS
+import io.github.kotlinmania.rustlang.core.mem.asMutPtr
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
@@ -51,21 +52,21 @@ internal fun p256ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
         elemSqrMulAcc(COMMON_OPS, a1, squarings, b, q1.cpu())
     }
     val b1 = a
-    val b11 = sqrMul(q, b1, 1, b1)
-    val b111 = sqrMul(q, b11, 1, b1)
-    val f11 = sqrMul(q, b111, 3, b111)
-    val fff = sqrMul(q, f11, 6, f11)
-    val fff111 = sqrMul(q, fff, 3, b111)
-    val fffffff11 = sqrMul(q, fff111, 15, fff111)
-    val ffffffff = sqrMul(q, fffffff11, 2, b11)
+    val b11 = sqrMul(q, b1, 1uL, b1)
+    val b111 = sqrMul(q, b11, 1uL, b1)
+    val f11 = sqrMul(q, b111, 3uL, b111)
+    val fff = sqrMul(q, f11, 6uL, f11)
+    val fff111 = sqrMul(q, fff, 3uL, b111)
+    val fffffff11 = sqrMul(q, fff111, 15uL, fff111)
+    val ffffffff = sqrMul(q, fffffff11, 2uL, b11)
     // ffffffff00000001
-    val acc = sqrMul(q, ffffffff, 31 + 1, b1)
+    val acc = sqrMul(q, ffffffff, 31uL + 1uL, b1)
     // ffffffff00000001000000000000000000000000ffffffff
-    sqrMulAcc(q, acc, 96 + 32, ffffffff)
+    sqrMulAcc(q, acc, 96uL + 32uL, ffffffff)
     // ffffffff00000001000000000000000000000000ffffffffffffffff
-    sqrMulAcc(q, acc, 32, ffffffff)
+    sqrMulAcc(q, acc, 32uL, ffffffff)
     // ffffffff00000001000000000000000000000000fffffffffffffffffffffff11
-    sqrMulAcc(q, acc, 30, fffffff11)
+    sqrMulAcc(q, acc, 30uL, fffffff11)
     // ffffffff00000001000000000000000000000000fffffffffffffffffffffffc
     q.elemSquare(acc)
     q.elemSquare(acc)
@@ -73,6 +74,7 @@ internal fun p256ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
 }
 
 internal fun p256PointMulBaseImpl(gScalar: Scalar, cpu: Features): Point {
+    fun p256PointMulBase(r: MutPtr, gScalar1: ConstPtr) = p256PointMulBaseImplExternP256PointMulBase(r, gScalar1)
     val r = Point.newAtInfinity()
     run {
         p256PointMulBase(r.xyz.asMutPtr(), gScalar.limbs.asPtr())
@@ -96,6 +98,7 @@ internal fun twinMulNistz256(gScalar: Scalar, pScalar: Scalar, pXy: Pair<Elem<R>
 }
 
 internal fun pointMulBaseVartime(gScalar: Scalar, cpu: Features): Point {
+    fun p256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr) = pointMulBaseVartimeExternP256PointMulBaseVartime(r, gScalar1)
     val scaledG = Point.newAtInfinity()
     run {
         p256PointMulBaseVartime(scaledG.xyz.asMutPtr(), gScalar.limbs.asPtr())
@@ -114,16 +117,16 @@ internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // The exponent (n - 2) is:
     //
     // 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63254f
-    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(p256ScalarMulMont, a1, b)
+    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(::p256ScalarMulMont, a1, b)
     fun sqr(a1: Scalar<R>): Scalar<R> {
         val tmp = Elem.zero()
-        p256ScalarSqrRepMont(tmp.limbs.asMutPtr(), a1.limbs.asPtr(), 1)
+        p256ScalarSqrRepMont(tmp.limbs.asMutPtr(), a1.limbs.asPtr(), 1uL)
         return tmp
     }
 
     // Returns (`a` squared `squarings` times) * `b`.
     fun sqrMul(a1: Scalar<R>, squarings: LeakyWord, b: Scalar<R>): Scalar<R> {
-        check(squarings >= 1)
+        check(squarings >= 1uL)
         val tmp = Elem.zero()
         p256ScalarSqrRepMont(tmp.limbs.asMutPtr(), a1.limbs.asPtr(), squarings)
         return mul(tmp, b)
@@ -131,9 +134,9 @@ internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
 
     // Sets `acc` = (`acc` squared `squarings` times) * `b`.
     fun sqrMulAcc(acc: Scalar<R>, squarings: LeakyWord, b: Scalar<R>) {
-        check(squarings >= 1)
+        check(squarings >= 1uL)
         p256ScalarSqrRepMont(acc.limbs.asMutPtr(), acc.limbs.asPtr(), squarings)
-        binaryOpAssign(p256ScalarMulMont, acc, b)
+        binaryOpAssign(::p256ScalarMulMont, acc, b)
     }
     val v1 = a
     val v10 = sqr(v1)
@@ -172,34 +175,50 @@ internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // 223 = 32 + 191
     val ff = mul(v100000, v11011111)
     // 255 = 32 + 223
-    val ffff = sqrMul(ff, 0 + 8, ff)
-    val ffffffff = sqrMul(ffff, 0 + 16, ffff)
+    val ffff = sqrMul(ff, 0uL + 8uL, ff)
+    val ffffffff = sqrMul(ffff, 0uL + 16uL, ffff)
     // ffffffff00000000ffffffff
-    val acc = sqrMul(ffffffff, 32 + 32, ffffffff)
+    val acc = sqrMul(ffffffff, 32uL + 32uL, ffffffff)
     // ffffffff00000000ffffffffffffffff
-    sqrMulAcc(acc, 0 + 32, ffffffff)
+    sqrMulAcc(acc, 0uL + 32uL, ffffffff)
     // The rest of the exponent, in binary, is:
     //
     // 1011110011100110111110101010110110100111000101111001111010000100
     // 1111001110111001110010101100001011111100011000110010010101001111
-    sqrMulAcc(acc, 6, v101111)
-    sqrMulAcc(acc, 2 + 3, v111)
-    sqrMulAcc(acc, 2 + 8, v11011111)
-    sqrMulAcc(acc, 1 + 3, v101)
-    sqrMulAcc(acc, 1 + 7, v1011011)
-    sqrMulAcc(acc, 1 + 6, v100111)
-    sqrMulAcc(acc, 3 + 6, v101111)
-    sqrMulAcc(acc, 2 + 3, v111)
-    sqrMulAcc(acc, 3, v101)
-    sqrMulAcc(acc, 4 + 7, v1001111)
-    sqrMulAcc(acc, 2 + 3, v111)
-    sqrMulAcc(acc, 1 + 3, v111)
-    sqrMulAcc(acc, 2 + 3, v111)
-    sqrMulAcc(acc, 2 + 6, v101011)
-    sqrMulAcc(acc, 4 + 8, v10111111)
-    sqrMulAcc(acc, 3 + 7, v1100011)
-    sqrMulAcc(acc, 2 + 1, v1)
-    sqrMulAcc(acc, 2 + 3, v101)
-    sqrMulAcc(acc, 1 + 7, v1001111)
+    sqrMulAcc(acc, 6uL, v101111)
+    sqrMulAcc(acc, 2uL + 3uL, v111)
+    sqrMulAcc(acc, 2uL + 8uL, v11011111)
+    sqrMulAcc(acc, 1uL + 3uL, v101)
+    sqrMulAcc(acc, 1uL + 7uL, v1011011)
+    sqrMulAcc(acc, 1uL + 6uL, v100111)
+    sqrMulAcc(acc, 3uL + 6uL, v101111)
+    sqrMulAcc(acc, 2uL + 3uL, v111)
+    sqrMulAcc(acc, 3uL, v101)
+    sqrMulAcc(acc, 4uL + 7uL, v1001111)
+    sqrMulAcc(acc, 2uL + 3uL, v111)
+    sqrMulAcc(acc, 1uL + 3uL, v111)
+    sqrMulAcc(acc, 2uL + 3uL, v111)
+    sqrMulAcc(acc, 2uL + 6uL, v101011)
+    sqrMulAcc(acc, 4uL + 8uL, v10111111)
+    sqrMulAcc(acc, 3uL + 7uL, v1100011)
+    sqrMulAcc(acc, 2uL + 1uL, v1)
+    sqrMulAcc(acc, 2uL + 3uL, v101)
+    sqrMulAcc(acc, 1uL + 7uL, v1001111)
     return acc
 }
+
+public expect fun p256MulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p256SqrMont(r: MutPtr, a: ConstPtr)
+
+public expect fun p256PointAdd(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p256PointMul(r: MutPtr, pScalar: ConstPtr, pX: ConstPtr, pY: ConstPtr)
+
+public expect fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord)
+
+internal expect fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr)
+
+internal expect fun pointMulBaseVartimeExternP256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr)

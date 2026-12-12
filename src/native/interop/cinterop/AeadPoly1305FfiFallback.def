@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.aead.poly1305.ffifallback.cinterop
+headers = aead_poly1305_ffi_fallback_wrapper.h
+headerFilter = aead_poly1305_ffi_fallback_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = aead_poly1305_ffi_fallback_wrapper.a

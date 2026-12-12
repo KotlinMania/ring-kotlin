@@ -22,7 +22,7 @@ import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Multi-precision integers.
 //
@@ -71,19 +71,19 @@ public open class M : PublicModulus {
 
 internal fun <M> consumeElem(testCase: TestCase, name: String, m: Modulus<M>): Elem<M, Unencoded> {
     val value = testCase.consumeBytes(name)
-    return Elem.fromBeBytesPadded(Input.from(value), m).unwrap()
+    return Elem.fromBeBytesPadded(Input.from(value.asSlice()), m).unwrap()
 }
 
 internal fun <M> consumeElemUnchecked(testCase: TestCase, name: String, numLimbs: Int): Elem<M, Unencoded> {
     val bytes = testCase.consumeBytes(name)
     var limbs = BoxedLimbs.zero<M>(numLimbs)
-    parseBigEndianAndPadConsttime(Input.from(bytes), limbs.deref()).unwrap()
+    parseBigEndianAndPadConsttime(Input.from(bytes.asSlice()), limbs.deref()).unwrap()
     return Elem(limbs = limbs, encoding = PhantomData())
 }
 
 internal fun <M> consumeModulus(testCase: TestCase, name: String): OwnedModulus<M> {
     val value = testCase.consumeBytes(name)
-    return OwnedModulus.from(OwnedModulusValue.fromBeBytes<M>(Input.from(value)).unwrap())
+    return OwnedModulus.from(OwnedModulusValue.fromBeBytes<M>(Input.from(value.asSlice())).unwrap())
 }
 
 internal fun <M, E> assertElemEq(a: Elem<M, E>, b: Elem<M, E>) {
@@ -109,7 +109,7 @@ public class BigintInlineTests {
             val base = consumeElem(testCase, "A", m1)
             val e = run {
                 val bytes = testCase.consumeBytes("E")
-                PrivateExponent.fromBeBytesForTestOnly(Input.from(bytes), m1).expect("valid exponent")
+                PrivateExponent.fromBeBytesForTestOnly(Input.from(bytes.asSlice()), m1).expect("valid exponent")
             }
             val oneRR = One.newRR(m1.allocZero(), m1)
             val oneRRR = One.newRRR(oneRR, m1)

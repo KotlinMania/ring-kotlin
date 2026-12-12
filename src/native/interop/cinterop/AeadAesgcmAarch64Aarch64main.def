@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.aead.aesgcm.aarch64.cinterop
+headers = aead_aesgcm_aarch64_aarch64main_wrapper.h
+headerFilter = aead_aesgcm_aarch64_aarch64main_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = aead_aesgcm_aarch64_aarch64main_wrapper.a

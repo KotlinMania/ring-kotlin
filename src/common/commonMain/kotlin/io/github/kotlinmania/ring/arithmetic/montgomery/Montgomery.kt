@@ -10,13 +10,14 @@ import io.github.kotlinmania.ring.arithmetic.inout.AliasingSlices3
 import io.github.kotlinmania.ring.arithmetic.limbs.aarch64.mont.sqrMont5
 import io.github.kotlinmania.ring.arithmetic.n0.N0
 import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.GetFeature
 import io.github.kotlinmania.ring.cpu.getFeature
 import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.ring.polyfill.slice.aschunks.asChunks
 import io.github.kotlinmania.ring.polyfill.slice.aschunksmut.asChunksMut
-import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -24,6 +25,10 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+
+public fun interface FnCallback {
+    public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: N0, len: NonZeroSizeT)
+}
 
 // Indicates that the element is not encoded; there is no *R* factor
 // that needs to be canceled out.
@@ -70,13 +75,19 @@ public fun limbsMulMont(inOut: AliasingSlices3<Limb>, n: List<Limb>, n0: N0, cpu
     val MOD_4X: Int = 4
     run<Features> { cpu }
     return if (n.size >= MIN_4X && n.size % MOD_4X == 0) {
-        bnMulMontFfi(inOut, n, n0, Unit, MIN_4X, MOD_4X, bnMul4xMont)
+        run {
+            // Note: Stop calling this from C and un-export it.
+            fun bnMul4xMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT) = limbsMulMontExternBnMul4xMont(r, a, b, n1, n01, len)
+            bnMulMontFfi<Unit>(inOut, n, n0, Unit, ::bnMul4xMont, MIN_4X, MOD_4X)
+        }
     } else {
-        bnMulMontFfi(inOut, n, n0, Unit, MIN_LIMBS, MOD_FALLBACK, bnMulMontNohw)
+        run {
+            fun bnMulMontNohw(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT) = limbsMulMontExternBnMulMontNohw(r, a, b, n1, n01, len)
+            bnMulMontFfi<Unit>(inOut, n, n0, Unit, ::bnMulMontNohw, MIN_LIMBS, MOD_FALLBACK)
+        }
     }
 }
 
-// Note: Stop calling this from C and un-export it.
 internal fun bnMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr, n0: N0, numLimbs: NonZeroSizeT) {
     bnMulMontFallback(r, a, b, n, n0, numLimbs)
 }
@@ -87,22 +98,23 @@ internal fun bnMulMontFallback(r: MutPtr, a: ConstPtr, b: ConstPtr, n: ConstPtr,
     // any slices for `a` or `b` must not overlap with the scope of any
     // mutable for `r`.
     // Nothing aliases `n`
-    val n1 = linearSliceView(n, numLimbs1, NativeHandleTypeLayout<Limb>())
-    val tmp = MutableList(2 * MAX_LIMBS) { 0 }
+    val n1 = linearSliceView(n, numLimbs1, PrimitiveLayouts.U64)
+    val tmp = MutableList(2 * MAX_LIMBS) { 0uL }
     val tmp1 = tmp.subList(0, (2 * numLimbs1))
     run {
-        val a1: List<Limb> = linearSliceView(a, numLimbs1, NativeHandleTypeLayout<Limb>())
-        val b1: List<Limb> = linearSliceView(b, numLimbs1, NativeHandleTypeLayout<Limb>())
+        val a1: List<Limb> = linearSliceView(a, numLimbs1, PrimitiveLayouts.U64)
+        val b1: List<Limb> = linearSliceView(b, numLimbs1, PrimitiveLayouts.U64)
         limbsMul(tmp1, a1, b1)
     }
-    val r1: MutableList<Limb> = linearMutSliceView(r, numLimbs1, NativeHandleTypeLayout<Limb>())
+    val r1: MutableList<Limb> = linearMutSliceView(r, numLimbs1, PrimitiveLayouts.U64)
     limbsFromMontInPlace(r1, tmp1, n1, n0)
 }
 
 // `bigint` needs then when the `alloc` feature is enabled. `bnMulMont` above needs this when
 // we are using the platforms for which we don't have `bnMulMont` in assembly.
 public fun limbsFromMontInPlace(r: MutableList<Limb>, tmp: MutableList<Limb>, m: List<Limb>, n0: N0) {
-    Result.from(bnFromMontgomeryInPlace(r.asMutPtr(), r.size, tmp.asMutPtr(), tmp.size, m.asPtr(), m.size, n0)).unwrap()
+    fun bnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: N0): io.github.kotlinmania.ring.bssl.Result = limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1, numR, a, numA, n, numN, n01)
+    Result.from(bnFromMontgomeryInPlace(r.asMutPtr(), r.size.toULong(), tmp.asMutPtr(), tmp.size.toULong(), m.asPtr(), m.size.toULong(), n0)).unwrap()
 }
 
 internal fun limbsMul(r: MutableList<Limb>, a: List<Limb>, b: List<Limb>) {
@@ -111,9 +123,11 @@ internal fun limbsMul(r: MutableList<Limb>, a: List<Limb>, b: List<Limb>) {
     val abLen = a.size
     ((r).subList(0, abLen)).fill(0)
     for ((i, bLimb) in b.mapIndexed { index, item -> Pair(index, item) }) {
-        r[abLen + i] = limbsMulAddLimb(((((r).subList(i, (r).size))).subList(0, abLen)).asMutPtr(), a.asPtr(), bLimb, abLen)
+        r[abLen + i] = limbsMulAddLimb(((((r).subList(i, (r).size))).subList(0, abLen)).asMutPtr(), a.asPtr(), bLimb, abLen.toULong())
     }
 }
+
+public expect fun limbsMulAddLimb(r: MutPtr, a: ConstPtr, b: Limb, numLimbs: SizeT): Limb
 
 /**
  * r = r**2
@@ -141,3 +155,9 @@ public fun limbsSquareMont(r: MutableList<Limb>, n: List<Limb>, n0: N0, cpu: Fea
     }
     return limbsMulMont(r, n, n0, cpu)
 }
+
+internal expect fun limbsMulMontExternBnMul4xMont(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT)
+
+internal expect fun limbsMulMontExternBnMulMontNohw(r: MutPtr, a: ConstPtr, b: ConstPtr, n1: ConstPtr, n01: N0, len: NonZeroSizeT)
+
+internal expect fun limbsFromMontInPlaceExternBnFromMontgomeryInPlace(r1: MutPtr, numR: SizeT, a: MutPtr, numA: SizeT, n: ConstPtr, numN: SizeT, n01: N0): io.github.kotlinmania.ring.bssl.Result

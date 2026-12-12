@@ -6,13 +6,14 @@ package io.github.kotlinmania.ring.cpu.intel
 import io.github.kotlinmania.cfgif.cfgif.cfgIf
 import io.github.kotlinmania.ring.cpu.CAPS_STATIC
 import io.github.kotlinmania.ring.cpu.Features
-import io.github.kotlinmania.ring.cpu.Shift
 import io.github.kotlinmania.ring.cpu.Values
 import io.github.kotlinmania.ring.cpu.newAfterFeatureFlagsWrittenAndSyncedUnchecked
 import io.github.kotlinmania.ring.polyfill.oncecell.race.OnceNonZeroUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.mem.withStackFrame
@@ -38,15 +39,16 @@ public val ASSUMED_REF_SIZE: Unit = check(sizeOf<UByte>(typeLayoutT = PrimitiveL
 public val ASSUMED_ENDIANNESS: Unit = check(true)
 
 public fun getOrInit(): Features {
+    fun opensslCpuidSetup(out: UIntArray) = getOrInitExternOpensslCpuidSetup(out)
     run<NonZeroUsize> { FEATURES.getOrInit({
-        val cpuid = MutableList(4) { 0 }
+        var cpuid = UIntArray(4) { 0u }
         // SAFETY: We assume that it is safe to execute CPUID and XGETBV.
         run {
-            OpensslCpuidSetup(cpuid)
+            opensslCpuidSetup(cpuid)
         }
         val detected = cpuidToCapsAndSetCFlags(cpuid)
         val merged = CAPS_STATIC or detected
-        val merged1 = usizeFromU32(merged) or (1 shl (Shift.Initialized.value).toInt())
+        val merged1 = usizeFromU32(merged) or (1 shl (14.toUInt()).toInt())
         NonZeroUsize.new(merged1).unwrap()
     }) }
     // SAFETY: We initialized the CPU features as required.
@@ -173,12 +175,13 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
         // `OpensslCpuidSetup` clears this bit when it detects the OS doesn't
         // support AVX state.
         if (check(extendedFeaturesEbx, 5u)) {
+            val AVX2_AVAILABLE: AtomicU32 = cpuidToCapsAndSetCFlagsExternAVX2_AVAILABLE
             set(localStorageL142C4, Shift.Avx2)
             // SAFETY: The C code only reads `avx2Available`, and its reads are
             // synchronized through the `OnceNonZeroUsize` Acquire/Release
             // semantics as we ensure we have a `cpu.Features` instance before
             // calling into the C code.
-            val flag = avx2Available
+            val flag = AVX2_AVAILABLE
             flag.store(1, Ordering.Relaxed)
         }
         // Intel: "12.13.4 Checking for Intel AES-NI Support"
@@ -234,15 +237,422 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
                 set(localStorageL142C4, Shift.Bmi2)
             }
             if (adxAvailable && bmi2Available) {
+                val ADX_BMI2_AVAILABLE: AtomicU32 = cpuidToCapsAndSetCFlagsExternADX_BMI2_AVAILABLE
                 // SAFETY: The C code only reads `adxBmi2Available`, and its
                 // reads are synchronized through the `OnceNonZeroUsize`
                 // Acquire/Release semantics as we ensure we have a
                 // `cpu.Features` instance before calling into the C code.
-                val flag1 = adxBmi2Available
+                val flag1 = ADX_BMI2_AVAILABLE
                 flag1.store(1, Ordering.Relaxed)
             }
         }
         return localStorageL142C4.read()
+    }
+}
+
+public open class VAesClmul(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): VAesClmul = VAesClmul(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (0.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeature(): VAesClmul? {
+    val MASK: UInt = VAesClmul.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return VAesClmul(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        VAesClmul(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class ClMul(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): ClMul = ClMul(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (1.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureClMul(): ClMul? {
+    val MASK: UInt = ClMul.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return ClMul(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        ClMul(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Ssse3(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Ssse3 = Ssse3(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (2.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureSsse3(): Ssse3? {
+    val MASK: UInt = Ssse3.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Ssse3(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Ssse3(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Sse41(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Sse41 = Sse41(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (3.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureSse41(): Sse41? {
+    val MASK: UInt = Sse41.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Sse41(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Sse41(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Movbe(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Movbe = Movbe(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (4.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureMovbe(): Movbe? {
+    val MASK: UInt = Movbe.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Movbe(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Movbe(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Aes(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Aes = Aes(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (5.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureAes(): Aes? {
+    val MASK: UInt = Aes.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Aes(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Aes(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Avx(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Avx = Avx(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (6.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureAvx(): Avx? {
+    val MASK: UInt = Avx.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Avx(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Avx(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Bmi1(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Bmi1 = Bmi1(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (7.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureBmi1(): Bmi1? {
+    val MASK: UInt = Bmi1.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Bmi1(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Bmi1(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Avx2(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Avx2 = Avx2(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (8.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureAvx2(): Avx2? {
+    val MASK: UInt = Avx2.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Avx2(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Avx2(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Bmi2(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Bmi2 = Bmi2(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (9.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureBmi2(): Bmi2? {
+    val MASK: UInt = Bmi2.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Bmi2(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Bmi2(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Adx(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Adx = Adx(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (10.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureAdx(): Adx? {
+    val MASK: UInt = Adx.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Adx(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Adx(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Sha(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Sha = Sha(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (11.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureSha(): Sha? {
+    val MASK: UInt = Sha.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Sha(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Sha(this.cpu())
+    } else {
+        null
+    }
+}
+
+public sealed class Shift(
+    public val value: UInt,
+) {
+    public data object VAesClmul : Shift(0u)
+    public data object ClMul : Shift(VAesClmul.value + 1u)
+    public data object Ssse3 : Shift(ClMul.value + 1u)
+    public data object Sse41 : Shift(Ssse3.value + 1u)
+    public data object Movbe : Shift(Sse41.value + 1u)
+    public data object Aes : Shift(Movbe.value + 1u)
+    public data object Avx : Shift(Aes.value + 1u)
+    public data object Bmi1 : Shift(Avx.value + 1u)
+    public data object Avx2 : Shift(Bmi1.value + 1u)
+    public data object Bmi2 : Shift(Avx2.value + 1u)
+    public data object Adx : Shift(Bmi2.value + 1u)
+    public data object Sha : Shift(Adx.value + 1u)
+    public data object IntelCpu : Shift(Sha.value + 1u)
+    public data object Initialized : Shift(IntelCpu.value + 1u)
+
+    public fun toByte(): Byte = value.toByte()
+
+    public fun toUByte(): UByte = value.toUByte()
+
+    public fun toShort(): Short = value.toShort()
+
+    public fun toUShort(): UShort = value.toUShort()
+
+    public fun toInt(): Int = value.toInt()
+
+    public fun toUInt(): UInt = value
+
+    public fun toLong(): Long = value.toLong()
+
+    public fun toULong(): ULong = value.toULong()
+
+    public companion object {
+        public fun typeLayout(): TypeLayout<Shift> =
+            TransparentTypeLayout<Shift, UInt>(PrimitiveLayouts.U32, { discriminant ->
+                when (discriminant) {
+                    Shift.VAesClmul.value -> Shift.VAesClmul
+                    Shift.ClMul.value -> Shift.ClMul
+                    Shift.Ssse3.value -> Shift.Ssse3
+                    Shift.Sse41.value -> Shift.Sse41
+                    Shift.Movbe.value -> Shift.Movbe
+                    Shift.Aes.value -> Shift.Aes
+                    Shift.Avx.value -> Shift.Avx
+                    Shift.Bmi1.value -> Shift.Bmi1
+                    Shift.Avx2.value -> Shift.Avx2
+                    Shift.Bmi2.value -> Shift.Bmi2
+                    Shift.Adx.value -> Shift.Adx
+                    Shift.Sha.value -> Shift.Sha
+                    Shift.IntelCpu.value -> Shift.IntelCpu
+                    Shift.Initialized.value -> Shift.Initialized
+                    else -> throw IllegalArgumentException("Invalid Shift discriminant: " + discriminant)
+                }
+            }, { it.value })
     }
 }
 
@@ -260,8 +670,8 @@ public open class IntelCpu(
     public companion object
 }
 
-public fun Values.getFeature(): IntelCpu? {
-    val MASK: UInt = 1u shl (Shift.IntelCpu.value).toInt()
+public fun Values.getFeatureIntelCpu(): IntelCpu? {
+    val MASK: UInt = 1u shl (13.toUInt()).toInt()
     return if ((this.values() and MASK) == MASK) {
         IntelCpu(this.cpu())
     } else {

@@ -5,6 +5,7 @@ import io.github.kotlinmania.ring.arithmetic.inout.withNonDanglingNonNullPointer
 import io.github.kotlinmania.ring.bb.boolmask.BoolMask
 import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.ring.bb.word.Word
+import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.ring.error.LenMismatchError
 import io.github.kotlinmania.ring.error.erase
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
@@ -13,6 +14,8 @@ import io.github.kotlinmania.ring.polyfill.sliceutil.overwriteAtStart
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
 import io.github.kotlinmania.rustlang.core.iter.sources.repeat.repeat
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -20,7 +23,7 @@ import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Unsigned multi-precision integer arithmetic.
 //
@@ -32,7 +35,7 @@ public typealias Limb = Word
 
 public typealias LeakyLimb = LeakyWord
 
-public val LIMB_BITS: Int = usizeFromU32(LeakyWord.BITS)
+public val LIMB_BITS: Int = usizeFromU32(64u)
 
 public val LIMB_BYTES: Int = (LIMB_BITS + 7) / 8
 
@@ -47,6 +50,7 @@ public fun limbsEqualLimbsConsttime(a: List<Limb>, b: List<Limb>): Result<LimbMa
 }
 
 internal fun limbsLessThanLimbs(a: List<Limb>, b: List<Limb>): Result<LimbMask, LenMismatchError> {
+    fun limbsLessThan(a1: ConstPtr, b1: ConstPtr, numLimbs: NonZeroSizeT): LimbMask = limbsLessThanLimbsExternLimbsLessThan(a1, b1, numLimbs)
     // Use `b.len` because usually `b` will be the modulus which is likely to
     // have had its length checked already so this can be elided by the
     // optimizer.
@@ -55,7 +59,7 @@ internal fun limbsLessThanLimbs(a: List<Limb>, b: List<Limb>): Result<LimbMask, 
     if (a.size != len.get()) {
         return Result.Err<LimbMask, LenMismatchError>(LenMismatchError.new(a.size))
     }
-    return Result.Ok<LimbMask, LenMismatchError>(LimbsLessThan(a.asPtr(), b.asPtr(), len))
+    return Result.Ok<LimbMask, LenMismatchError>(limbsLessThan(a.asPtr(), b.asPtr(), len))
 }
 
 public fun verifyLimbsLessThanLimbsLeakBit(a: List<Limb>, b: List<Limb>): Result<Unit, Unspecified> {
@@ -72,7 +76,10 @@ public fun limbsLessThanLimbsVartime(a: List<Limb>, b: List<Limb>): Result<Boole
     return Result.Ok<Boolean, LenMismatchError>(r.leak())
 }
 
-internal fun limbIsZero(limb: Limb): LimbMask = limbIsZero(limb)
+internal fun limbIsZero(limb: Limb): LimbMask {
+    fun externLimbIsZero(limb1: Limb): LimbMask = limbIsZeroExternLimbIsZero(limb1)
+    return limbIsZero(limb)
+}
 
 public fun limbsAreZero(limbs: List<Limb>): LimbMask = limbIsZero(limbs.fold(0, { a, b -> a or b }))
 
@@ -80,6 +87,7 @@ public fun limbsAreZero(limbs: List<Limb>): LimbMask = limbIsZero(limbs.fold(0, 
  * Equivalent to `if (r >= m) ( r -= m; )`
  */
 public fun limbsReduceOnce(r: MutableList<Limb>, m: List<Limb>): Result<Unit, LenMismatchError> {
+    fun externLimbsReduceOnce(r1: MutPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = limbsReduceOnceExternLimbsReduceOnce(r1, m1, numLimbs)
     val numLimbs = when (val tryResult = NonZeroUsize.new(r.size).okOrElse({ LenMismatchError.new(m.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue()) }
     val r1 = r.asMutPtr()
     // Non-dangling because numLimbs is non-zero.
@@ -199,22 +207,24 @@ public typealias Window = Word
 public typealias LeakyWindow = LeakyWord
 
 public fun limbsAddAssignMod(a: MutableList<Limb>, b: List<Limb>, m: List<Limb>): Result<Unit, LenMismatchError> {
+    fun limbsAddMod(r: MutPtr, a1: ConstPtr, b1: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = limbsAddAssignModExternLimbsAddMod(r, a1, b1, m1, numLimbs)
     val numLimbs = when (val tryResult = NonZeroUsize.new(m.size).okOrElse({ LenMismatchError.new(m.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue()) }
     return Pair(a, b).withNonDanglingNonNullPointersRab(numLimbs, { r, a1, b1 ->
         val m1 = m.asPtr()
         // Also non-dangling because `numLimbs` is non-zero.
-        LimbsAddMod(r, a1, b1, m1, numLimbs)
+        limbsAddMod(r, a1, b1, m1, numLimbs)
     })
 }
 
 // r *= 2 (mod m).
 public fun limbsDoubleMod(r: MutableList<Limb>, m: List<Limb>): Result<Unit, LenMismatchError> {
+    fun limbsShlMod(r1: MutPtr, a: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = limbsDoubleModExternLimbsShlMod(r1, a, m1, numLimbs)
     val numLimbs = when (val tryResult = NonZeroUsize.new(m.size).okOrElse({ LenMismatchError.new(m.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue()) }
     return r.withNonDanglingNonNullPointersRa(numLimbs, { r1, a ->
         val m1 = m.asPtr()
         // Also non-dangling because numLimbs > 0.
         run {
-            LimbsShlMod(r1, a, m1, numLimbs)
+            limbsShlMod(r1, a, m1, numLimbs)
         }
     })
 }
@@ -230,5 +240,15 @@ public fun limbsNegativeOdd(r: MutableList<Limb>, a: List<Limb>) {
     })
     // Two's complement step 2: Add one. Since `a` is odd, `r` is even. Thus we
     // can use a bitwise or for addition.
-    r1[0] = r1[0] or 1
+    r1[0] = r1[0] or 1uL
 }
+
+internal expect fun limbsLessThanLimbsExternLimbsLessThan(a1: ConstPtr, b1: ConstPtr, numLimbs: NonZeroSizeT): LimbMask
+
+internal expect fun limbIsZeroExternLimbIsZero(limb1: Limb): LimbMask
+
+internal expect fun limbsReduceOnceExternLimbsReduceOnce(r1: MutPtr, m1: ConstPtr, numLimbs: NonZeroSizeT)
+
+internal expect fun limbsAddAssignModExternLimbsAddMod(r: MutPtr, a1: ConstPtr, b1: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT)
+
+internal expect fun limbsDoubleModExternLimbsShlMod(r1: MutPtr, a: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT)

@@ -34,11 +34,11 @@ public fun interface FnCallback {
 
 public val NUM_LIMBS: Int = 384 / LIMB_BITS
 
-public val COMMON_OPS: CommonOps = CommonOps(numLimbs = Elem.NumLimbs.P384, q = PublicModulus(p = limbsFromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"), rr = PublicElem.fromHex("10000000200000000fffffffe000000000000000200000000fffffffe00000001")), n = PublicElem.fromHex("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"), a = PublicElem.fromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffc0000000000000003fffffffc"), b = PublicElem.fromHex("cd08114b604fbff9b62b21f41f022094e3374bee94938ae277f2209b1920022ef729add87a4c32ec081188719d412dcc"), elemMulMont = p384ElemMulMont, elemSqrMont = ::p384ElemSqrMont)
+public val COMMON_OPS: CommonOps = CommonOps(numLimbs = Elem.NumLimbs.P384, q = PublicModulus(p = limbsFromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"), rr = PublicElem.fromHex("10000000200000000fffffffe000000000000000200000000fffffffe00000001")), n = PublicElem.fromHex("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"), a = PublicElem.fromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffc0000000000000003fffffffc"), b = PublicElem.fromHex("cd08114b604fbff9b62b21f41f022094e3374bee94938ae277f2209b1920022ef729add87a4c32ec081188719d412dcc"), elemMulMont = ::p384ElemMulMont, elemSqrMont = ::p384ElemSqrMont)
 
 public val GENERATOR: Pair<PublicElem<R>, PublicElem<R>> = Pair(PublicElem.fromHex("4d3aadc2299e1513812ff723614ede2b6454868459a30eff879c3afc541b4d6e20e378e2a0d6ce383dd0756649c0b528"), PublicElem.fromHex("2b78abc25a15c5e9dd8002263969a840c6c3521968f4ffd98bade7562e83b050a1bfa8bf7bb4a9ac23043dad4b03a4fe"))
 
-public val PRIVATE_KEY_OPS: PrivateKeyOps = PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p384ElemInvSquared, pointMulBaseImpl = ::p384PointMulBaseImpl, pointMulImpl = p384PointMul, pointAddJacobianImpl = p384PointAdd)
+public val PRIVATE_KEY_OPS: PrivateKeyOps = PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p384ElemInvSquared, pointMulBaseImpl = ::p384PointMulBaseImpl, pointMulImpl = ::p384PointMul, pointAddJacobianImpl = ::p384PointAdd)
 
 internal fun p384ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
     // Calculate a**-2 (mod q) == a**(q - 3) (mod q)
@@ -52,24 +52,24 @@ internal fun p384ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
         elemSqrMulAcc(COMMON_OPS, a1, squarings, b, q1.cpu())
     }
     val b1 = a
-    val b11 = sqrMul(q, b1, 1, b1)
-    val b111 = sqrMul(q, b11, 1, b1)
-    val f11 = sqrMul(q, b111, 3, b111)
-    val fff = sqrMul(q, f11, 6, f11)
-    val fff111 = sqrMul(q, fff, 3, b111)
-    val fffffff11 = sqrMul(q, fff111, 15, fff111)
-    val fffffffffffffff = sqrMul(q, fffffff11, 30, fffffff11)
-    val ffffffffffffffffffffffffffffff = sqrMul(q, fffffffffffffff, 60, fffffffffffffff)
+    val b11 = sqrMul(q, b1, 1uL, b1)
+    val b111 = sqrMul(q, b11, 1uL, b1)
+    val f11 = sqrMul(q, b111, 3uL, b111)
+    val fff = sqrMul(q, f11, 6uL, f11)
+    val fff111 = sqrMul(q, fff, 3uL, b111)
+    val fffffff11 = sqrMul(q, fff111, 15uL, fff111)
+    val fffffffffffffff = sqrMul(q, fffffff11, 30uL, fffffff11)
+    val ffffffffffffffffffffffffffffff = sqrMul(q, fffffffffffffff, 60uL, fffffffffffffff)
     // ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-    val acc = sqrMul(q, ffffffffffffffffffffffffffffff, 120, ffffffffffffffffffffffffffffff)
+    val acc = sqrMul(q, ffffffffffffffffffffffffffffff, 120uL, ffffffffffffffffffffffffffffff)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff111
-    sqrMulAcc(q, acc, 15, fff111)
+    sqrMulAcc(q, acc, 15uL, fff111)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff
-    sqrMulAcc(q, acc, 1 + 30, fffffff11)
-    sqrMulAcc(q, acc, 2, b11)
+    sqrMulAcc(q, acc, 1uL + 30uL, fffffff11)
+    sqrMulAcc(q, acc, 2uL, b11)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff
     // 0000000000000000fffffff11
-    sqrMulAcc(q, acc, 64 + 30, fffffff11)
+    sqrMulAcc(q, acc, 64uL + 30uL, fffffff11)
     // fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff
     // 0000000000000000fffffffc
     q.elemSquare(acc)
@@ -85,7 +85,7 @@ internal fun p384PointMulBaseImpl(a: Scalar, cpu: Features): Point {
 
 public val PUBLIC_KEY_OPS: PublicKeyOps = PublicKeyOps(common = COMMON_OPS)
 
-public val SCALAR_OPS: ScalarOps = ScalarOps(common = COMMON_OPS, scalarMulMont = p384ScalarMulMont)
+public val SCALAR_OPS: ScalarOps = ScalarOps(common = COMMON_OPS, scalarMulMont = ::p384ScalarMulMont)
 
 public val PUBLIC_SCALAR_OPS: PublicScalarOps =
     PublicScalarOps(scalarOps = SCALAR_OPS, publicKeyOps = PUBLIC_KEY_OPS, twinMul = { gScalar, pScalar, pXy, cpu ->
@@ -104,17 +104,17 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     //
     // 0xffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf\
     // 581a0db248b0a77aecec196accc52971
-    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(p384ScalarMulMont, a1, b)
-    fun sqr(a1: Scalar<R>): Scalar<R> = binaryOp(p384ScalarMulMont, a1, a1)
+    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(::p384ScalarMulMont, a1, b)
+    fun sqr(a1: Scalar<R>): Scalar<R> = binaryOp(::p384ScalarMulMont, a1, a1)
     fun sqrMut(a1: Scalar<R>) {
-        unaryOpFromBinaryOpAssign(p384ScalarMulMont, a1)
+        unaryOpFromBinaryOpAssign(::p384ScalarMulMont, a1)
     }
 
     // Returns (`a` squared `squarings` times) * `b`.
     fun sqrMul(a1: Scalar<R>, squarings: LeakyWord, b: Scalar<R>): Scalar<R> {
-        check(squarings >= 1)
+        check(squarings >= 1uL)
         val tmp = sqr(a1)
-        for (unused in 1 until squarings) {
+        for (unused in 1uL until squarings) {
             sqrMut(tmp)
         }
         return mul(tmp, b)
@@ -122,11 +122,11 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
 
     // Sets `acc` = (`acc` squared `squarings` times) * `b`.
     fun sqrMulAcc(acc: Scalar<R>, squarings: LeakyWord, b: Scalar<R>) {
-        check(squarings >= 1)
-        for (unused in 0 until squarings) {
+        check(squarings >= 1uL)
+        for (unused in 0uL until squarings) {
             sqrMut(acc)
         }
-        binaryOpAssign(p384ScalarMulMont, acc, b)
+        binaryOpAssign(::p384ScalarMulMont, acc, b)
     }
 
     // Indexes into `d`.
@@ -193,13 +193,13 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     for (i in B_11 until DIGIT_COUNT) {
         d[i] = mul(d[i - 1], b10)
     }
-    val ff = sqrMul(d[B_1111], 0 + 4, d[B_1111])
-    val ffff = sqrMul(ff, 0 + 8, ff)
-    val ffffffff = sqrMul(ffff, 0 + 16, ffff)
-    val ffffffffffffffff = sqrMul(ffffffff, 0 + 32, ffffffff)
-    val ffffffffffffffffffffffff = sqrMul(ffffffffffffffff, 0 + 32, ffffffff)
+    val ff = sqrMul(d[B_1111], 0uL + 4uL, d[B_1111])
+    val ffff = sqrMul(ff, 0uL + 8uL, ff)
+    val ffffffff = sqrMul(ffff, 0uL + 16uL, ffff)
+    val ffffffffffffffff = sqrMul(ffffffff, 0uL + 32uL, ffffffff)
+    val ffffffffffffffffffffffff = sqrMul(ffffffffffffffff, 0uL + 32uL, ffffffff)
     // ffffffffffffffffffffffffffffffffffffffffffffffff
-    val acc = sqrMul(ffffffffffffffffffffffff, 0 + 96, ffffffffffffffffffffffff)
+    val acc = sqrMul(ffffffffffffffffffffffff, 0uL + 96uL, ffffffffffffffffffffffff)
     for ((squarings, digit) in REMAINING_WINDOWS) {
         sqrMulAcc(acc, LeakyWord.from(squarings), d[digit.toInt()])
     }
@@ -212,3 +212,11 @@ internal fun p384ElemSqrMont(r: MutPtr, a: ConstPtr) {
         p384ElemMulMont(r, a, a)
     }
 }
+
+public expect fun p384ElemMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p384PointAdd(r: MutPtr, a: ConstPtr, b: ConstPtr)
+
+public expect fun p384PointMul(r: MutPtr, pScalar: ConstPtr, pX: ConstPtr, pY: ConstPtr)
+
+public expect fun p384ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)

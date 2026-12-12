@@ -29,7 +29,6 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU32
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.MutRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.constptr.read
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
@@ -49,11 +48,11 @@ public fun interface NewFCallback {
 }
 
 public fun interface EncryptBlockFCallback {
-    public operator fun invoke(arg0: ConstPtr, arg1: MutPtr, arg2: ConstPtr)
+    public operator fun invoke(arg0: Block, arg1: MutPtr, arg2: AesKey)
 }
 
 public fun interface Ctr32EncryptBlocksFCallback {
-    public operator fun invoke(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: ConstPtr, ivec: ConstPtr)
+    public operator fun invoke(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: AesKey, ivec: Counter)
 }
 
 /**
@@ -81,6 +80,8 @@ public open class Counter internal constructor(
         public operator fun invoke(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Counter = Counter(value, fieldLayout)
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Counter = Counter(fieldStorage, fieldLayout)
+
+        public fun typeLayout(): TypeLayout<Counter> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN), { ptr, layout -> Counter(ptr, layout) }, { it.value })
     }
 }
 
@@ -112,7 +113,7 @@ public open class AesKey(
      *      that corresponds to `f`.
      *   * `f` may inspect CPU features.
      */
-    public open fun ctr32EncryptBlocks(f: Ctr32EncryptBlocksFCallback, inOut: Overlapping, ctr: MutRef<Counter>) {
+    public open fun ctr32EncryptBlocks(f: Ctr32EncryptBlocksFCallback, inOut: Overlapping, ctr: Counter) {
         inOut.withInputOutputLen(
             closure@{ input, output, len ->
                 check(len % BLOCK_LEN == 0)
@@ -140,7 +141,7 @@ public open class AesKey(
                 run {
                     f(input1, output1, blocks1, this, ctr)
                 }
-                (ctr).read().incrementByLessSafe(blocksU32)
+                ctr.incrementByLessSafe(blocksU32)
             },
         )
     }

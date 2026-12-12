@@ -13,8 +13,8 @@ import io.github.kotlinmania.ring.rsa.padding.Verification
 import io.github.kotlinmania.ring.rsa.verification.kmVerificationAlgorithmVerify
 import io.github.kotlinmania.ring.signature.VerificationAlgorithm
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 
 // RSA.
 

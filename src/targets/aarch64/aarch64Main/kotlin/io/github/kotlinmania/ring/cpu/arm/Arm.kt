@@ -3,10 +3,13 @@ package io.github.kotlinmania.ring.cpu.arm
 
 import io.github.kotlinmania.ring.cpu.CAPS_STATIC
 import io.github.kotlinmania.ring.cpu.Features
+import io.github.kotlinmania.ring.cpu.Values
 import io.github.kotlinmania.ring.cpu.newAfterFeatureFlagsWrittenAndSyncedUnchecked
 import io.github.kotlinmania.ring.polyfill.oncecell.race.OnceNonZeroUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 
@@ -28,6 +31,193 @@ public val FORCE_DYNAMIC_DETECTION: UInt = 0u
 
 public fun detectFeatures(): UInt = 0u
 
+public open class Neon(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Neon = Neon(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (0.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeature(): Neon? {
+    val MASK: UInt = Neon.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Neon(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Neon(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class PMull(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): PMull = PMull(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (1.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeaturePMull(): PMull? {
+    val MASK: UInt = PMull.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return PMull(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        PMull(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Aes(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Aes = Aes(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (2.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureAes(): Aes? {
+    val MASK: UInt = Aes.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Aes(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Aes(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Sha256(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Sha256 = Sha256(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (3.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureSha256(): Sha256? {
+    val MASK: UInt = Sha256.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Sha256(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Sha256(this.cpu())
+    } else {
+        null
+    }
+}
+
+public open class Sha512(
+    public var value: Features,
+) {
+    public var field0: Features
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public open fun clone(): Sha512 = Sha512(value)
+
+    public companion object {
+        public fun mask(): UInt = 1u shl (4.toUInt()).toInt()
+    }
+}
+
+public fun Values.getFeatureSha512(): Sha512? {
+    val MASK: UInt = Sha512.mask()
+    val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
+    if (STATICALLY_DETECTED) {
+        return Sha512(this.cpu())
+    }
+    return if ((this.values() and MASK) == MASK) {
+        Sha512(this.cpu())
+    } else {
+        null
+    }
+}
+
+public sealed class Shift(
+    public val value: UInt,
+) {
+    public data object Neon : Shift(0u)
+    public data object PMull : Shift(Neon.value + 1u)
+    public data object Aes : Shift(PMull.value + 1u)
+    public data object Sha256 : Shift(Aes.value + 1u)
+    public data object Sha512 : Shift(Sha256.value + 1u)
+    public data object Initialized : Shift(Sha512.value + 1u)
+
+    public fun toByte(): Byte = value.toByte()
+
+    public fun toUByte(): UByte = value.toUByte()
+
+    public fun toShort(): Short = value.toShort()
+
+    public fun toUShort(): UShort = value.toUShort()
+
+    public fun toInt(): Int = value.toInt()
+
+    public fun toUInt(): UInt = value
+
+    public fun toLong(): Long = value.toLong()
+
+    public fun toULong(): ULong = value.toULong()
+
+    public companion object {
+        public fun typeLayout(): TypeLayout<Shift> =
+            TransparentTypeLayout<Shift, UInt>(PrimitiveLayouts.U32, { discriminant ->
+                when (discriminant) {
+                    Shift.Neon.value -> Shift.Neon
+                    Shift.PMull.value -> Shift.PMull
+                    Shift.Aes.value -> Shift.Aes
+                    Shift.Sha256.value -> Shift.Sha256
+                    Shift.Sha512.value -> Shift.Sha512
+                    Shift.Initialized.value -> Shift.Initialized
+                    else -> throw IllegalArgumentException("Invalid Shift discriminant: " + discriminant)
+                }
+            }, { it.value })
+    }
+}
+
 public fun getOrInit(): Features {
     fun init(): NonZeroUsize {
         val detected = detect.detectFeatures()
@@ -44,7 +234,7 @@ public fun getOrInit(): Features {
                 })
         val detected1 = detected and filtered.inv()
         val merged = CAPS_STATIC or detected1
-        val merged1 = usizeFromU32(merged) or (1 shl (Shift.Initialized.value).toInt())
+        val merged1 = usizeFromU32(merged) or (1 shl (6.toUInt()).toInt())
         return NonZeroUsize.new(merged1).unwrap()
         // Can't fail because we just set a bit.
     }

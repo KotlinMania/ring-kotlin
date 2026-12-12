@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.aead.aes.fallback.cinterop
+headers = aead_aes_fallback_wrapper.h
+headerFilter = aead_aes_fallback_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = aead_aes_fallback_wrapper.a

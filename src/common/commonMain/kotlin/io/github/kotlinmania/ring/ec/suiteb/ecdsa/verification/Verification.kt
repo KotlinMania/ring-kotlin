@@ -25,6 +25,7 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.pointX
 import io.github.kotlinmania.ring.ec.suiteb.ops.scalarParseBigEndianVariable
 import io.github.kotlinmania.ring.ec.suiteb.publickey.parseUncompressedPoint
 import io.github.kotlinmania.ring.ec.suiteb.verifyJacobianPointIsOnTheCurve
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.io.der.nested
 import io.github.kotlinmania.ring.io.der.positiveInteger
@@ -34,8 +35,8 @@ import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 
 // ECDSA Signatures using the P-256 and P-384 curves.
 
@@ -198,8 +199,8 @@ public sealed class AlgorithmID {
 
 internal fun splitRsFixed(ops: ScalarOps, input: Reader): Result<Pair<Input, Input>, Unspecified> {
     val scalarLen = ops.scalarBytesLen()
-    val r = when (val tryResult = input.readBytes(scalarLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(tryResult.errValue()) }
-    val s = when (val tryResult = input.readBytes(scalarLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(tryResult.errValue()) }
+    val r = when (val tryResult = input.readBytes(scalarLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
+    val s = when (val tryResult = input.readBytes(scalarLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
     return Result.Ok<Pair<Input, Input>, Unspecified>(Pair(r, s))
 }
 

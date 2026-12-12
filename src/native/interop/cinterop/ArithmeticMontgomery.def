@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.arithmetic.montgomery.cinterop
+headers = arithmetic_montgomery_wrapper.h
+headerFilter = arithmetic_montgomery_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = arithmetic_montgomery_wrapper.a

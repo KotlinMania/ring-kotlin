@@ -11,6 +11,7 @@ import io.github.kotlinmania.ring.ec.curve25519.ops.Elem
 import io.github.kotlinmania.ring.ec.curve25519.ops.ExtPoint
 import io.github.kotlinmania.ring.ec.curve25519.ops.Point
 import io.github.kotlinmania.ring.ec.curve25519.scalar.SCALAR_LEN
+import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.signature.VerificationAlgorithm
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -18,7 +19,7 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // EdDSA Signatures.
 
@@ -82,3 +83,5 @@ public open class EdDSAParameters : VerificationAlgorithm, Sealed {
  * [Ed25519]: https://ed25519.cr.yp.to/
  */
 public val ED25519: EdDSAParameters = EdDSAParameters()
+
+public expect fun x25519GeDoubleScalarmultVartime(r: Point, aCoeff: Scalar, a: ExtPoint, bCoeff: Scalar)

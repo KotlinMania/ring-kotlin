@@ -4,10 +4,11 @@ package io.github.kotlinmania.ring.limb
 import io.github.kotlinmania.cfgif.cfgIf
 import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.ring.bits.BitLength
+import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.alloc.vec.fromIteratorFromIterVecT
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Unsigned multi-precision integer arithmetic.
 //
@@ -20,7 +21,7 @@ import io.github.kotlinmania.untrusted.Input
  */
 public fun limbsRejectEvenLeakBit(limbs: List<Limb>): Result<Unit, Unspecified> {
     val bottom = when (val tryResult = (limbs.firstOrNull()?.let { Result.Ok<Limb, Unspecified>(it) } ?: Result.Err<Limb, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-    if (limbIsZero(bottom and 1).leak()) {
+    if (limbIsZero(bottom and 1uL).leak()) {
         return Result.Err<Unit, Unspecified>(Unspecified())
     }
     return Result.Ok<Unit, Unspecified>(Unit)
@@ -32,7 +33,7 @@ public fun verifyLimbsEqual1LeakBit(a: List<Limb>): Result<Unit, Unspecified> {
         if (matchVal.size >= 1) {
             val bottom = matchVal[0]
             val rest = matchVal.subList(1, matchVal.size)
-            val equal = limbIsZero(bottom xor 1) and limbsAreZero(rest)
+            val equal = limbIsZero(bottom xor 1uL) and limbsAreZero(rest)
             if (equal.leak()) {
                 return Result.Ok<Unit, Unspecified>(Unit)
             }
@@ -59,8 +60,8 @@ public fun limbsMinimalBits(a: List<Limb>): BitLength<Int> {
         // for the most common inputs because usually the most significant bit
         // it set.
         for (highLimbNumBits in ArrayDeque((1..LIMB_BITS).reversed().toList())) {
-            val shifted = LimbShr(highLimb, highLimbNumBits - 1)
-            if (shifted != 0) {
+            val shifted = limbShr(highLimb, highLimbNumBits - 1)
+            if (shifted != 0uL) {
                 return BitLength.fromBits(((numLimbs - 1) * LIMB_BITS) + highLimbNumBits)
             }
         }
@@ -69,30 +70,32 @@ public fun limbsMinimalBits(a: List<Limb>): BitLength<Int> {
     return BitLength.fromBits(0)
 }
 
-public val MAX: LeakyLimb = LeakyWord.MAX
+public expect fun limbShr(a: Limb, shift: SizeT): Limb
+
+public val MAX: LeakyLimb = ULong.MAX_VALUE
 
 internal fun leakInTest(a: LimbMask): Boolean = a.leak()
 
 public val ZEROES: List<List<LeakyLimb>> =
     listOf(
         listOf(),
-        listOf(0),
-        listOf(0, 0),
-        listOf(0, 0, 0),
-        listOf(0, 0, 0, 0),
-        listOf(0, 0, 0, 0, 0),
-        listOf(0, 0, 0, 0, 0, 0, 0),
-        listOf(0, 0, 0, 0, 0, 0, 0, 0),
-        listOf(0, 0, 0, 0, 0, 0, 0, 0, 0),
+        listOf(0uL),
+        listOf(0uL, 0uL),
+        listOf(0uL, 0uL, 0uL),
+        listOf(0uL, 0uL, 0uL, 0uL),
+        listOf(0uL, 0uL, 0uL, 0uL, 0uL),
+        listOf(0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL),
+        listOf(0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL),
+        listOf(0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL),
     )
 
-public val NONZEROES: List<List<LeakyLimb>> = listOf(listOf(1), listOf(0, 1), listOf(1, 1), listOf(1, 0, 0, 0), listOf(0, 1, 0, 0), listOf(0, 0, 1, 0), listOf(0, 0, 0, 1))
+public val NONZEROES: List<List<LeakyLimb>> = listOf(listOf(1uL), listOf(0uL, 1uL), listOf(1uL, 1uL), listOf(1uL, 0uL, 0uL, 0uL), listOf(0uL, 1uL, 0uL, 0uL), listOf(0uL, 0uL, 1uL, 0uL), listOf(0uL, 0uL, 0uL, 1uL))
 
 public class LimbInlineTests {
     @kotlin.test.Test
     public fun testLimbsAreEven() {
-        val EVENS: List<List<LeakyLimb>> = listOf(listOf(), listOf(0), listOf(2), listOf(0, 0), listOf(2, 0), listOf(0, 1), listOf(0, 2), listOf(0, 3), listOf(0, 0, 0, 0, MAX))
-        val ODDS: List<List<LeakyLimb>> = listOf(listOf(1), listOf(3), listOf(1, 0), listOf(3, 0), listOf(1, 1), listOf(1, 2), listOf(1, 3), listOf(1, 0, 0, 0, MAX))
+        val EVENS: List<List<LeakyLimb>> = listOf(listOf(), listOf(0uL), listOf(2uL), listOf(0uL, 0uL), listOf(2uL, 0uL), listOf(0uL, 1uL), listOf(0uL, 2uL), listOf(0uL, 3uL), listOf(0uL, 0uL, 0uL, 0uL, MAX))
+        val ODDS: List<List<LeakyLimb>> = listOf(listOf(1uL), listOf(3uL), listOf(1uL, 0uL), listOf(3uL, 0uL), listOf(1uL, 1uL), listOf(1uL, 2uL), listOf(1uL, 3uL), listOf(1uL, 0uL, 0uL, 0uL, MAX))
         for (even in EVENS) {
             val even1 = fromIteratorFromIterVecT(ArrayDeque((ArrayDeque(even)).map({ LeakyWord.from(it) })))
             check(run {
@@ -131,21 +134,21 @@ public class LimbInlineTests {
     @kotlin.test.Test
     public fun testLimbsEqualLimb() {
         // Equal
-        val EQUAL: List<List<LeakyLimb>> = listOf(listOf(1), listOf(1, 0), listOf(1, 0, 0), listOf(1, 0, 0, 0, 0, 0, 0))
+        val EQUAL: List<List<LeakyLimb>> = listOf(listOf(1uL), listOf(1uL, 0uL), listOf(1uL, 0uL, 0uL), listOf(1uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL))
 
         // Unequal
         val UNEQUAL: List<List<LeakyLimb>> =
             listOf(
-                listOf(0),
-                listOf(2),
-                listOf(3),
+                listOf(0uL),
+                listOf(2uL),
+                listOf(3uL),
                 listOf(MAX),
-                listOf(0, 1),
-                listOf(1, 1),
-                listOf(0, 0, 0, 0, 0, 0, 0, 1),
-                listOf(0, 0, 0, 0, 1, 0, 0, 0),
-                listOf(0, 0, 0, 0, 1, 0, 0, 1),
-                listOf(MAX, 1),
+                listOf(0uL, 1uL),
+                listOf(1uL, 1uL),
+                listOf(0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 0uL, 1uL),
+                listOf(0uL, 0uL, 0uL, 0uL, 1uL, 0uL, 0uL, 0uL),
+                listOf(0uL, 0uL, 0uL, 0uL, 1uL, 0uL, 0uL, 1uL),
+                listOf(MAX, 1uL),
             )
         for (a in EQUAL) {
             val a1 = fromIteratorFromIterVecT(ArrayDeque((ArrayDeque(a)).map({ LeakyWord.from(it) })))
@@ -175,17 +178,17 @@ public class LimbInlineTests {
         val LIMBS: Int = 4
         val TEST_CASES: List<Pair<List<UByte>, List<Limb>>> =
             listOf(
-                Pair(listOf(1u.toUByte()), listOf(1, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte()), listOf(0x102, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte()), listOf(0x10203, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte()), listOf(0x1020304, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte()), listOf(0x102030405, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte()), listOf(0x10203040506, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte()), listOf(0x1020304050607, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte()), listOf(0x102030405060708, 0)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte(), 9u.toUByte()), listOf(0x0203040506070809, 0x1)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte(), 9u.toUByte(), 0xau.toUByte()), listOf(0x030405060708090a, 0x102)),
-                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte(), 9u.toUByte(), 0xau.toUByte(), 0xbu.toUByte()), listOf(0x0405060708090a0b, 0x10203)),
+                Pair(listOf(1u.toUByte()), listOf(1uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte()), listOf(0x102uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte()), listOf(0x10203uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte()), listOf(0x1020304uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte()), listOf(0x102030405uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte()), listOf(0x10203040506uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte()), listOf(0x1020304050607uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte()), listOf(0x102030405060708uL, 0uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte(), 9u.toUByte()), listOf(0x0203040506070809uL, 0x1uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte(), 9u.toUByte(), 0xau.toUByte()), listOf(0x030405060708090auL, 0x102uL)),
+                Pair(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte(), 6u.toUByte(), 7u.toUByte(), 8u.toUByte(), 9u.toUByte(), 0xau.toUByte(), 0xbu.toUByte()), listOf(0x0405060708090a0buL, 0x10203uL)),
             )
         run {
             // Empty input.
@@ -217,7 +220,7 @@ public class LimbInlineTests {
             check(listOf(0xbeeff00d, 0, 0, 0) == result3)
         }
         for ((beBytes, limbs) in TEST_CASES) {
-            val buf = MutableList(2) { 0 }
+            val buf = MutableList(2) { 0uL }
             parseBigEndianAndPadConsttime(Input.from(beBytes), buf).unwrap()
             check(limbs == buf)
         }
@@ -225,7 +228,7 @@ public class LimbInlineTests {
 
     @kotlin.test.Test
     public fun testBigEndianFromLimbsSameLength() {
-        val limbs = listOf(0x89900aabbccddeefuL, 0x0112233445566778, 0x99aabbccddeeff00uL, 0x1122334455667788)
+        val limbs = listOf(0x89900aabbccddeefuL, 0x0112233445566778uL, 0x99aabbccddeeff00uL, 0x1122334455667788uL)
         val limbs1 = limbs.map({ From.from(it) })
         val expected =
             listOf(
@@ -271,7 +274,7 @@ public class LimbInlineTests {
     public fun testBigEndianFromLimbsFewerLimbs() {
         kotlin.test.assertFails(block = fun() {
             // One fewer limb.
-            val limbs = listOf(0x89900aabbccddeefuL, 0x0112233445566778, 0x99aabbccddeeff00uL)
+            val limbs = listOf(0x89900aabbccddeefuL, 0x0112233445566778uL, 0x99aabbccddeeff00uL)
             val limbs1 = limbs.map({ From.from(it) })
             val out = MutableList(32) { 0xabu.toUByte() }
             bigEndianFromLimbs(limbs1, out.toMutableList())
@@ -280,22 +283,22 @@ public class LimbInlineTests {
 
     @kotlin.test.Test
     public fun testLimbsMinimalBits() {
-        val ALL_ONES: LeakyLimb = LeakyWord.MAX
+        val ALL_ONES: LeakyLimb = ULong.MAX_VALUE
         val CASES: List<Pair<List<LeakyLimb>, Int>> =
             listOf(
                 Pair(listOf(), 0),
-                Pair(listOf(0), 0),
+                Pair(listOf(0uL), 0),
                 Pair(listOf(ALL_ONES), LIMB_BITS),
-                Pair(listOf(ALL_ONES, 0), LIMB_BITS),
-                Pair(listOf(ALL_ONES, 1), LIMB_BITS + 1),
-                Pair(listOf(0, 0), 0),
-                Pair(listOf(1, 0), 1),
-                Pair(listOf(0, 1), LIMB_BITS + 1),
-                Pair(listOf(0, ALL_ONES), 2 * LIMB_BITS),
+                Pair(listOf(ALL_ONES, 0uL), LIMB_BITS),
+                Pair(listOf(ALL_ONES, 1uL), LIMB_BITS + 1),
+                Pair(listOf(0uL, 0uL), 0),
+                Pair(listOf(1uL, 0uL), 1),
+                Pair(listOf(0uL, 1uL), LIMB_BITS + 1),
+                Pair(listOf(0uL, ALL_ONES), 2 * LIMB_BITS),
                 Pair(listOf(ALL_ONES, ALL_ONES), 2 * LIMB_BITS),
                 Pair(listOf(ALL_ONES, ALL_ONES shr 1), 2 * LIMB_BITS - 1),
-                Pair(listOf(ALL_ONES, 0x40), LIMB_BITS + 7),
-                Pair(listOf(ALL_ONES, 0x50), LIMB_BITS + 7),
+                Pair(listOf(ALL_ONES, 0x40uL), LIMB_BITS + 7),
+                Pair(listOf(ALL_ONES, 0x50uL), LIMB_BITS + 7),
                 Pair(listOf(ALL_ONES, ALL_ONES shr 1), LIMB_BITS + (LIMB_BITS) - 1),
             )
         for ((limbs, bits) in CASES) {

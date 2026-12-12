@@ -1,4 +1,6 @@
 // port-lint: source ec/suite_b/ops.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.ring.ec.suiteb.ops
 
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
@@ -14,10 +16,10 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOp
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOpAssign
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOpFromBinaryOpAssign
 import io.github.kotlinmania.ring.error.LenMismatchError
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.limb.AllowZero
 import io.github.kotlinmania.ring.limb.LIMB_BYTES
-import io.github.kotlinmania.ring.limb.LeakyLimb
 import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.ring.limb.LimbMask
 import io.github.kotlinmania.ring.limb.limbsAddAssignMod
@@ -28,6 +30,14 @@ import io.github.kotlinmania.ring.limb.limbsReduceOnce
 import io.github.kotlinmania.ring.limb.parseBigEndianAndPadConsttime
 import io.github.kotlinmania.ring.limb.parseBigEndianInRangeAndPadConsttime
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.asMutPtr
+import io.github.kotlinmania.rustlang.core.mem.asPtr
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -37,8 +47,8 @@ import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 public fun interface CommonOpsElemMulMontCallback {
@@ -93,7 +103,7 @@ public open class N(
 
 public open class Modulus<M>(
     // Note: [Limb; elem.NumLimbs.Max]
-    public var limbs: List<Limb>,
+    public var limbs: ULongArray,
     public var numLimbs: NumLimbs,
     public var cops: CommonOps,
     public var m: PhantomData<M>,
@@ -106,7 +116,7 @@ public open class Modulus<M>(
 
     public open fun <E : Encoding> addAssign(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>, b: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>) {
         val numLimbs = this.numLimbs.into()
-        limbsAddAssignMod(((a.limbs).subList(0, numLimbs)), ((b.limbs).subList(0, numLimbs)), ((this.limbs).subList(0, numLimbs))).unwrapOrElse(::unwrapImpossibleLenMismatchError)
+        run { val subSlice0 = a.limbs.sliceArray(0 until numLimbs); try { limbsAddAssignMod(subSlice0, ((b.limbs).sliceArray(0 until numLimbs)), ((this.limbs).sliceArray(0 until numLimbs))) } finally { subSlice0.copyInto(a.limbs, destinationOffset = 0) } }.unwrapOrElse(::unwrapImpossibleLenMismatchError)
     }
 
     public open fun <E : Encoding> isZero(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>): Boolean = this.cops.isZero(a)
@@ -120,10 +130,31 @@ public open class Point(
     // `ops.numLimbs` elements are the Y coordinate, and the next
     // `ops.numLimbs` elements are the Z coordinate. This layout is dictated
     // by the requirements of the nistz256 code.
-    public var xyz: List<Limb>,
+    public var xyz: ULongArray,
 ) {
     public companion object {
-        public fun newAtInfinity(): Point = Point(xyz = List((3 * NumLimbs.MAX).toInt()) { 0 })
+        public val TYPE_LAYOUT: StructTypeLayout<Point> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Point",
+                    fields = listOf(
+                        FieldSpec("xyz", ((3 * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                    ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Point(
+                        (PrimitiveArrayLayouts.uLongArray((3 * NumLimbs.MAX).toInt())).readNative(addr),
+                    )
+                },
+                { addr, value ->
+                    (PrimitiveArrayLayouts.uLongArray((3 * NumLimbs.MAX).toInt())).writeNative(addr, value.xyz)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Point> = TYPE_LAYOUT
+
+        public fun newAtInfinity(): Point = Point(xyz = ULongArray((3 * NumLimbs.MAX).toInt()) { 0uL })
     }
 }
 
@@ -163,7 +194,7 @@ public open class CommonOps internal constructor(
 
     public open fun <M, E : Encoding> isZero(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>): Boolean {
         val numLimbs = this.numLimbs.into()
-        return limbsAreZero(((a.limbs).subList(0, numLimbs))).leak()
+        return limbsAreZero(((a.limbs).sliceArray(0 until numLimbs))).leak()
     }
 
     public open fun elemMul(a: Elem<R>, b: Elem<R>, cpu: Features) {
@@ -232,26 +263,26 @@ public fun Modulus<Q>.b(): PublicElem<R> = this.cops.b
 public fun Modulus<Q>.pointX(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
     val r = Elem.zero()
-    run { val dstTmp0 = r.limbs; val srcTmp0 = ((p.xyz).subList(0, numLimbs)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+    run { val dstTmp0 = r.limbs; val srcTmp0 = ((p.xyz).sliceArray(0 until numLimbs)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
     return r
 }
 
 public fun Modulus<Q>.pointY(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
     val r = Elem.zero()
-    run { val dstTmp1 = r.limbs; val srcTmp1 = ((p.xyz).subList(numLimbs, (2 * numLimbs))); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+    run { val dstTmp1 = r.limbs; val srcTmp1 = ((p.xyz).sliceArray(numLimbs until (2 * numLimbs))); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
     return r
 }
 
 public fun Modulus<Q>.pointZ(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
     val r = Elem.zero()
-    run { val dstTmp2 = r.limbs; val srcTmp2 = ((p.xyz).subList((2 * numLimbs), (3 * numLimbs))); for (idxTmp2 in srcTmp2.indices) dstTmp2[idxTmp2] = srcTmp2[idxTmp2] }
+    run { val dstTmp2 = r.limbs; val srcTmp2 = ((p.xyz).sliceArray((2 * numLimbs) until (3 * numLimbs))); for (idxTmp2 in srcTmp2.indices) dstTmp2[idxTmp2] = srcTmp2[idxTmp2] }
     return r
 }
 
 public open class PublicModulus(
-    public var p: List<LeakyLimb>,
+    public var p: ULongArray,
     public var rr: PublicElem,
 ) {
     public companion object
@@ -322,7 +353,7 @@ public open class PublicKeyOps(
     // in the interval [0, p-1] in the case that q is an odd prime p[.]"
     public open fun elemParse(q: Modulus<Q>, input: Reader): RustResult<Elem<R>, Unspecified> {
         features()
-        val encodedValue = when (val tryResult = input.readBytes(this.common.len())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(tryResult.errValue()) }
+        val encodedValue = when (val tryResult = input.readBytes(this.common.len())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(fromUnspecified(tryResult.errValue())) }
         val parsed = when (val tryResult = elemParseBigEndianFixedConsttime(q, encodedValue)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(tryResult.errValue()) }
         val r = Elem.zero()
         val rr = Elem.from(this.common.q.rr)
@@ -394,7 +425,7 @@ public open class PublicScalarOps internal constructor(
 
 public fun Modulus<Q>.elemLessThanVartime(a: Elem<Unencoded>, b: PublicElem<Unencoded>): Boolean {
     val numLimbs = this.numLimbs.into()
-    return limbsLessThanLimbsVartime(a.limbs[0 until numLimbs], ((b.limbs).subList(0, numLimbs))).unwrapOrElse({ param0: LenMismatchError -> error("unreachable") })
+    return limbsLessThanLimbsVartime(a.limbs[0 until numLimbs], ((b.limbs).sliceArray(0 until numLimbs))).unwrapOrElse({ param0: LenMismatchError -> error("unreachable") })
 }
 
 public open class PrivateScalarOps(
@@ -429,15 +460,15 @@ internal fun twinMulInefficient(ops: PrivateKeyOps, gScalar: Scalar, pScalar: Sc
 public fun Modulus<N>.elemReducedToScalar(elem: Elem<Unencoded>): Scalar<Unencoded> {
     val numLimbs = this.numLimbs.into()
     val rLimbs = elem.limbs
-    limbsReduceOnce(rLimbs[0 until numLimbs], ((this.limbs).subList(0, numLimbs))).unwrapOrElse(::unwrapImpossibleLenMismatchError)
+    limbsReduceOnce(rLimbs[0 until numLimbs], ((this.limbs).sliceArray(0 until numLimbs))).unwrapOrElse(::unwrapImpossibleLenMismatchError)
     return Scalar(limbs = rLimbs, m = PhantomData(), encoding = PhantomData())
 }
 
 // Returns (`a` squared `squarings` times) * `b`.
 internal fun elemSqrMul(ops: CommonOps, a: Elem<R>, squarings: LeakyWord, b: Elem<R>, cpu: Features): Elem<R> {
-    check(squarings >= 1)
+    check(squarings >= 1uL)
     val tmp = ops.elemSquared(a, cpu)
-    for (unused in 1 until squarings) {
+    for (unused in 1uL until squarings) {
         ops.elemSquare(tmp, cpu)
     }
     return ops.elemProduct(tmp, b, cpu)
@@ -445,8 +476,8 @@ internal fun elemSqrMul(ops: CommonOps, a: Elem<R>, squarings: LeakyWord, b: Ele
 
 // Sets `acc` = (`acc` squared `squarings` times) * `b`.
 internal fun elemSqrMulAcc(ops: CommonOps, acc: Elem<R>, squarings: LeakyWord, b: Elem<R>, cpu: Features) {
-    check(squarings >= 1)
-    for (unused in 0 until squarings) {
+    check(squarings >= 1uL)
+    for (unused in 0uL until squarings) {
         ops.elemSquare(acc, cpu)
     }
     ops.elemMul(acc, b, cpu)
@@ -459,7 +490,7 @@ public fun scalarParseBigEndianFixedConsttime(n: Modulus<N>, bytes: Input): Rust
 public fun scalarParseBigEndianVariable(n: Modulus<N>, allowZero: AllowZero, bytes: Input): RustResult<Scalar, Unspecified> {
     val numLimbs = n.numLimbs.into()
     val r = Elem.zero()
-    when (val tryResult = parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((n.limbs).subList(0, numLimbs)), r.limbs[0 until numLimbs])) {
+    when (val tryResult = parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((n.limbs).sliceArray(0 until numLimbs)), r.limbs[0 until numLimbs])) {
         is RustResult.Ok<*, *> -> tryResult.okValue()
         is RustResult.Err<*, *> -> return RustResult.Err<Scalar, Unspecified>(tryResult.errValue())
     }
@@ -475,7 +506,7 @@ public fun scalarParseBigEndianPartiallyReducedVariableConsttime(n: Modulus<N>, 
             is RustResult.Ok<*, *> -> tryResult.okValue()
             is RustResult.Err<*, *> -> return RustResult.Err<Scalar, Unspecified>(tryResult.errValue())
         }
-        limbsReduceOnce(r1, ((n.limbs).subList(0, numLimbs))).unwrapOrElse(::unwrapImpossibleLenMismatchError)
+        limbsReduceOnce(r1, ((n.limbs).sliceArray(0 until numLimbs))).unwrapOrElse(::unwrapImpossibleLenMismatchError)
     }
     return RustResult.Ok<Scalar, Unspecified>(r)
 }
@@ -486,7 +517,7 @@ internal fun <M> parseBigEndianFixedConsttime(m: Modulus<M>, bytes: Input, allow
         return RustResult.Err<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, Unencoded>, Unspecified>(Unspecified())
     }
     val r = io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem.zero()
-    when (val tryResult = parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((m.limbs).subList(0, numLimbs)), r.limbs[0 until numLimbs])) {
+    when (val tryResult = parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((m.limbs).sliceArray(0 until numLimbs)), r.limbs[0 until numLimbs])) {
         is RustResult.Ok<*, *> -> tryResult.okValue()
         is RustResult.Err<*, *> -> return RustResult.Err<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, Unencoded>, Unspecified>(tryResult.errValue())
     }
