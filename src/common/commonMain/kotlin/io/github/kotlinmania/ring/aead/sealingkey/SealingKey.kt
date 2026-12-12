@@ -51,7 +51,14 @@ public open class SealingKey<N : NonceSequence>(
      * ```
      */
     public open fun <InOut> sealInPlaceAppendTag(aad: Aad<List<UByte>>, inOut: InOut): Result<Unit, Unspecified> where InOut : AsMut<List<UByte>>, InOut : Extend<UByte> {
-        return this.key.sealInPlaceAppendTag(when (val tryResult = this.nonceSequence.advance()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }, aad, inOut)
+        return this.key.sealInPlaceAppendTag(
+            when (val tryResult = this.nonceSequence.advance()) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            },
+            aad,
+            inOut,
+        )
     }
 
     /**
@@ -68,7 +75,14 @@ public open class SealingKey<N : NonceSequence>(
      * The tag will be `self.algorithm.tagLen()` bytes long.
      */
     public open fun sealInPlaceSeparateTag(aad: Aad<List<UByte>>, inOut: MutableList<UByte>): Result<Tag, Unspecified> {
-        return this.key.sealInPlaceSeparateTag(when (val tryResult = this.nonceSequence.advance()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }, aad, inOut)
+        return this.key.sealInPlaceSeparateTag(
+            when (val tryResult = this.nonceSequence.advance()) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+            },
+            aad,
+            inOut,
+        )
     }
 
     public companion object {

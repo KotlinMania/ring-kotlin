@@ -108,9 +108,10 @@ public open class SystemRandom(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "SystemRandom",
-                    fields = listOf(
-                        FieldSpec("value", 0L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 0L, 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->

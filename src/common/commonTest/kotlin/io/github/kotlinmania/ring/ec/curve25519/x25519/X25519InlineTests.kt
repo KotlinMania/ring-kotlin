@@ -31,10 +31,11 @@ private object TestX25519PublicFromPrivateScope {
                 StructTypeLayout(
                     StructLayout.compute(
                         name = "TestVector",
-                        fields = listOf(
-                            FieldSpec("private", 32L, 1L),
-                            FieldSpec("public", 32L, 1L),
-                        ),
+                        fields =
+                            listOf(
+                                FieldSpec("private", 32L, 1L),
+                                FieldSpec("public", 32L, 1L),
+                            ),
                         repr = ReprKind.RUST,
                     ),
                     { addr ->

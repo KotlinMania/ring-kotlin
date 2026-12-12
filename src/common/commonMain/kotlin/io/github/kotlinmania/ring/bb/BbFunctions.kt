@@ -50,7 +50,13 @@ public fun xor16(a: UByteArray, b: UByteArray): UByteArray {
 
 public fun xorAssign(a: Iterable<MutRef<UByte>>, b: UByte) {
     val a1 = a
-    a1.forEach({ a2 -> (a2).let { targetPlace -> var currentValue = targetPlace.read(); currentValue = currentValue xor (b); targetPlace.write(currentValue) } })
+    a1.forEach({ a2 ->
+        (a2).let { targetPlace ->
+            var currentValue = targetPlace.read()
+            currentValue = currentValue xor (b)
+            targetPlace.write(currentValue)
+        }
+    })
 }
 
 /**

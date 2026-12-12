@@ -41,7 +41,11 @@ public open class AlignedStorage(
     public open fun alignedChunksMut(numEntries: Int, chunksPerEntry: Int): Result<AsChunksMut<Limb>, LenMismatchError> {
         val totalLimbs = numEntries * chunksPerEntry * LIMBS_PER_CHUNK
         val len = this.value.size
-        val flattened = when (val tryResult = (this.value.getMut(0 until totalLimbs)?.let { Result.Ok<MutableList<ULong>, LenMismatchError>(it) } ?: Result.Err<MutableList<ULong>, LenMismatchError>(LenMismatchError.new(len)))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<AsChunksMut<Limb>, LenMismatchError>(tryResult.errValue()) }
+        val flattened =
+            when (val tryResult = (this.value.getMut(0 until totalLimbs)?.let { Result.Ok<MutableList<ULong>, LenMismatchError>(it) } ?: Result.Err<MutableList<ULong>, LenMismatchError>(LenMismatchError.new(len)))) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<AsChunksMut<Limb>, LenMismatchError>(tryResult.errValue())
+            }
         return run {
             val matchVal = asChunksMut(flattened, n)
             when {
@@ -62,9 +66,10 @@ public open class AlignedStorage(
             val structLayout =
                 StructLayout.compute(
                     name = "AlignedStorage",
-                    fields = listOf(
-                        FieldSpec("value", ((n).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((n).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                        ),
                     repr = ReprKind.C,
                     explicitAlign = 64L,
                 )

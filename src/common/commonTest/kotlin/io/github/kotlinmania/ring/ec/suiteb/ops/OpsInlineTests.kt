@@ -308,11 +308,12 @@ internal fun <E : Encoding> assertPointActualEqualsExpected(ops: PrivateKeyOps, 
             val (expectedX, expectedY) = expectedPoint
             val zzInv = ops.elemInverseSquared(q, actualZ)
             val xAff = q.elemProduct(actualX, zzInv)
-            val yAff = run {
-                val zzzzInv = q.elemSquared(zzInv)
-                val zzzInv = q.elemProduct(actualZ, zzzzInv)
-                q.elemProduct(actualY, zzzInv)
-            }
+            val yAff =
+                run {
+                    val zzzzInv = q.elemSquared(zzInv)
+                    val zzzInv = q.elemProduct(actualZ, zzzzInv)
+                    q.elemProduct(actualY, zzzInv)
+                }
             val xAff1 = xAff.convert(q)
             val yAff1 = yAff.convert(q)
             assertElemsAreEqual(q, xAff1, expectedX)
@@ -341,9 +342,10 @@ public open class AffinePoint(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "AffinePoint",
-                    fields = listOf(
-                        FieldSpec("xy", ((2 * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("xy", ((2 * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -377,12 +379,19 @@ internal fun consumePointElem(q: Modulus<Q>, limbsOut: MutableList<Limb>, elems:
     val bytes1 = Input.from(bytes.asSlice())
     val r: Elem<Unencoded> = elemParseBigEndianFixedConsttime(q, bytes1).unwrap()
     // Note: “Transmute” this to `Elem<R>` limbs.
-    run { val dstTmp0 = limbsOut; val srcTmp0 = r.limbs[0 until numLimbs]; for (idxTmp0 in srcTmp0.indices) dstTmp0[((i * numLimbs)) + idxTmp0] = srcTmp0[idxTmp0] }
+    run {
+        val dstTmp0 = limbsOut
+        val srcTmp0 = r.limbs[0 until numLimbs]
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[((i * numLimbs)) + idxTmp0] = srcTmp0[idxTmp0]
+    }
 }
 
 public sealed class TestPoint<E : Encoding> {
-    public class Infinity<E : Encoding>() : TestPoint<E>()
-    public class Affine<E : Encoding> internal constructor(field0CtorArg: Elem<E>, field1CtorArg: Elem<E>) : TestPoint<E>() {
+    public class Infinity<E : Encoding> : TestPoint<E>()
+    public class Affine<E : Encoding> internal constructor(
+        field0CtorArg: Elem<E>,
+        field1CtorArg: Elem<E>,
+    ) : TestPoint<E>() {
         public var field0: Elem<E> = field0CtorArg
             internal set
         public var field1: Elem<E> = field1CtorArg
@@ -412,10 +421,11 @@ public sealed class TestPoint<E : Encoding> {
             public operator fun <E : Encoding> invoke(
                 field0: Elem<E>,
                 field1: Elem<E>,
-            ): Affine<E> = Affine<E>(
-                field0CtorArg = field0,
-                field1CtorArg = field1,
-            )
+            ): Affine<E> =
+                Affine<E>(
+                    field0CtorArg = field0,
+                    field1CtorArg = field1,
+                )
         }
     }
 }
@@ -554,17 +564,20 @@ public class OpsInlineTests {
 
     @kotlin.test.Test
     public fun p256ScalarInvToMontZeroPanicTest() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            PRIVATE_SCALAR_OPS.scalarInvToMont(ZERO_SCALAR, features())
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                PRIVATE_SCALAR_OPS.scalarInvToMont(ZERO_SCALAR, features())
+            })
         kotlin.test.assertTrue(panic.message?.contains("!self.scalar_ops.common.is_zero(a)") == true)
     }
 
     @kotlin.test.Test
     public fun p384ScalarInvToMontZeroPanicTest() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_SCALAR_OPS.scalarInvToMont(ZERO_SCALAR, features())
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_SCALAR_OPS
+                    .scalarInvToMont(ZERO_SCALAR, features())
+            })
         kotlin.test.assertTrue(panic.message?.contains("!self.scalar_ops.common.is_zero(a)") == true)
     }
 
@@ -611,7 +624,10 @@ public class OpsInlineTests {
     @kotlin.test.Test
     public fun p384PointMulTest() {
         val generator = Pair(Elem.from(io.github.kotlinmania.ring.ec.suiteb.ops.p384.GENERATOR.first), Elem.from(io.github.kotlinmania.ring.ec.suiteb.ops.p384.GENERATOR.second))
-        pointMulBaseTests(io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, { s, cpu -> io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS.pointMul(s, generator, cpu) }, testVectorFile("ops/p384_point_mul_base_tests.txt"))
+        pointMulBaseTests(io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, { s, cpu ->
+            io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS
+                .pointMul(s, generator, cpu)
+        }, testVectorFile("ops/p384_point_mul_base_tests.txt"))
     }
 
     @kotlin.test.Test
@@ -626,7 +642,10 @@ public class OpsInlineTests {
 
     @kotlin.test.Test
     public fun p384PointMulBaseTest() {
-        pointMulBaseTests(io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, { s, cpu -> io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS.pointMulBase(s, cpu) }, testVectorFile("ops/p384_point_mul_base_tests.txt"))
+        pointMulBaseTests(io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, { s, cpu ->
+            io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS
+                .pointMulBase(s, cpu)
+        }, testVectorFile("ops/p384_point_mul_base_tests.txt"))
     }
 }
 

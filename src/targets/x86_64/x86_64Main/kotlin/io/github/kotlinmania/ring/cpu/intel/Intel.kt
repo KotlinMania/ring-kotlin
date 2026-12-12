@@ -10,8 +10,12 @@ import io.github.kotlinmania.ring.cpu.Values
 import io.github.kotlinmania.ring.cpu.newAfterFeatureFlagsWrittenAndSyncedUnchecked
 import io.github.kotlinmania.ring.polyfill.oncecell.race.OnceNonZeroUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -40,17 +44,19 @@ public val ASSUMED_ENDIANNESS: Unit = check(true)
 
 public fun getOrInit(): Features {
     fun opensslCpuidSetup(out: UIntArray) = getOrInitExternOpensslCpuidSetup(out)
-    run<NonZeroUsize> { FEATURES.getOrInit({
-        var cpuid = UIntArray(4) { 0u }
-        // SAFETY: We assume that it is safe to execute CPUID and XGETBV.
-        run {
-            opensslCpuidSetup(cpuid)
-        }
-        val detected = cpuidToCapsAndSetCFlags(cpuid)
-        val merged = CAPS_STATIC or detected
-        val merged1 = usizeFromU32(merged) or (1 shl (14.toUInt()).toInt())
-        NonZeroUsize.new(merged1).unwrap()
-    }) }
+    run<NonZeroUsize> {
+        FEATURES.getOrInit({
+            var cpuid = UIntArray(4) { 0u }
+            // SAFETY: We assume that it is safe to execute CPUID and XGETBV.
+            run {
+                opensslCpuidSetup(cpuid)
+            }
+            val detected = cpuidToCapsAndSetCFlags(cpuid)
+            val merged = CAPS_STATIC or detected
+            val merged1 = usizeFromU32(merged) or (1 shl (14.toUInt()).toInt())
+            NonZeroUsize.new(merged1).unwrap()
+        })
+    }
     // SAFETY: We initialized the CPU features as required.
     // `INIT.callOnce` has `happens - before` semantics.
     return newAfterFeatureFlagsWrittenAndSyncedUnchecked()
@@ -99,7 +105,11 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
         val out1 = out
         val shifted = 1 shl (shift.toUInt()).toInt()
         check((out1).read() and shifted == 0u)
-        (out1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue = currentValue or (shifted); targetPlace.write(currentValue) }
+        (out1).let { targetPlace ->
+            var currentValue = targetPlace.read()
+            currentValue = currentValue or (shifted)
+            targetPlace.write(currentValue)
+        }
         check((out1).read() and shifted == shifted)
     }
 
@@ -262,6 +272,28 @@ public open class VAesClmul(
     public open fun clone(): VAesClmul = VAesClmul(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<VAesClmul> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "VAesClmul",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    VAesClmul(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<VAesClmul> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (0.toUInt()).toInt()
     }
 }
@@ -291,6 +323,28 @@ public open class ClMul(
     public open fun clone(): ClMul = ClMul(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<ClMul> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "ClMul",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    ClMul(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<ClMul> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (1.toUInt()).toInt()
     }
 }
@@ -320,6 +374,28 @@ public open class Ssse3(
     public open fun clone(): Ssse3 = Ssse3(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Ssse3> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Ssse3",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Ssse3(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Ssse3> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (2.toUInt()).toInt()
     }
 }
@@ -349,6 +425,28 @@ public open class Sse41(
     public open fun clone(): Sse41 = Sse41(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Sse41> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Sse41",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Sse41(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Sse41> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (3.toUInt()).toInt()
     }
 }
@@ -378,6 +476,28 @@ public open class Movbe(
     public open fun clone(): Movbe = Movbe(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Movbe> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Movbe",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Movbe(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Movbe> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (4.toUInt()).toInt()
     }
 }
@@ -407,6 +527,28 @@ public open class Aes(
     public open fun clone(): Aes = Aes(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Aes> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Aes",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Aes(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Aes> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (5.toUInt()).toInt()
     }
 }
@@ -436,6 +578,28 @@ public open class Avx(
     public open fun clone(): Avx = Avx(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Avx> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Avx",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Avx(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Avx> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (6.toUInt()).toInt()
     }
 }
@@ -465,6 +629,28 @@ public open class Bmi1(
     public open fun clone(): Bmi1 = Bmi1(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Bmi1> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Bmi1",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Bmi1(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Bmi1> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (7.toUInt()).toInt()
     }
 }
@@ -494,6 +680,28 @@ public open class Avx2(
     public open fun clone(): Avx2 = Avx2(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Avx2> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Avx2",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Avx2(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Avx2> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (8.toUInt()).toInt()
     }
 }
@@ -523,6 +731,28 @@ public open class Bmi2(
     public open fun clone(): Bmi2 = Bmi2(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Bmi2> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Bmi2",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Bmi2(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Bmi2> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (9.toUInt()).toInt()
     }
 }
@@ -552,6 +782,28 @@ public open class Adx(
     public open fun clone(): Adx = Adx(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Adx> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Adx",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Adx(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Adx> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (10.toUInt()).toInt()
     }
 }
@@ -581,6 +833,28 @@ public open class Sha(
     public open fun clone(): Sha = Sha(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Sha> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Sha",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Sha(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Sha> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (11.toUInt()).toInt()
     }
 }
@@ -633,26 +907,27 @@ public sealed class Shift(
     public fun toULong(): ULong = value.toULong()
 
     public companion object {
+        public fun fromValue(value: UInt): Shift =
+            when (value) {
+                Shift.VAesClmul.value -> Shift.VAesClmul
+                Shift.ClMul.value -> Shift.ClMul
+                Shift.Ssse3.value -> Shift.Ssse3
+                Shift.Sse41.value -> Shift.Sse41
+                Shift.Movbe.value -> Shift.Movbe
+                Shift.Aes.value -> Shift.Aes
+                Shift.Avx.value -> Shift.Avx
+                Shift.Bmi1.value -> Shift.Bmi1
+                Shift.Avx2.value -> Shift.Avx2
+                Shift.Bmi2.value -> Shift.Bmi2
+                Shift.Adx.value -> Shift.Adx
+                Shift.Sha.value -> Shift.Sha
+                Shift.IntelCpu.value -> Shift.IntelCpu
+                Shift.Initialized.value -> Shift.Initialized
+                else -> throw IllegalArgumentException("Invalid Shift discriminant: " + value)
+            }
+
         public fun typeLayout(): TypeLayout<Shift> =
-            TransparentTypeLayout<Shift, UInt>(PrimitiveLayouts.U32, { discriminant ->
-                when (discriminant) {
-                    Shift.VAesClmul.value -> Shift.VAesClmul
-                    Shift.ClMul.value -> Shift.ClMul
-                    Shift.Ssse3.value -> Shift.Ssse3
-                    Shift.Sse41.value -> Shift.Sse41
-                    Shift.Movbe.value -> Shift.Movbe
-                    Shift.Aes.value -> Shift.Aes
-                    Shift.Avx.value -> Shift.Avx
-                    Shift.Bmi1.value -> Shift.Bmi1
-                    Shift.Avx2.value -> Shift.Avx2
-                    Shift.Bmi2.value -> Shift.Bmi2
-                    Shift.Adx.value -> Shift.Adx
-                    Shift.Sha.value -> Shift.Sha
-                    Shift.IntelCpu.value -> Shift.IntelCpu
-                    Shift.Initialized.value -> Shift.Initialized
-                    else -> throw IllegalArgumentException("Invalid Shift discriminant: " + discriminant)
-                }
-            }, { it.value })
+            TransparentTypeLayout<Shift, UInt>(PrimitiveLayouts.U32, ::fromValue, { it.value })
     }
 }
 
@@ -667,7 +942,29 @@ public open class IntelCpu(
 
     public open fun clone(): IntelCpu = IntelCpu(value)
 
-    public companion object
+    public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<IntelCpu> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "IntelCpu",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    IntelCpu(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<IntelCpu> = TYPE_LAYOUT
+    }
 }
 
 public fun Values.getFeatureIntelCpu(): IntelCpu? {

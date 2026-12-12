@@ -31,11 +31,13 @@ public sealed class DynState {
         when (this) {
             is DynState.As64 -> {
                 val (state) = this
-                io.github.kotlinmania.ring.digest.formatOutput(state, ULong::toBeBytes, sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64))
+                io.github.kotlinmania.ring.digest
+                    .formatOutput(state, ULong::toBeBytes, sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64))
             }
             is DynState.As32 -> {
                 val (state1) = this
-                io.github.kotlinmania.ring.digest.formatOutput(state1, UInt::toBeBytes, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32))
+                io.github.kotlinmania.ring.digest
+                    .formatOutput(state1, UInt::toBeBytes, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32))
             }
         }
 
@@ -58,7 +60,8 @@ public fun sha1BlockDataOrder(state: DynState, data: List<UByte>, cpuFeatures: F
             }
         }
     val (fullBlocks, leftover) = asChunks(data)
-    io.github.kotlinmania.ring.digest.sha1.sha1BlockDataOrder(state2, fullBlocks)
+    io.github.kotlinmania.ring.digest.sha1
+        .sha1BlockDataOrder(state2, fullBlocks)
     return Pair(fullBlocks.asFlattened().size, leftover)
 }
 

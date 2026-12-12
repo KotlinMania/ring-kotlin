@@ -123,7 +123,11 @@ public open class EphemeralPrivateKey(
             //
             // This only handles the key generation part of step 1. The rest of
             // step one is done by `computePublicKey()`.
-            val privateKey = when (val tryResult = Seed.generate(alg.curve, rng, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<EphemeralPrivateKey, Unspecified>(tryResult.errValue()) }
+            val privateKey =
+                when (val tryResult = Seed.generate(alg.curve, rng, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<EphemeralPrivateKey, Unspecified>(tryResult.errValue())
+                }
             return Result.Ok<EphemeralPrivateKey, Unspecified>(EphemeralPrivateKey(privateKey = privateKey, algorithm = alg))
         }
     }

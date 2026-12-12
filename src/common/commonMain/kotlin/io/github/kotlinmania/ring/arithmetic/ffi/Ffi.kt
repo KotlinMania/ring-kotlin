@@ -35,7 +35,7 @@ public val MAX_LIMBS_ADDRESSES_MEMORY_SAFETY_ISSUES: Unit =
 public fun <Cpu> bnMulMontFfi(inOut: AliasingSlices3<Limb>, n: List<Limb>, n0: N0, cpu: Cpu, f: FnCallback, lenMin: Int, lenMod: Int): Result<Unit, LimbSliceError> {
     // The caller should guard against this.
 
-        /**
+    /**
      * The x86 implementation of `bnMulMont`, at least, requires at least 4
      * limbs. For a long time we have required 4 limbs for all targets, though
      * this may be unnecessary.
@@ -57,9 +57,11 @@ public fun <Cpu> bnMulMontFfi(inOut: AliasingSlices3<Limb>, n: List<Limb>, n0: N
     if (len.get() > MAX_LIMBS) {
         return Result.Err<Unit, LimbSliceError>(LimbSliceError.tooLong(n.size))
     }
-    return inOut.withNonDanglingNonNullPointersRab(len, { r, a, b ->
-        val n1 = n.asPtr()
-        run<Cpu> { cpu }
-        f(r, a, b, n1, n0, len)
-    }).mapErr(LimbSliceError::lenMismatch)
+    return inOut
+        .withNonDanglingNonNullPointersRab(len, { r, a, b ->
+            val n1 = n.asPtr()
+            run<Cpu> { cpu }
+            f(r, a, b, n1, n0, len)
+        })
+        .mapErr(LimbSliceError::lenMismatch)
 }

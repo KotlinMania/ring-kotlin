@@ -37,9 +37,10 @@ public open class Nonce(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Nonce",
-                    fields = listOf(
-                        FieldSpec("value", ((NONCE_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((NONCE_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -61,7 +62,11 @@ public open class Nonce(
          * Fails if `value` isn't `NONCE_LEN` bytes long.
          */
         public fun tryAssumeUniqueForKey(value: List<UByte>): Result<Nonce, Unspecified> {
-            val value1: UByteArray = when (val tryResult = value.tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Nonce, Unspecified>(tryResult.errValue()) }
+            val value1: UByteArray =
+                when (val tryResult = value.tryInto()) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Nonce, Unspecified>(tryResult.errValue())
+                }
             return Result.Ok<Nonce, Unspecified>(Nonce.assumeUniqueForKey(value1))
         }
 

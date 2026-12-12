@@ -25,9 +25,10 @@ public open class N0(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "N0",
-                    fields = listOf(
-                        FieldSpec("value", 16L, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 16L, 8L),
+                        ),
                     repr = ReprKind.TRANSPARENT,
                 ),
                 { addr ->

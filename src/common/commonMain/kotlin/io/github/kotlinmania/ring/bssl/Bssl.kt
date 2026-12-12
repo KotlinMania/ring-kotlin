@@ -29,9 +29,10 @@ public open class Result(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Result",
-                    fields = listOf(
-                        FieldSpec("value", 4L, 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 4L, 4L),
+                        ),
                     repr = ReprKind.TRANSPARENT,
                 ),
                 { addr ->

@@ -14,7 +14,7 @@ androidxTestRunner = "1.7.0"
 
 rustLang = "0.4.6"
 cfgIf = "0.1.1"
-libc = "0.1.13"
+libc = "0.1.14"
 windowsSys = "0.1.4"
 getrandom = "0.2.1"
 untrusted = "0.1.1"

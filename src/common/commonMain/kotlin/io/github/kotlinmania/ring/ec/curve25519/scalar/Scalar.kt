@@ -33,7 +33,9 @@ public open class Scalar internal constructor(
 
     public var value: UByteArray
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
@@ -58,21 +60,25 @@ public open class Scalar internal constructor(
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Scalar, Unspecified>(tryResult.errValue())
             }
-            return Result.Ok<Scalar, Unspecified>(Scalar(bytes, fieldLayout = PrimitiveArrayLayouts.uByteArray((SCALAR_LEN).toInt())))
+            return Result.Ok<Scalar, Unspecified>(Scalar(bytes, fieldLayout = PrimitiveArrayLayouts.uByteArray(SCALAR_LEN)))
         }
 
         // Constructs a `Scalar` from `digest` reduced modulo n.
         public fun fromSha512DigestReduced(digest: Digest, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Scalar {
             fun x25519ScReduce(s: UnreducedScalar) = fromSha512DigestReducedExternX25519ScReduce(s)
             val unreduced = UByteArray((SHA512_OUTPUT_LEN).toInt()) { 0u.toUByte() }
-            run { val dstTmp0 = unreduced; val srcTmp0 = digest.asRef(); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+            run {
+                val dstTmp0 = unreduced
+                val srcTmp0 = digest.asRef()
+                for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+            }
             x25519ScReduce(unreduced)
-            return Scalar((((unreduced).sliceArray(0 until SCALAR_LEN))), fieldLayout = PrimitiveArrayLayouts.uByteArray((SCALAR_LEN).toInt()))
+            return Scalar((((unreduced).sliceArray(0 until SCALAR_LEN))), fieldLayout = PrimitiveArrayLayouts.uByteArray(SCALAR_LEN))
         }
 
         public fun from(destructuredArg0: MaskedScalar, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Scalar {
             val scalar = destructuredArg0.value
-            return Scalar(scalar, fieldLayout = PrimitiveArrayLayouts.uByteArray((SCALAR_LEN).toInt()))
+            return Scalar(scalar, fieldLayout = PrimitiveArrayLayouts.uByteArray(SCALAR_LEN))
         }
     }
 }
@@ -91,7 +97,9 @@ public open class MaskedScalar internal constructor(
 
     public var value: UByteArray
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
@@ -106,7 +114,7 @@ public open class MaskedScalar internal constructor(
 
         public fun fromBytesMasked(bytes: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): MaskedScalar {
             fun x25519ScMask(a: UByteArray) = fromBytesMaskedExternX25519ScMask(a)
-            val r = MaskedScalar(bytes, fieldLayout = PrimitiveArrayLayouts.uByteArray((SCALAR_LEN).toInt()))
+            val r = MaskedScalar(bytes, fieldLayout = PrimitiveArrayLayouts.uByteArray(SCALAR_LEN))
             x25519ScMask(r.value)
             return r
         }

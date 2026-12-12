@@ -146,9 +146,10 @@ public open class Tag(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Tag",
-                    fields = listOf(
-                        FieldSpec("value", ((TAG_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((TAG_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                        ),
                     repr = ReprKind.C,
                 ),
                 { addr ->
@@ -164,7 +165,11 @@ public open class Tag(
         public fun typeLayout(): StructTypeLayout<Tag> = TYPE_LAYOUT
 
         public fun tryFrom(value: List<UByte>): Result<Tag, Unspecified> {
-            val rawTag: UByteArray = when (val tryResult = value.tryInto().mapErr({ Unspecified() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
+            val rawTag: UByteArray =
+                when (val tryResult = value.tryInto().mapErr({ Unspecified() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+                }
             return Result.Ok<Tag, Unspecified>(Tag.from(rawTag))
         }
 

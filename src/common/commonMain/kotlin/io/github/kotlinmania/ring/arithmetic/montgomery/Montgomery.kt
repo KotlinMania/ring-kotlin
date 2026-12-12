@@ -140,7 +140,8 @@ public fun limbsSquareMont(r: MutableList<Limb>, n: List<Limb>, n0: N0, cpu: Fea
                 val r1 = matchVal.first.first
                 val n1 = matchVal.second.first
                 return sqrMont5(r1, n1, n0)
-            } else {}
+            } else {
+            }
         }
     }
     run {
@@ -149,8 +150,10 @@ public fun limbsSquareMont(r: MutableList<Limb>, n: List<Limb>, n0: N0, cpu: Fea
             if (matchVal1.first.second.isEmpty() && matchVal1.second.second.isEmpty()) {
                 val r2 = matchVal1.first.first
                 val n2 = matchVal1.second.first
-                return io.github.kotlinmania.ring.arithmetic.limbs.x8664.mont.sqrMont5(r2, n2, n0, cpu.getFeature())
-            } else {}
+                return io.github.kotlinmania.ring.arithmetic.limbs.x8664.mont
+                    .sqrMont5(r2, n2, n0, cpu.getFeature())
+            } else {
+            }
         }
     }
     return limbsMulMont(r, n, n0, cpu)

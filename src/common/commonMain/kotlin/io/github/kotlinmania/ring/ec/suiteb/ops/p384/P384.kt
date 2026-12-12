@@ -187,7 +187,11 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
             Pair(2u.toUByte(), B_11.toUByte()),
             Pair((3u.toUByte() + 1u.toUByte()).toUByte(), B_1.toUByte()),
         )
-    val d = run { val repeatElem0 = Elem.zero(); MutableList(DIGIT_COUNT) { repeatElem0 } }
+    val d =
+        run {
+            val repeatElem0 = Elem.zero()
+            MutableList(DIGIT_COUNT) { repeatElem0 }
+        }
     d[B_1] = a
     val b10 = sqr(d[B_1])
     for (i in B_11 until DIGIT_COUNT) {

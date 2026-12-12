@@ -55,7 +55,11 @@ internal fun limbsLessThanLimbs(a: List<Limb>, b: List<Limb>): Result<LimbMask, 
     // have had its length checked already so this can be elided by the
     // optimizer.
     // Note: Questionable whether `LenMismatchError` is appropriate.
-    val len = when (val tryResult = NonZeroUsize.new(b.size).okOrElse({ LenMismatchError.new(a.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<LimbMask, LenMismatchError>(tryResult.errValue()) }
+    val len =
+        when (val tryResult = NonZeroUsize.new(b.size).okOrElse({ LenMismatchError.new(a.size) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<LimbMask, LenMismatchError>(tryResult.errValue())
+        }
     if (a.size != len.get()) {
         return Result.Err<LimbMask, LenMismatchError>(LenMismatchError.new(a.size))
     }
@@ -63,7 +67,11 @@ internal fun limbsLessThanLimbs(a: List<Limb>, b: List<Limb>): Result<LimbMask, 
 }
 
 public fun verifyLimbsLessThanLimbsLeakBit(a: List<Limb>, b: List<Limb>): Result<Unit, Unspecified> {
-    val r = when (val tryResult = limbsLessThanLimbs(a, b).mapErr({ erase<LenMismatchError>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val r =
+        when (val tryResult = limbsLessThanLimbs(a, b).mapErr({ erase<LenMismatchError>(it) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     return if (r.leak()) {
         Result.Ok<Unit, Unspecified>(Unit)
     } else {
@@ -72,7 +80,11 @@ public fun verifyLimbsLessThanLimbsLeakBit(a: List<Limb>, b: List<Limb>): Result
 }
 
 public fun limbsLessThanLimbsVartime(a: List<Limb>, b: List<Limb>): Result<Boolean, LenMismatchError> {
-    val r = when (val tryResult = limbsLessThanLimbs(a, b)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Boolean, LenMismatchError>(tryResult.errValue()) }
+    val r =
+        when (val tryResult = limbsLessThanLimbs(a, b)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Boolean, LenMismatchError>(tryResult.errValue())
+        }
     return Result.Ok<Boolean, LenMismatchError>(r.leak())
 }
 
@@ -88,7 +100,11 @@ public fun limbsAreZero(limbs: List<Limb>): LimbMask = limbIsZero(limbs.fold(0, 
  */
 public fun limbsReduceOnce(r: MutableList<Limb>, m: List<Limb>): Result<Unit, LenMismatchError> {
     fun externLimbsReduceOnce(r1: MutPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = limbsReduceOnceExternLimbsReduceOnce(r1, m1, numLimbs)
-    val numLimbs = when (val tryResult = NonZeroUsize.new(r.size).okOrElse({ LenMismatchError.new(m.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue()) }
+    val numLimbs =
+        when (val tryResult = NonZeroUsize.new(r.size).okOrElse({ LenMismatchError.new(m.size) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue())
+        }
     val r1 = r.asMutPtr()
     // Non-dangling because numLimbs is non-zero.
     val m1 = m.asPtr()
@@ -208,7 +224,11 @@ public typealias LeakyWindow = LeakyWord
 
 public fun limbsAddAssignMod(a: MutableList<Limb>, b: List<Limb>, m: List<Limb>): Result<Unit, LenMismatchError> {
     fun limbsAddMod(r: MutPtr, a1: ConstPtr, b1: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = limbsAddAssignModExternLimbsAddMod(r, a1, b1, m1, numLimbs)
-    val numLimbs = when (val tryResult = NonZeroUsize.new(m.size).okOrElse({ LenMismatchError.new(m.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue()) }
+    val numLimbs =
+        when (val tryResult = NonZeroUsize.new(m.size).okOrElse({ LenMismatchError.new(m.size) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue())
+        }
     return Pair(a, b).withNonDanglingNonNullPointersRab(numLimbs, { r, a1, b1 ->
         val m1 = m.asPtr()
         // Also non-dangling because `numLimbs` is non-zero.
@@ -219,7 +239,11 @@ public fun limbsAddAssignMod(a: MutableList<Limb>, b: List<Limb>, m: List<Limb>)
 // r *= 2 (mod m).
 public fun limbsDoubleMod(r: MutableList<Limb>, m: List<Limb>): Result<Unit, LenMismatchError> {
     fun limbsShlMod(r1: MutPtr, a: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = limbsDoubleModExternLimbsShlMod(r1, a, m1, numLimbs)
-    val numLimbs = when (val tryResult = NonZeroUsize.new(m.size).okOrElse({ LenMismatchError.new(m.size) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue()) }
+    val numLimbs =
+        when (val tryResult = NonZeroUsize.new(m.size).okOrElse({ LenMismatchError.new(m.size) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, LenMismatchError>(tryResult.errValue())
+        }
     return r.withNonDanglingNonNullPointersRa(numLimbs, { r1, a ->
         val m1 = m.asPtr()
         // Also non-dangling because numLimbs > 0.

@@ -295,13 +295,16 @@ public open class TestCase internal constructor(
                     // The value is hex encoded.
                     run {
                         val matchVal = fromHex(s.asStr())
-                        when (matchVal) { is Result.Ok<*, *> -> {
-                            val s1 = matchVal.okValue()
-                            s1
-                        }; is Result.Err<*, *> -> {
-                            val errStr = matchVal.errValue()
-                            error("$errStr in $s")
-                        } }
+                        when (matchVal) {
+                            is Result.Ok<*, *> -> {
+                                val s1 = matchVal.okValue()
+                                s1
+                            }
+                            is Result.Err<*, *> -> {
+                                val errStr = matchVal.errValue()
+                                error("$errStr in $s")
+                            }
+                        }
                     }
                 }
             }
@@ -353,9 +356,10 @@ public open class TestCase internal constructor(
     public companion object {
         public operator fun invoke(
             attributes: Vec<Triple<RustAllocString, RustAllocString, Boolean>, Global>,
-        ): TestCase = TestCase(
-            attributesCtorArg = attributes,
-        )
+        ): TestCase =
+            TestCase(
+                attributesCtorArg = attributes,
+            )
     }
 }
 
@@ -436,8 +440,16 @@ public fun fromHex(hexStr: String): Result<Vec<UByte, Global>, RustAllocString> 
     }
     val result = Vec.withCapacity<UByte>(hexStr.length / 2, PrimitiveLayouts.U8)
     for (digits in hexStr.encodeToByteArray().map { it.toUByte() }.chunks(2)) {
-        val hi = when (val tryResult = fromHexDigit(digits[0])) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Vec<UByte, Global>, RustAllocString>(tryResult.errValue()) }
-        val lo = when (val tryResult = fromHexDigit(digits[1])) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Vec<UByte, Global>, RustAllocString>(tryResult.errValue()) }
+        val hi =
+            when (val tryResult = fromHexDigit(digits[0])) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Vec<UByte, Global>, RustAllocString>(tryResult.errValue())
+            }
+        val lo =
+            when (val tryResult = fromHexDigit(digits[1])) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Vec<UByte, Global>, RustAllocString>(tryResult.errValue())
+            }
         result.push((hi * 0x10u.toUByte()) or lo)
     }
     return Result.Ok<Vec<UByte, Global>, RustAllocString>(result)
@@ -530,9 +542,10 @@ public open class FixedByteRandom(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "FixedByteRandom",
-                    fields = listOf(
-                        FieldSpec("byte", 1L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("byte", 1L, 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -560,7 +573,11 @@ public open class FixedSliceRandom(
     override fun toString(): String = "FixedSliceRandom(bytes=$bytes)"
 
     public open fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
-        run { val dstTmp0 = dest; val srcTmp0 = this.bytes; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+        run {
+            val dstTmp0 = dest
+            val srcTmp0 = this.bytes
+            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        }
         return Result.Ok<Unit, Unspecified>(Unit)
     }
 
@@ -598,10 +615,19 @@ public open class FixedSliceSequenceRandom internal constructor(
     public open fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
         val current = (PrimitiveLayouts.I32).readNative((this.current.asMutPtr()).rawAddress)
         val bytes = this.bytes[current]
-        run { val dstTmp1 = dest; val srcTmp1 = bytes; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+        run {
+            val dstTmp1 = dest
+            val srcTmp1 = bytes
+            for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+        }
         // Remember that we returned this slice and prepare to return
         // the next one, if any.
-        (this.current.asMutPtr()).let { targetPtr -> val targetLayout = PrimitiveLayouts.I32; var currentValue = targetLayout.readNative(targetPtr.rawAddress); currentValue += (1); targetLayout.writeNative(targetPtr.rawAddress, currentValue) }
+        (this.current.asMutPtr()).let { targetPtr ->
+            val targetLayout = PrimitiveLayouts.I32
+            var currentValue = targetLayout.readNative(targetPtr.rawAddress)
+            currentValue += (1)
+            targetLayout.writeNative(targetPtr.rawAddress, currentValue)
+        }
         return Result.Ok<Unit, Unspecified>(Unit)
     }
 
@@ -615,9 +641,10 @@ public open class FixedSliceSequenceRandom internal constructor(
         public operator fun invoke(
             bytes: List<List<UByte>>,
             current: AddressableLocal<Int>,
-        ): FixedSliceSequenceRandom = FixedSliceSequenceRandom(
-            bytes = bytes,
-            currentCtorArg = current,
-        )
+        ): FixedSliceSequenceRandom =
+            FixedSliceSequenceRandom(
+                bytes = bytes,
+                currentCtorArg = current,
+            )
     }
 }

@@ -63,13 +63,14 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
         val structLayout =
             StructLayout.compute(
                 name = "SealDataIn",
-                fields = listOf(
-                    FieldSpec("key", ((KEY_LEN / 4).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
-                    FieldSpec("counter", 4L, 4L),
-                    FieldSpec("nonce", ((NONCE_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                    FieldSpec("extraCiphertext", 8L, 8L),
-                    FieldSpec("extraCiphertextLen", 4L, 4L),
-                ),
+                fields =
+                    listOf(
+                        FieldSpec("key", ((KEY_LEN / 4).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
+                        FieldSpec("counter", 4L, 4L),
+                        FieldSpec("nonce", ((NONCE_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                        FieldSpec("extraCiphertext", 8L, 8L),
+                        FieldSpec("extraCiphertextLen", 4L, 4L),
+                    ),
                 repr = ReprKind.C,
                 explicitAlign = 16L,
             )
@@ -108,15 +109,17 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
     val tag: UByteArray
     run<Neon> { requiredCpuFeatures }
     run<Unit?> { optionalCpuFeatures }
-    tag = run {
-        chacha20Poly1305Seal(output, input, len.toULong(), ad, adLen.toULong(), data)
-        data.out.tag
-    }
+    tag =
+        run {
+            chacha20Poly1305Seal(output, input, len.toULong(), ad, adLen.toULong(), data)
+            data.out!!.tag
+        }
     return Result.Ok<Tag, InputTooLongError<Int>>(Tag(tag))
 }
 
 public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: Overlapping, requiredCpuFeatures: RequiredCpuFeatures, optionalCpuFeatures: OptionalCpuFeatures?): Result<Tag, InputTooLongError<Int>> {
     val key = destructuredArg0.value
+
     // Note: BoringSSL uses `alignas(16)` on `key` instead of on the
     // structure, but Rust can't do that yet; see
     // https://github.com/rust-lang/rust/issues/73557.
@@ -134,11 +137,12 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
         val structLayout =
             StructLayout.compute(
                 name = "OpenDataIn",
-                fields = listOf(
-                    FieldSpec("key", ((KEY_LEN / 4).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
-                    FieldSpec("counter", 4L, 4L),
-                    FieldSpec("nonce", ((NONCE_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                ),
+                fields =
+                    listOf(
+                        FieldSpec("key", ((KEY_LEN / 4).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
+                        FieldSpec("counter", 4L, 4L),
+                        FieldSpec("nonce", ((NONCE_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                    ),
                 repr = ReprKind.C,
                 explicitAlign = 16L,
             )
@@ -170,10 +174,11 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
         fun chacha20Poly1305Open(outPlaintext: MutPtr, ciphertext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<OpenDataIn>) = openExternChacha20Poly1305Open(outPlaintext, ciphertext, plaintextLen, ad1, adLen1, data1, localTypeLayoutL159C11())
         run<Neon> { requiredCpuFeatures }
         run<Unit?> { optionalCpuFeatures }
-        tag = run {
-            chacha20Poly1305Open(output, input, len, ad, adLen, data)
-            data.out.tag
-        }
+        tag =
+            run {
+                chacha20Poly1305Open(output, input, len, ad, adLen, data)
+                data.out!!.tag
+            }
         Result.Ok<Tag, InputTooLongError<Int>>(Tag(tag))
     })
 }
@@ -209,7 +214,9 @@ public open class Out internal constructor(
 ) {
     public var tag: UByteArray
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(tag: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()) : this(allocateNativeCell(tag, AlignedTypeLayout(fieldLayout, 16L)), AlignedTypeLayout(fieldLayout, 16L))
 

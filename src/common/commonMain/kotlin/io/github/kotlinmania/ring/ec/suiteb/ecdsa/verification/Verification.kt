@@ -66,15 +66,16 @@ public open class EcdsaVerificationAlgorithm(
 
     public override fun verify(publicKey: Input, msg: Input, signature: Input): Result<Unit, Unspecified> {
         val cpu = features()
-        val e = run {
-            // NSA Guide Step 2: "Use the selected hash function to compute H =
-            // Hash(M)."
-            val h = digest(this.digestAlg, msg.asSliceLessSafe())
-            // NSA Guide Step 3: "Convert the bit string H to an integer e as
-            // described in Appendix B.2."
-            val n = this.ops.scalarOps.scalarModulus(cpu)
-            digestScalar(n, h)
-        }
+        val e =
+            run {
+                // NSA Guide Step 2: "Use the selected hash function to compute H =
+                // Hash(M)."
+                val h = digest(this.digestAlg, msg.asSliceLessSafe())
+                // NSA Guide Step 3: "Convert the bit string H to an integer e as
+                // described in Appendix B.2."
+                val n = this.ops.scalarOps.scalarModulus(cpu)
+                digestScalar(n, h)
+            }
         return this.verifyDigest(publicKey, e, signature)
     }
 
@@ -110,15 +111,33 @@ public open class EcdsaVerificationAlgorithm(
         // can do. Prerequisite #2 is handled implicitly as the domain
         // parameters are hard-coded into the source. Prerequisite #3 is
         // handled by `parseUncompressedPoint`.
-        val peerPubKey = when (val tryResult = parseUncompressedPoint(publicKeyOps, q, publicKey)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+        val peerPubKey =
+            when (val tryResult = parseUncompressedPoint(publicKeyOps, q, publicKey)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
         val (r, s) =
-            when (val tryResult = signature.readAll(Unspecified(), { input ->
-                (this.splitRs)(scalarOps, input)
-            })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+            when (
+                val tryResult =
+                    signature.readAll(Unspecified(), { input ->
+                        (this.splitRs)(scalarOps, input)
+                    })
+            ) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
         // NSA Guide Step 1: "If r and s are not both integers in the interval
         // [1, n − 1], output INVALID."
-        val r1 = when (val tryResult = scalarParseBigEndianVariable(n, AllowZero.No, r)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-        val s1 = when (val tryResult = scalarParseBigEndianVariable(n, AllowZero.No, s)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+        val r1 =
+            when (val tryResult = scalarParseBigEndianVariable(n, AllowZero.No, r)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
+        val s1 =
+            when (val tryResult = scalarParseBigEndianVariable(n, AllowZero.No, s)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
         // NSA Guide Step 4: "Compute w = s**−1 mod n, using the routine in
         // Appendix B.1."
         val w = this.ops.scalarInvToMontVartime(s1, cpu)
@@ -137,7 +156,11 @@ public open class EcdsaVerificationAlgorithm(
         // `verifyAffinePointIsOnTheCurveScaled` for details on why).
         // But, we're going to avoid converting to affine for performance
         // reasons, so we do the verification using the Jacobian coordinates.
-        val z2 = when (val tryResult = verifyJacobianPointIsOnTheCurve(q, product)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+        val z2 =
+            when (val tryResult = verifyJacobianPointIsOnTheCurve(q, product)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
         // NSA Guide Step 7: "Compute v = xR mod n."
         // NSA Guide Step 8: "Compare v and r0. If v = r0, output VALID;
         // otherwise, output INVALID."
@@ -199,17 +222,38 @@ public sealed class AlgorithmID {
 
 internal fun splitRsFixed(ops: ScalarOps, input: Reader): Result<Pair<Input, Input>, Unspecified> {
     val scalarLen = ops.scalarBytesLen()
-    val r = when (val tryResult = input.readBytes(scalarLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
-    val s = when (val tryResult = input.readBytes(scalarLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
+    val r =
+        when (val tryResult = input.readBytes(scalarLen)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+        }
+    val s =
+        when (val tryResult = input.readBytes(scalarLen)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+        }
     return Result.Ok<Pair<Input, Input>, Unspecified>(Pair(r, s))
 }
 
 internal fun splitRsAsn1(ops: ScalarOps, input: Reader): Result<Pair<Input, Input>, Unspecified> {
-    return nested(input, io.github.kotlinmania.ring.io.der.Tag.Sequence, Unspecified(), closure@{ input1: Reader ->
-        val r = when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err<Pair<Input, Input>, Unspecified>(tryResult.errValue()) }.bigEndianWithoutLeadingZeroAsInput()
-        val s = when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err<Pair<Input, Input>, Unspecified>(tryResult.errValue()) }.bigEndianWithoutLeadingZeroAsInput()
-        Result.Ok<Pair<Input, Input>, Unspecified>(Pair(r, s))
-    })
+    return nested(
+        input,
+        io.github.kotlinmania.ring.io.der.Tag.Sequence,
+        Unspecified(),
+        closure@{ input1: Reader ->
+            val r =
+                when (val tryResult = positiveInteger(input1)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return@closure Result.Err<Pair<Input, Input>, Unspecified>(tryResult.errValue())
+                }.bigEndianWithoutLeadingZeroAsInput()
+            val s =
+                when (val tryResult = positiveInteger(input1)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return@closure Result.Err<Pair<Input, Input>, Unspecified>(tryResult.errValue())
+                }.bigEndianWithoutLeadingZeroAsInput()
+            Result.Ok<Pair<Input, Input>, Unspecified>(Pair(r, s))
+        },
+    )
 }
 
 /**

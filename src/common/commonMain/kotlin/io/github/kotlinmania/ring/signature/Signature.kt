@@ -250,10 +250,11 @@ public open class Signature(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Signature",
-                    fields = listOf(
-                        FieldSpec("value", ((MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                        FieldSpec("len", 4L, 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                            FieldSpec("len", 4L, 4L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->

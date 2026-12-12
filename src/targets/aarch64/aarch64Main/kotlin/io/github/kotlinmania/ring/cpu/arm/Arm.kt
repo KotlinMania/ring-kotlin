@@ -7,7 +7,11 @@ import io.github.kotlinmania.ring.cpu.Values
 import io.github.kotlinmania.ring.cpu.newAfterFeatureFlagsWrittenAndSyncedUnchecked
 import io.github.kotlinmania.ring.polyfill.oncecell.race.OnceNonZeroUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
@@ -43,6 +47,28 @@ public open class Neon(
     public open fun clone(): Neon = Neon(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Neon> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Neon",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Neon(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Neon> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (0.toUInt()).toInt()
     }
 }
@@ -72,6 +98,28 @@ public open class PMull(
     public open fun clone(): PMull = PMull(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<PMull> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "PMull",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    PMull(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<PMull> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (1.toUInt()).toInt()
     }
 }
@@ -101,6 +149,28 @@ public open class Aes(
     public open fun clone(): Aes = Aes(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Aes> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Aes",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Aes(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Aes> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (2.toUInt()).toInt()
     }
 }
@@ -130,6 +200,28 @@ public open class Sha256(
     public open fun clone(): Sha256 = Sha256(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Sha256> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Sha256",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Sha256(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Sha256> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (3.toUInt()).toInt()
     }
 }
@@ -159,6 +251,28 @@ public open class Sha512(
     public open fun clone(): Sha512 = Sha512(value)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Sha512> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Sha512",
+                    fields =
+                        listOf(
+                            FieldSpec("value", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Sha512(
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Sha512> = TYPE_LAYOUT
+
         public fun mask(): UInt = 1u shl (4.toUInt()).toInt()
     }
 }
@@ -203,18 +317,19 @@ public sealed class Shift(
     public fun toULong(): ULong = value.toULong()
 
     public companion object {
+        public fun fromValue(value: UInt): Shift =
+            when (value) {
+                Shift.Neon.value -> Shift.Neon
+                Shift.PMull.value -> Shift.PMull
+                Shift.Aes.value -> Shift.Aes
+                Shift.Sha256.value -> Shift.Sha256
+                Shift.Sha512.value -> Shift.Sha512
+                Shift.Initialized.value -> Shift.Initialized
+                else -> throw IllegalArgumentException("Invalid Shift discriminant: " + value)
+            }
+
         public fun typeLayout(): TypeLayout<Shift> =
-            TransparentTypeLayout<Shift, UInt>(PrimitiveLayouts.U32, { discriminant ->
-                when (discriminant) {
-                    Shift.Neon.value -> Shift.Neon
-                    Shift.PMull.value -> Shift.PMull
-                    Shift.Aes.value -> Shift.Aes
-                    Shift.Sha256.value -> Shift.Sha256
-                    Shift.Sha512.value -> Shift.Sha512
-                    Shift.Initialized.value -> Shift.Initialized
-                    else -> throw IllegalArgumentException("Invalid Shift discriminant: " + discriminant)
-                }
-            }, { it.value })
+            TransparentTypeLayout<Shift, UInt>(PrimitiveLayouts.U32, ::fromValue, { it.value })
     }
 }
 
@@ -222,16 +337,20 @@ public fun getOrInit(): Features {
     fun init(): NonZeroUsize {
         val detected = detect.detectFeatures()
         val filtered =
-            (if (false) {
-                Neon.mask().inv()
-            } else {
-                0u
-            }) or
-                (if (false) {
-                    Neon.mask()
+            (
+                if (false) {
+                    Neon.mask().inv()
                 } else {
                     0u
-                })
+                }
+            ) or
+                (
+                    if (false) {
+                        Neon.mask()
+                    } else {
+                        0u
+                    }
+                )
         val detected1 = detected and filtered.inv()
         val merged = CAPS_STATIC or detected1
         val merged1 = usizeFromU32(merged) or (1 shl (6.toUInt()).toInt())
@@ -270,30 +389,40 @@ public val FEATURES: OnceNonZeroUsize = OnceNonZeroUsize.new()
 // "sha3" is overloaded for both SHA-3 and SHA-512.
 public val STATIC_DETECTED: UInt =
     0u or
-        (if (false) {
-            Neon.mask()
-        } else {
-            0u
-        }) or
-        (if (false) {
-            Aes.mask()
-        } else {
-            0u
-        }) or
-        (if (false) {
-            PMull.mask()
-        } else {
-            0u
-        }) or
-        (if (false) {
-            Sha256.mask()
-        } else {
-            0u
-        }) or
-        (if (false) {
-            Sha512.mask()
-        } else {
-            0u
-        })
+        (
+            if (false) {
+                Neon.mask()
+            } else {
+                0u
+            }
+        ) or
+        (
+            if (false) {
+                Aes.mask()
+            } else {
+                0u
+            }
+        ) or
+        (
+            if (false) {
+                PMull.mask()
+            } else {
+                0u
+            }
+        ) or
+        (
+            if (false) {
+                Sha256.mask()
+            } else {
+                0u
+            }
+        ) or
+        (
+            if (false) {
+                Sha512.mask()
+            } else {
+                0u
+            }
+        )
 
 public val AARCH64_HAS_NEON: Unit = check(((CAPS_STATIC and Neon.mask()) == Neon.mask()) || !true)

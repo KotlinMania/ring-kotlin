@@ -36,7 +36,9 @@ public class SigningInlineTests {
                     }
                 }
             val privateKey = EcdsaKeyPair.fromPrivateKeyAndPublicKey(alg, d.asSlice(), q.asSlice(), rng).unwrap()
-            val rng1 = io.github.kotlinmania.ring.deprecatedtest.FixedSliceRandom(bytes = k)
+            val rng1 =
+                io.github.kotlinmania.ring.deprecatedtest
+                    .FixedSliceRandom(bytes = k)
             val actualResult = privateKey.signWithFixedNonceDuringTest(rng1, msg.asSlice()).unwrap()
             check(actualResult.asRef() == (expectedResult).asSlice())
             Result.Ok<Unit, Unspecified>(Unit)
@@ -67,7 +69,9 @@ public class SigningInlineTests {
                     }
                 }
             val privateKey = EcdsaKeyPair.fromPrivateKeyAndPublicKey(alg, d.asSlice(), q.asSlice(), rng).unwrap()
-            val rng1 = io.github.kotlinmania.ring.deprecatedtest.FixedSliceRandom(bytes = k)
+            val rng1 =
+                io.github.kotlinmania.ring.deprecatedtest
+                    .FixedSliceRandom(bytes = k)
             val actualResult = privateKey.signWithFixedNonceDuringTest(rng1, msg.asSlice()).unwrap()
             check(actualResult.asRef() == (expectedResult).asSlice())
             Result.Ok<Unit, Unspecified>(Unit)

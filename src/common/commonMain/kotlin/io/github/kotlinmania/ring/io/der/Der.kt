@@ -62,25 +62,26 @@ public sealed class Tag(
     public open fun into(): UByte = this.toUByte()
 
     public companion object {
+        public fun fromValue(value: UByte): Tag =
+            when (value) {
+                Tag.Boolean.value -> Tag.Boolean
+                Tag.Integer.value -> Tag.Integer
+                Tag.BitString.value -> Tag.BitString
+                Tag.OctetString.value -> Tag.OctetString
+                Tag.Null.value -> Tag.Null
+                Tag.Oid.value -> Tag.Oid
+                Tag.Sequence.value -> Tag.Sequence
+                Tag.UTCTime.value -> Tag.UTCTime
+                Tag.GeneralizedTime.value -> Tag.GeneralizedTime
+                Tag.ContextSpecific1.value -> Tag.ContextSpecific1
+                Tag.ContextSpecificConstructed0.value -> Tag.ContextSpecificConstructed0
+                Tag.ContextSpecificConstructed1.value -> Tag.ContextSpecificConstructed1
+                Tag.ContextSpecificConstructed3.value -> Tag.ContextSpecificConstructed3
+                else -> throw IllegalArgumentException("Invalid Tag discriminant: " + value)
+            }
+
         public fun typeLayout(): TypeLayout<Tag> =
-            TransparentTypeLayout<Tag, UByte>(PrimitiveLayouts.U8, { discriminant ->
-                when (discriminant) {
-                    Tag.Boolean.value -> Tag.Boolean
-                    Tag.Integer.value -> Tag.Integer
-                    Tag.BitString.value -> Tag.BitString
-                    Tag.OctetString.value -> Tag.OctetString
-                    Tag.Null.value -> Tag.Null
-                    Tag.Oid.value -> Tag.Oid
-                    Tag.Sequence.value -> Tag.Sequence
-                    Tag.UTCTime.value -> Tag.UTCTime
-                    Tag.GeneralizedTime.value -> Tag.GeneralizedTime
-                    Tag.ContextSpecific1.value -> Tag.ContextSpecific1
-                    Tag.ContextSpecificConstructed0.value -> Tag.ContextSpecificConstructed0
-                    Tag.ContextSpecificConstructed1.value -> Tag.ContextSpecificConstructed1
-                    Tag.ContextSpecificConstructed3.value -> Tag.ContextSpecificConstructed3
-                    else -> throw IllegalArgumentException("Invalid Tag discriminant: " + discriminant)
-                }
-            }, { it.value })
+            TransparentTypeLayout<Tag, UByte>(PrimitiveLayouts.U8, ::fromValue, { it.value })
     }
 }
 
@@ -89,7 +90,11 @@ public fun Int.Companion.from(tag: Tag): Int = fromInt(tag).toInt()
 public fun UByte.Companion.from(tag: Tag): UByte = fromUByte(tag)
 
 public fun expectTagAndGetValue(input: Reader, tag: Tag): RustResult<Input, Unspecified> {
-    val (actualTag, inner) = when (val tryResult = readTagAndGetValue(input)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Input, Unspecified>(tryResult.errValue()) }
+    val (actualTag, inner) =
+        when (val tryResult = readTagAndGetValue(input)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Input, Unspecified>(tryResult.errValue())
+        }
     if (Int.from(tag) != actualTag.toInt()) {
         return RustResult.Err<Input, Unspecified>(Unspecified())
     }
@@ -97,7 +102,11 @@ public fun expectTagAndGetValue(input: Reader, tag: Tag): RustResult<Input, Unsp
 }
 
 public fun readTagAndGetValue(input: Reader): RustResult<Pair<UByte, Input>, Unspecified> {
-    val tag = when (val tryResult = input.readByte()) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
+    val tag =
+        when (val tryResult = input.readByte()) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+        }
     if ((tag and 0x1Fu.toUByte()) == 0x1Fu.toUByte()) {
         return RustResult.Err<Pair<UByte, Input>, Unspecified>(Unspecified())
         // High tag number form is not allowed.
@@ -107,14 +116,22 @@ public fun readTagAndGetValue(input: Reader): RustResult<Pair<UByte, Input>, Uns
     // seven bits represent the number of bytes used to encode the length.
     val length =
         run {
-            val matchVal = when (val tryResult = input.readByte()) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
+            val matchVal =
+                when (val tryResult = input.readByte()) {
+                    is RustResult.Ok<*, *> -> tryResult.okValue()
+                    is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+                }
             when {
                 (matchVal and 0x80u.toUByte()) == 0u.toUByte() -> {
                     val n = matchVal
                     n.toInt()
                 }
                 matchVal == 0x81u.toUByte() -> {
-                    val secondByte = when (val tryResult = input.readByte()) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
+                    val secondByte =
+                        when (val tryResult = input.readByte()) {
+                            is RustResult.Ok<*, *> -> tryResult.okValue()
+                            is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+                        }
                     if (secondByte < 128u.toUByte()) {
                         return RustResult.Err<Pair<UByte, Input>, Unspecified>(Unspecified())
                         // Not the canonical encoding.
@@ -122,8 +139,20 @@ public fun readTagAndGetValue(input: Reader): RustResult<Pair<UByte, Input>, Uns
                     secondByte.toInt()
                 }
                 matchVal == 0x82u.toUByte() -> {
-                    val secondByte1 = (when (val tryResult = input.readByte()) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }).toInt()
-                    val thirdByte = (when (val tryResult = input.readByte()) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }).toInt()
+                    val secondByte1 =
+                        (
+                            when (val tryResult = input.readByte()) {
+                                is RustResult.Ok<*, *> -> tryResult.okValue()
+                                is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+                            }
+                        ).toInt()
+                    val thirdByte =
+                        (
+                            when (val tryResult = input.readByte()) {
+                                is RustResult.Ok<*, *> -> tryResult.okValue()
+                                is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+                            }
+                        ).toInt()
                     val combined = (secondByte1 shl 8) or thirdByte
                     if (combined < 256) {
                         return RustResult.Err<Pair<UByte, Input>, Unspecified>(Unspecified())
@@ -137,33 +166,58 @@ public fun readTagAndGetValue(input: Reader): RustResult<Pair<UByte, Input>, Uns
                 }
             }
         }
-    val inner = when (val tryResult = input.readBytes(length)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue())) }
+    val inner =
+        when (val tryResult = input.readBytes(length)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Pair<UByte, Input>, Unspecified>(fromUnspecified(tryResult.errValue()))
+        }
     return RustResult.Ok<Pair<UByte, Input>, Unspecified>(Pair(tag, inner))
 }
 
 public fun bitStringWithNoUnusedBits(input: Reader): RustResult<Input, Unspecified> = bitStringTaggedWithNoUnusedBits(Tag.BitString, input)
 
 public fun bitStringTaggedWithNoUnusedBits(tag: Tag, input: Reader): RustResult<Input, Unspecified> {
-    return nested(input, tag, Unspecified(), closure@{ value: Reader ->
-        val unusedBitsAtEnd = when (val tryResult = value.readByte().mapErr({ Unspecified() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return@closure RustResult.Err<Input, Unspecified>(tryResult.errValue()) }
-        if (unusedBitsAtEnd != 0u.toUByte()) {
-            return@closure RustResult.Err<Input, Unspecified>(Unspecified())
-        }
-        RustResult.Ok<Input, Unspecified>(value.readBytesToEnd())
-    })
+    return nested(
+        input,
+        tag,
+        Unspecified(),
+        closure@{ value: Reader ->
+            val unusedBitsAtEnd =
+                when (val tryResult = value.readByte().mapErr({ Unspecified() })) {
+                    is RustResult.Ok<*, *> -> tryResult.okValue()
+                    is RustResult.Err<*, *> -> return@closure RustResult.Err<Input, Unspecified>(tryResult.errValue())
+                }
+            if (unusedBitsAtEnd != 0u.toUByte()) {
+                return@closure RustResult.Err<Input, Unspecified>(Unspecified())
+            }
+            RustResult.Ok<Input, Unspecified>(value.readBytesToEnd())
+        },
+    )
 }
 
 // Note: investigate taking decoder as a reference to reduce generated code
 // size.
 public fun <R, E> nested(input: Reader, tag: Tag, error: E, decoder: (Reader) -> RustResult<R, E>): RustResult<R, E> {
-    val inner = when (val tryResult = expectTagAndGetValue(input, tag).mapErr({ error })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<R, E>(tryResult.errValue()) }
+    val inner =
+        when (val tryResult = expectTagAndGetValue(input, tag).mapErr({ error })) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<R, E>(tryResult.errValue())
+        }
     return inner.readAll(error, decoder)
 }
 
 public fun nonnegativeInteger(input: Reader): RustResult<Input, Unspecified> {
-    val value = when (val tryResult = expectTagAndGetValue(input, Tag.Integer)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Input, Unspecified>(tryResult.errValue()) }
+    val value =
+        when (val tryResult = expectTagAndGetValue(input, Tag.Integer)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Input, Unspecified>(tryResult.errValue())
+        }
     return run {
-        val matchVal = when (val tryResult = value.asSliceLessSafe().splitFirst().okOr(Unspecified())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Input, Unspecified>(tryResult.errValue()) }
+        val matchVal =
+            when (val tryResult = value.asSliceLessSafe().splitFirst().okOr(Unspecified())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Input, Unspecified>(tryResult.errValue())
+            }
         when {
             // Zero or leading zero.
             matchVal.first == 0 -> {
@@ -193,7 +247,11 @@ public fun nonnegativeInteger(input: Reader): RustResult<Input, Unspecified> {
  * numeric value. This is typically used for parsing version numbers.
  */
 public fun smallNonnegativeInteger(input: Reader): RustResult<UByte, Unspecified> {
-    val value = when (val tryResult = nonnegativeInteger(input)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<UByte, Unspecified>(tryResult.errValue()) }
+    val value =
+        when (val tryResult = nonnegativeInteger(input)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<UByte, Unspecified>(tryResult.errValue())
+        }
     return run {
         val matchVal = value.asSliceLessSafe()
         when {
@@ -211,6 +269,10 @@ public fun smallNonnegativeInteger(input: Reader): RustResult<UByte, Unspecified
  * sans any leading zero byte.
  */
 public fun positiveInteger(input: Reader): RustResult<Positive, Unspecified> {
-    val value = when (val tryResult = nonnegativeInteger(input)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Positive, Unspecified>(tryResult.errValue()) }
+    val value =
+        when (val tryResult = nonnegativeInteger(input)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Positive, Unspecified>(tryResult.errValue())
+        }
     return Positive.fromBeBytes(value)
 }

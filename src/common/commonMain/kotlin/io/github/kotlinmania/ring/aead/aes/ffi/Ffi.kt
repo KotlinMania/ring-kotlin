@@ -70,7 +70,9 @@ public open class Counter internal constructor(
 
     public var value: UByteArray
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
@@ -151,10 +153,11 @@ public open class AesKey(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "AesKey",
-                    fields = listOf(
-                        FieldSpec("rdKey", ((4 * (MAX_ROUNDS + 1)).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
-                        FieldSpec("rounds", 4L, 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("rdKey", ((4 * (MAX_ROUNDS + 1)).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
+                            FieldSpec("rounds", 4L, 4L),
+                        ),
                     repr = ReprKind.C,
                 ),
                 { addr ->

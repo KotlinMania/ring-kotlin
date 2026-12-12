@@ -20,6 +20,10 @@ import io.github.kotlinmania.ring.cpu.intel.Avx
 import io.github.kotlinmania.ring.cpu.intel.Ssse3
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -55,20 +59,54 @@ public open class Key(
     }
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Key> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Key",
+                    fields =
+                        listOf(
+                            FieldSpec("inner", AesKey.typeLayout().sizeBytes, AesKey.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Key(
+                        (AesKey.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("inner")),
+                    )
+                },
+                { addr, value ->
+                    (AesKey.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("inner"), value.inner)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Key> = TYPE_LAYOUT
+
         public fun new(bytes: KeyBytes, tupleArg1: RequiredCpuFeatures, optionalCpuFeatures: OptionalCpuFeatures?): Result<Key, Unspecified> {
             // Ssse3 is required, but upstream only uses this if there is also Avx;
             // presumably the base version is faster on pre-AVX CPUs.
             val inner =
                 if (true) {
-                    when (val tryResult = run {
-                        fun aesHwSetEncryptKeyAlt(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt = newExternAesHwSetEncryptKeyAlt(userKey, bits, key)
-                        AesKey.new(::aesHwSetEncryptKeyAlt, bytes)
-                    }) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue()) }
+                    when (
+                        val tryResult =
+                            run {
+                                fun aesHwSetEncryptKeyAlt(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt = newExternAesHwSetEncryptKeyAlt(userKey, bits, key)
+                                AesKey.new(::aesHwSetEncryptKeyAlt, bytes)
+                            }
+                    ) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
+                    }
                 } else {
-                    when (val tryResult = run {
-                        fun aesHwSetEncryptKeyBase(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt = newExternAesHwSetEncryptKeyBase(userKey, bits, key)
-                        AesKey.new(::aesHwSetEncryptKeyBase, bytes)
-                    }) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue()) }
+                    when (
+                        val tryResult =
+                            run {
+                                fun aesHwSetEncryptKeyBase(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt = newExternAesHwSetEncryptKeyBase(userKey, bits, key)
+                                AesKey.new(::aesHwSetEncryptKeyBase, bytes)
+                            }
+                    ) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
+                    }
                 }
             return Result.Ok<Key, Unspecified>(Key(inner = inner))
         }

@@ -55,20 +55,29 @@ public open class Context<K> internal constructor(
             aadLen: BitLength<ULong>,
             inOutLen: BitLength<ULong>,
             notSend: NotSend,
-        ): Context<K> = Context<K>(
-            xi = xi,
-            key = key,
-            aadLenCtorArg = aadLen,
-            inOutLenCtorArg = inOutLen,
-            notSend = notSend,
-        )
+        ): Context<K> =
+            Context<K>(
+                xi = xi,
+                key = key,
+                aadLenCtorArg = aadLen,
+                inOutLenCtorArg = inOutLen,
+                notSend = notSend,
+            )
 
         public fun <K : UpdateBlock> new(key: K, aad: Aad<List<UByte>>, inOutLen: Int): Result<Context<K>, Unspecified> {
             if (inOutLen > MAX_IN_OUT_LEN) {
                 return Result.Err<Context<K>, Unspecified>(Unspecified())
             }
-            val inOutLen1 = when (val tryResult = BitLength.fromByteLen(inOutLen).mapErr({ erase<InputTooLongError<Int>>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Context<K>, Unspecified>(tryResult.errValue()) }
-            val aadLen = when (val tryResult = BitLength.fromByteLen(aad.asRef().size).mapErr({ erase<InputTooLongError<Int>>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Context<K>, Unspecified>(tryResult.errValue()) }
+            val inOutLen1 =
+                when (val tryResult = BitLength.fromByteLen(inOutLen).mapErr({ erase<InputTooLongError<Int>>(it) })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Context<K>, Unspecified>(tryResult.errValue())
+                }
+            val aadLen =
+                when (val tryResult = BitLength.fromByteLen(aad.asRef().size).mapErr({ erase<InputTooLongError<Int>>(it) })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Context<K>, Unspecified>(tryResult.errValue())
+                }
             // NIST SP800-38D Section 5.2.1.1 says that the maximum AAD length is
             // 2**64 - 1 bits, i.e. BitLength<u64>::MAX, so we don't need to do an
             // explicit check here.
@@ -91,12 +100,14 @@ public fun Context<Key>.inner(): Pair<HTable, Xi> = Pair(this.key.inner(), this.
 /**
  * Access to `inner` for the integrated AES-GCM implementations only.
  */
-@kotlin.jvm.JvmName("ContextInnerOverload2") public fun Context<io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key>.inner(): Pair<HTable, Xi> = Pair(this.key.inner(), this.xi)
+@kotlin.jvm.JvmName("ContextInnerOverload2")
+public fun Context<io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key>.inner(): Pair<HTable, Xi> = Pair(this.key.inner(), this.xi)
 
 /**
  * Access to `inner` for the integrated AES-GCM implementations only.
  */
-@kotlin.jvm.JvmName("ContextInnerOverload3") public fun Context<io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key>.inner(): Pair<HTable, Xi> = Pair(this.key.inner(), this.xi)
+@kotlin.jvm.JvmName("ContextInnerOverload3")
+public fun Context<io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key>.inner(): Pair<HTable, Xi> = Pair(this.key.inner(), this.xi)
 
 public fun <K : UpdateBlocks> Context<K>.updateBlocks(input: AsChunks<UByte>) {
     this.key.updateBlocks(this.xi, input)
@@ -109,8 +120,16 @@ public fun <K : UpdateBlock> Context<K>.updateBlock(a: Block) {
 public fun <K : UpdateBlock> Context<K>.preFinish(f: (Block) -> Tag): Tag {
     val block = UByteArray(BlockLen) { 0u.toUByte() }
     val (alen, clen) = block.splitAtMut(BlockLen / 2)
-    run { val dstTmp0 = alen; val srcTmp0 = this.aadLen.toBeBytes(); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-    run { val dstTmp1 = clen; val srcTmp1 = this.inOutLen.toBeBytes(); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+    run {
+        val dstTmp0 = alen
+        val srcTmp0 = this.aadLen.toBeBytes()
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+    }
+    run {
+        val dstTmp1 = clen
+        val srcTmp1 = this.inOutLen.toBeBytes()
+        for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+    }
     this.updateBlock(block)
     return f(this.xi.value)
 }

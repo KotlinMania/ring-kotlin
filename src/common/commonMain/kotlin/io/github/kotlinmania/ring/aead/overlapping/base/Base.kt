@@ -28,16 +28,24 @@ public open class Overlapping<T> internal constructor(
 
     public open fun intoUnwrittenOutput(): MutableList<T> {
         val len = this.len()
-        return (run { val rRecv = this.inOut; val rRng = 0 until len; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null } ?: error("unreachable"))
+        return (
+            run {
+                val rRecv = this.inOut
+                val rRng = 0 until len
+                if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null
+            } ?: error("unreachable")
+        )
     }
 
     public open fun len(): Int = this.input().size
 
     public open fun input(): List<T> =
-        (this.inOut.getOrNull(this.src.clone()) ?: run {
-            // Ensured by invariant.
-            error("unreachable")
-        })
+        (
+            this.inOut.getOrNull(this.src.clone()) ?: run {
+                // Ensured by invariant.
+                error("unreachable")
+            }
+        )
 
     public open fun <R> withInputOutputLen(f: (ConstPtr, MutPtr, Int) -> R): R {
         val len = this.len()
@@ -67,8 +75,30 @@ public open class Overlapping<T> internal constructor(
     // was written then the result will not be `Err`.
     public open fun splitFirstChunk(f: (Array<T>) -> Unit, n: Int = 0): Result<Overlapping<T>, IndexError> {
         val src = this.src.clone()
-        val end = when (val tryResult = (this.src.start.checkedAdd(n)?.let { Result.Ok<Int, IndexError>(it) } ?: Result.Err<Int, IndexError>(IndexError.new(n)))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Overlapping<T>, IndexError>(tryResult.errValue()) }
-        val first = when (val tryResult = (run { val rRecv = this.inOut; val rRng = 0 until end; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null }?.let { Result.Ok<MutableList<T>, IndexError>(it) } ?: Result.Err<MutableList<T>, IndexError>(IndexError.new(n)))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Overlapping<T>, IndexError>(tryResult.errValue()) }
+        val end =
+            when (
+                val tryResult = (
+                    this.src.start
+                        .checkedAdd(n)
+                        ?.let { Result.Ok<Int, IndexError>(it) } ?: Result.Err<Int, IndexError>(IndexError.new(n))
+                )
+            ) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Overlapping<T>, IndexError>(tryResult.errValue())
+            }
+        val first =
+            when (
+                val tryResult = (
+                    run {
+                        val rRecv = this.inOut
+                        val rRng = 0 until end
+                        if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null
+                    }?.let { Result.Ok<MutableList<T>, IndexError>(it) } ?: Result.Err<MutableList<T>, IndexError>(IndexError.new(n))
+                )
+            ) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Overlapping<T>, IndexError>(tryResult.errValue())
+            }
         val first1 =
             Overlapping.new(first, src).unwrapOrElse({ param0: IndexError ->
                 // Since `end == src.start + N`.
@@ -81,24 +111,33 @@ public open class Overlapping<T> internal constructor(
             })
         // Once we call `f`, we must return `Ok` because `f` may have written
         // over (part of) the input.
-        return Result.Ok<Overlapping<T>, IndexError>(run {
-            f(first2)
-            val tail = (run { val rRecv = ((this.inOut).also { this.inOut = mutableListOf() }); val rStart = n; if (rStart in 0..rRecv.size) rRecv.subList(rStart, rRecv.size) else null } ?: error("unreachable"))
-            Overlapping.new(tail, this.src).unwrapOrElse({ param0: IndexError ->
-                // Follows from `end == src.start + N`.
-                error("unreachable")
-            })
-        })
+        return Result.Ok<Overlapping<T>, IndexError>(
+            run {
+                f(first2)
+                val tail = (
+                    run {
+                        val rRecv = ((this.inOut).also { this.inOut = mutableListOf() })
+                        val rStart = n
+                        if (rStart in 0..rRecv.size) rRecv.subList(rStart, rRecv.size) else null
+                    } ?: error("unreachable")
+                )
+                Overlapping.new(tail, this.src).unwrapOrElse({ param0: IndexError ->
+                    // Follows from `end == src.start + N`.
+                    error("unreachable")
+                })
+            },
+        )
     }
 
     public companion object {
         public operator fun <T> invoke(
             inOut: MutableList<T>,
             src: RangeFrom<Int>,
-        ): Overlapping<T> = Overlapping<T>(
-            inOut = inOut,
-            srcCtorArg = src,
-        )
+        ): Overlapping<T> =
+            Overlapping<T>(
+                inOut = inOut,
+                srcCtorArg = src,
+            )
 
         public fun <T> from(inOut: MutableList<T>): Overlapping<T> = Overlapping(inOut = inOut, src = 0 until Int.MAX_VALUE)
 

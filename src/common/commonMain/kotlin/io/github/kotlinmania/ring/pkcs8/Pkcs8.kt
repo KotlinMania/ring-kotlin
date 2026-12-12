@@ -42,9 +42,10 @@ public open class PublicKeyOptions(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "PublicKeyOptions",
-                    fields = listOf(
-                        FieldSpec("acceptLegacyEd25519PublicKeyTag", 1L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("acceptLegacyEd25519PublicKeyTag", 1L, 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -105,12 +106,13 @@ public open class Template internal constructor(
             algIdRange: Range<Int>,
             curveIdIndex: Int,
             privateKeyIndex: Int,
-        ): Template = Template(
-            bytes = bytes,
-            algIdRangeCtorArg = algIdRange,
-            curveIdIndex = curveIdIndex,
-            privateKeyIndex = privateKeyIndex,
-        )
+        ): Template =
+            Template(
+                bytes = bytes,
+                algIdRangeCtorArg = algIdRange,
+                curveIdIndex = curveIdIndex,
+                privateKeyIndex = privateKeyIndex,
+            )
     }
 }
 
@@ -142,7 +144,11 @@ public fun unwrapKey(algId: Input, version: Version, input: Input): RustResult<P
     })
 
 internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResult<Pair<Input, Input?>, KeyRejected> {
-    val actualVersion = when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+    val actualVersion =
+        when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
+        }
     // Do things in a specific order to return more useful errors:
     // 1. Check for completely unsupported version.
     // 2. Check for algorithm mismatch.
@@ -150,7 +156,11 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
     if (actualVersion > 1u.toUByte()) {
         return RustResult.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.versionNotSupported())
     }
-    val actualAlgId = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.Sequence).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+    val actualAlgId =
+        when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.Sequence).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
+        }
     if (actualAlgId.asSliceLessSafe() != algId.asSliceLessSafe()) {
         return RustResult.Err<Pair<Input, Input?>, KeyRejected>(KeyRejected.wrongAlgorithm())
     }
@@ -173,7 +183,11 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
                 }
             }
         }
-    val privateKey = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.OctetString).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+    val privateKey =
+        when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.OctetString).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
+        }
     // Ignore any attributes that are present.
     if (input.peek(fromUByte(io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0))) {
         when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
@@ -194,7 +208,11 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
                 } else {
                     bitStringTaggedWithNoUnusedBits(io.github.kotlinmania.ring.io.der.Tag.ContextSpecific1, input)
                 }
-            val publicKey = when (val tryResult = result.mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+            val publicKey =
+                when (val tryResult = result.mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+                    is RustResult.Ok<*, *> -> tryResult.okValue()
+                    is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
+                }
             publicKey
         } else {
             null
@@ -216,10 +234,11 @@ public open class Document(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Document",
-                    fields = listOf(
-                        FieldSpec("bytes", ((PKCS8_DOCUMENT_MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                        FieldSpec("len", 4L, 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("bytes", ((PKCS8_DOCUMENT_MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                            FieldSpec("len", 4L, 4L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -240,7 +259,14 @@ public open class Document(
 
 public fun wrapKey(template: Template, privateKey: List<UByte>, publicKey: List<UByte>): Document {
     val result = Document(bytes = UByteArray((PKCS8_DOCUMENT_MAX_LEN).toInt()) { 0u.toUByte() }, len = template.bytes.size + privateKey.size + publicKey.size)
-    run { val subSlice3 = result.bytes.slice(0 until result.len).toMutableList(); try { wrapKey(template, privateKey, publicKey, subSlice3) } finally { for (subIdx3 in subSlice3.indices) result.bytes[subIdx3] = subSlice3[subIdx3] } }
+    run {
+        val subSlice3 = result.bytes.slice(0 until result.len).toMutableList()
+        try {
+            wrapKey(template, privateKey, publicKey, subSlice3)
+        } finally {
+            for (subIdx3 in subSlice3.indices) result.bytes[subIdx3] = subSlice3[subIdx3]
+        }
+    }
     return result
 }
 
@@ -251,8 +277,24 @@ public fun wrapKey(template: Template, privateKey: List<UByte>, publicKey: List<
 internal fun wrapKey(template: Template, privateKey: List<UByte>, publicKey: List<UByte>, bytes: MutableList<UByte>) {
     val (beforePrivateKey, afterPrivateKey) = template.bytes.splitAt(template.privateKeyIndex)
     val privateKeyEndIndex = template.privateKeyIndex + privateKey.size
-    run { val dstTmp0 = bytes; val srcTmp0 = beforePrivateKey; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-    run { val dstTmp1 = bytes; val srcTmp1 = privateKey; for (idxTmp1 in srcTmp1.indices) dstTmp1[(template.privateKeyIndex) + idxTmp1] = srcTmp1[idxTmp1] }
-    run { val dstTmp2 = bytes; val srcTmp2 = afterPrivateKey; for (idxTmp2 in srcTmp2.indices) dstTmp2[(privateKeyEndIndex) + idxTmp2] = srcTmp2[idxTmp2] }
-    run { val dstTmp3 = bytes; val srcTmp3 = publicKey; for (idxTmp3 in srcTmp3.indices) dstTmp3[((privateKeyEndIndex + afterPrivateKey.size)) + idxTmp3] = srcTmp3[idxTmp3] }
+    run {
+        val dstTmp0 = bytes
+        val srcTmp0 = beforePrivateKey
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+    }
+    run {
+        val dstTmp1 = bytes
+        val srcTmp1 = privateKey
+        for (idxTmp1 in srcTmp1.indices) dstTmp1[(template.privateKeyIndex) + idxTmp1] = srcTmp1[idxTmp1]
+    }
+    run {
+        val dstTmp2 = bytes
+        val srcTmp2 = afterPrivateKey
+        for (idxTmp2 in srcTmp2.indices) dstTmp2[(privateKeyEndIndex) + idxTmp2] = srcTmp2[idxTmp2]
+    }
+    run {
+        val dstTmp3 = bytes
+        val srcTmp3 = publicKey
+        for (idxTmp3 in srcTmp3.indices) dstTmp3[((privateKeyEndIndex + afterPrivateKey.size)) + idxTmp3] = srcTmp3[idxTmp3]
+    }
 }

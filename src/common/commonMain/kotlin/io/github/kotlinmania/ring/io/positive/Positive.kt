@@ -44,7 +44,11 @@ public open class Positive(
     public companion object {
         public fun fromBeBytes(input: Input): Result<Positive, Unspecified> {
             // Empty inputs are not allowed.
-            val firstByte = when (val tryResult = (input.asSliceLessSafe().first()?.let { Result.Ok<Positive, Unspecified>(it) } ?: Result.Err<Positive, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Positive, Unspecified>(tryResult.errValue()) }
+            val firstByte =
+                when (val tryResult = (input.asSliceLessSafe().first()?.let { Result.Ok<Positive, Unspecified>(it) } ?: Result.Err<Positive, Unspecified>(Unspecified()))) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Positive, Unspecified>(tryResult.errValue())
+                }
             // Zero isn't allowed and leading zeros aren't allowed.
             if (firstByte == 0) {
                 return Result.Err<Positive, Unspecified>(Unspecified())

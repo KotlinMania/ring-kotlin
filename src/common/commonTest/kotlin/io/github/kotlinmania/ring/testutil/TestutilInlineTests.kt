@@ -149,79 +149,88 @@ public class TestutilInlineTests {
 
     @kotlin.test.Test
     public fun oneErr() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            run(File(fileName = "test_1_tests.txt", contents = "Key = Value\n\n\n"), { _, testCase: TestCase ->
-                testCase.consumeString("Key")
-                Result.Err<Unit, Unspecified>(Unspecified())
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                run(File(fileName = "test_1_tests.txt", contents = "Key = Value\n\n\n"), { _, testCase: TestCase ->
+                    testCase.consumeString("Key")
+                    Result.Err<Unit, Unspecified>(Unspecified())
+                })
             })
-        })
         kotlin.test.assertTrue(panic.message?.contains("Test failed.") == true)
     }
 
     @kotlin.test.Test
     public fun onePanics() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            run(File(fileName = "test_1_tests.txt", contents = "Key = Value\n\n\n"), { _, testCase: TestCase ->
-                testCase.consumeString("Key")
-                error("Oh noes!")
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                run(File(fileName = "test_1_tests.txt", contents = "Key = Value\n\n\n"), { _, testCase: TestCase ->
+                    testCase.consumeString("Key")
+                    error("Oh noes!")
+                })
             })
-        })
         kotlin.test.assertTrue(panic.message?.contains("Oh noes!") == true)
     }
 
     @kotlin.test.Test
     public fun firstErr() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            errOne(0)
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                errOne(0)
+            })
         kotlin.test.assertTrue(panic.message?.contains("Test failed.") == true)
     }
 
     @kotlin.test.Test
     public fun middleErr() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            errOne(1)
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                errOne(1)
+            })
         kotlin.test.assertTrue(panic.message?.contains("Test failed.") == true)
     }
 
     @kotlin.test.Test
     public fun lastErr() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            errOne(2)
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                errOne(2)
+            })
         kotlin.test.assertTrue(panic.message?.contains("Test failed.") == true)
     }
 
     @kotlin.test.Test
     public fun firstPanic() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            panicOne(0)
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                panicOne(0)
+            })
         kotlin.test.assertTrue(panic.message?.contains("Oh Noes!") == true)
     }
 
     @kotlin.test.Test
     public fun middlePanic() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            panicOne(1)
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                panicOne(1)
+            })
         kotlin.test.assertTrue(panic.message?.contains("Oh Noes!") == true)
     }
 
     @kotlin.test.Test
     public fun lastPanic() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            panicOne(2)
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                panicOne(2)
+            })
         kotlin.test.assertTrue(panic.message?.contains("Oh Noes!") == true)
     }
 
     @kotlin.test.Test
     public fun syntaxError() {
-        val panic = kotlin.test.assertFails(block = fun() {
-            run(File(fileName = "test_1_syntax_error_tests.txt", contents = "Key: 0\n"), { _, _ -> Result.Ok<Unit, Unspecified>(Unit) })
-        })
+        val panic =
+            kotlin.test.assertFails(block = fun() {
+                run(File(fileName = "test_1_syntax_error_tests.txt", contents = "Key: 0\n"), { _, _ -> Result.Ok<Unit, Unspecified>(Unit) })
+            })
         kotlin.test.assertTrue(panic.message?.contains("Syntax error: Expected Key = Value.") == true)
     }
 }

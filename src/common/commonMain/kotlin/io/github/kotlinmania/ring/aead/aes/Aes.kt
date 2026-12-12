@@ -71,17 +71,50 @@ public sealed class Key {
                 null -> {}
                 else -> {
                     val hwFeatures = matchVal
-                    return Result.Ok<Key, Unspecified>(Key.Hw(when (val tryResult = io.github.kotlinmania.ring.aead.aes.hw.Key.new(bytes, hwFeatures, cpuFeatures.getFeature())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue()) }))
+                    return Result.Ok<Key, Unspecified>(
+                        Key.Hw(
+                            when (
+                                val tryResult =
+                                    io.github.kotlinmania.ring.aead.aes.hw.Key
+                                        .new(bytes, hwFeatures, cpuFeatures.getFeature())
+                            ) {
+                                is Result.Ok<*, *> -> tryResult.okValue()
+                                is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
+                            },
+                        ),
+                    )
                 }
             }
             when (val matchVal1 = cpuFeatures.getFeature()) {
                 null -> {}
                 else -> {
                     val vpFeatures = matchVal1
-                    return Result.Ok<Key, Unspecified>(Key.Vp(when (val tryResult = io.github.kotlinmania.ring.aead.aes.vp.Key.new(bytes, vpFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue()) }))
+                    return Result.Ok<Key, Unspecified>(
+                        Key.Vp(
+                            when (
+                                val tryResult =
+                                    io.github.kotlinmania.ring.aead.aes.vp.Key
+                                        .new(bytes, vpFeatures)
+                            ) {
+                                is Result.Ok<*, *> -> tryResult.okValue()
+                                is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
+                            },
+                        ),
+                    )
                 }
             }
-            return Result.Ok<Key, Unspecified>(Key.Fallback(when (val tryResult = io.github.kotlinmania.ring.aead.aes.fallback.Key.new(bytes)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue()) }))
+            return Result.Ok<Key, Unspecified>(
+                Key.Fallback(
+                    when (
+                        val tryResult =
+                            io.github.kotlinmania.ring.aead.aes.fallback.Key
+                                .new(bytes)
+                    ) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
+                    },
+                ),
+            )
         }
     }
 }
@@ -149,9 +182,10 @@ public open class Iv(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Iv",
-                    fields = listOf(
-                        FieldSpec("value", ((BLOCK_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((BLOCK_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->

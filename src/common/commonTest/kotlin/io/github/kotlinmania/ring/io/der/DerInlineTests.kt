@@ -90,10 +90,12 @@ public class DerInlineTests {
         }
         for (testIn1 in listOf(ZERO_INTEGER).chain(ArrayDeque(BAD_NONNEGATIVE_INTEGERS))) {
             val result1 = withI(testIn1, ::positiveInteger)
-            check(when {
-                result1 is Result.Err && result1.errValue() == Unspecified() -> true
-                else -> false
-            })
+            check(
+                when {
+                    result1 is Result.Err && result1.errValue() == Unspecified() -> true
+                    else -> false
+                },
+            )
         }
     }
 }

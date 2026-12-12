@@ -34,9 +34,12 @@ public open class Key(
 
     public companion object {
         public fun new(value: KeyValue, cpu: Pair<Avx2, VAesClmul>): Key =
-            Key(hTable = run {
-                fun gcmInitVpclmulqdqAvx2(hTable: HTable, h: ULongArray) = newExternGcmInitVpclmulqdqAvx2(hTable, h)
-                HTable.new(::gcmInitVpclmulqdqAvx2, value)
-            })
+            Key(
+                hTable =
+                    run {
+                        fun gcmInitVpclmulqdqAvx2(hTable: HTable, h: ULongArray) = newExternGcmInitVpclmulqdqAvx2(hTable, h)
+                        HTable.new(::gcmInitVpclmulqdqAvx2, value)
+                    },
+            )
     }
 }

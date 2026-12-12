@@ -116,7 +116,14 @@ public open class Modulus<M>(
 
     public open fun <E : Encoding> addAssign(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>, b: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>) {
         val numLimbs = this.numLimbs.into()
-        run { val subSlice0 = a.limbs.sliceArray(0 until numLimbs); try { limbsAddAssignMod(subSlice0, ((b.limbs).sliceArray(0 until numLimbs)), ((this.limbs).sliceArray(0 until numLimbs))) } finally { subSlice0.copyInto(a.limbs, destinationOffset = 0) } }.unwrapOrElse(::unwrapImpossibleLenMismatchError)
+        run {
+            val subSlice0 = a.limbs.sliceArray(0 until numLimbs)
+            try {
+                limbsAddAssignMod(subSlice0, ((b.limbs).sliceArray(0 until numLimbs)), ((this.limbs).sliceArray(0 until numLimbs)))
+            } finally {
+                subSlice0.copyInto(a.limbs, destinationOffset = 0)
+            }
+        }.unwrapOrElse(::unwrapImpossibleLenMismatchError)
     }
 
     public open fun <E : Encoding> isZero(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>): Boolean = this.cops.isZero(a)
@@ -137,9 +144,10 @@ public open class Point(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Point",
-                    fields = listOf(
-                        FieldSpec("xyz", ((3 * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("xyz", ((3 * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -218,15 +226,16 @@ public open class CommonOps internal constructor(
             b: PublicElem<R>,
             elemMulMont: CommonOpsElemMulMontCallback,
             elemSqrMont: CommonOpsElemSqrMontCallback,
-        ): CommonOps = CommonOps(
-            numLimbs = numLimbs,
-            q = q,
-            nCtorArg = n,
-            aCtorArg = a,
-            bCtorArg = b,
-            elemMulMont = elemMulMont,
-            elemSqrMont = elemSqrMont,
-        )
+        ): CommonOps =
+            CommonOps(
+                numLimbs = numLimbs,
+                q = q,
+                nCtorArg = n,
+                aCtorArg = a,
+                bCtorArg = b,
+                elemMulMont = elemMulMont,
+                elemSqrMont = elemSqrMont,
+            )
     }
 }
 
@@ -263,21 +272,33 @@ public fun Modulus<Q>.b(): PublicElem<R> = this.cops.b
 public fun Modulus<Q>.pointX(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
     val r = Elem.zero()
-    run { val dstTmp0 = r.limbs; val srcTmp0 = ((p.xyz).sliceArray(0 until numLimbs)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+    run {
+        val dstTmp0 = r.limbs
+        val srcTmp0 = ((p.xyz).sliceArray(0 until numLimbs))
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+    }
     return r
 }
 
 public fun Modulus<Q>.pointY(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
     val r = Elem.zero()
-    run { val dstTmp1 = r.limbs; val srcTmp1 = ((p.xyz).sliceArray(numLimbs until (2 * numLimbs))); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+    run {
+        val dstTmp1 = r.limbs
+        val srcTmp1 = ((p.xyz).sliceArray(numLimbs until (2 * numLimbs)))
+        for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+    }
     return r
 }
 
 public fun Modulus<Q>.pointZ(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
     val r = Elem.zero()
-    run { val dstTmp2 = r.limbs; val srcTmp2 = ((p.xyz).sliceArray((2 * numLimbs) until (3 * numLimbs))); for (idxTmp2 in srcTmp2.indices) dstTmp2[idxTmp2] = srcTmp2[idxTmp2] }
+    run {
+        val dstTmp2 = r.limbs
+        val srcTmp2 = ((p.xyz).sliceArray((2 * numLimbs) until (3 * numLimbs)))
+        for (idxTmp2 in srcTmp2.indices) dstTmp2[idxTmp2] = srcTmp2[idxTmp2]
+    }
     return r
 }
 
@@ -329,13 +350,14 @@ public open class PrivateKeyOps internal constructor(
             pointMulBaseImpl: PrivateKeyOpsPointMulBaseImplCallback,
             pointMulImpl: PrivateKeyOpsPointMulImplCallback,
             pointAddJacobianImpl: CommonOpsElemMulMontCallback,
-        ): PrivateKeyOps = PrivateKeyOps(
-            common = common,
-            elemInvSquaredCtorArg = elemInvSquared,
-            pointMulBaseImpl = pointMulBaseImpl,
-            pointMulImpl = pointMulImpl,
-            pointAddJacobianImpl = pointAddJacobianImpl,
-        )
+        ): PrivateKeyOps =
+            PrivateKeyOps(
+                common = common,
+                elemInvSquaredCtorArg = elemInvSquared,
+                pointMulBaseImpl = pointMulBaseImpl,
+                pointMulImpl = pointMulImpl,
+                pointAddJacobianImpl = pointAddJacobianImpl,
+            )
     }
 }
 
@@ -353,8 +375,16 @@ public open class PublicKeyOps(
     // in the interval [0, p-1] in the case that q is an odd prime p[.]"
     public open fun elemParse(q: Modulus<Q>, input: Reader): RustResult<Elem<R>, Unspecified> {
         features()
-        val encodedValue = when (val tryResult = input.readBytes(this.common.len())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(fromUnspecified(tryResult.errValue())) }
-        val parsed = when (val tryResult = elemParseBigEndianFixedConsttime(q, encodedValue)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(tryResult.errValue()) }
+        val encodedValue =
+            when (val tryResult = input.readBytes(this.common.len())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(fromUnspecified(tryResult.errValue()))
+            }
+        val parsed =
+            when (val tryResult = elemParseBigEndianFixedConsttime(q, encodedValue)) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(tryResult.errValue())
+            }
         val r = Elem.zero()
         val rr = Elem.from(this.common.q.rr)
         // Montgomery encode (elemToMont).
@@ -413,13 +443,14 @@ public open class PublicScalarOps internal constructor(
             twinMul: (Scalar, Scalar, Pair<Elem<R>, Elem<R>>, Features) -> Point,
             scalarInvToMontVartime: (Scalar<Unencoded>, Features) -> Scalar<R>,
             qMinusN: PublicElem<Unencoded>,
-        ): PublicScalarOps = PublicScalarOps(
-            scalarOps = scalarOps,
-            publicKeyOps = publicKeyOps,
-            twinMulCtorArg = twinMul,
-            scalarInvToMontVartime = scalarInvToMontVartime,
-            qMinusNCtorArg = qMinusN,
-        )
+        ): PublicScalarOps =
+            PublicScalarOps(
+                scalarOps = scalarOps,
+                publicKeyOps = publicKeyOps,
+                twinMulCtorArg = twinMul,
+                scalarInvToMontVartime = scalarInvToMontVartime,
+                qMinusNCtorArg = qMinusN,
+            )
     }
 }
 
@@ -516,7 +547,9 @@ internal fun <M> parseBigEndianFixedConsttime(m: Modulus<M>, bytes: Input, allow
     if (bytes.len() != m.bytesLen()) {
         return RustResult.Err<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, Unencoded>, Unspecified>(Unspecified())
     }
-    val r = io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem.zero()
+    val r =
+        io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+            .zero()
     when (val tryResult = parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((m.limbs).sliceArray(0 until numLimbs)), r.limbs[0 until numLimbs])) {
         is RustResult.Ok<*, *> -> tryResult.okValue()
         is RustResult.Err<*, *> -> return RustResult.Err<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, Unencoded>, Unspecified>(tryResult.errValue())

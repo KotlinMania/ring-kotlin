@@ -48,9 +48,10 @@ public open class State(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "State",
-                    fields = listOf(
-                        FieldSpec("state", 128L, 64L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("state", 128L, 64L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -98,23 +99,24 @@ public open class Poly1305StateSt(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Poly1305StateSt",
-                    fields = listOf(
-                        FieldSpec("r0", 4L, 4L),
-                        FieldSpec("r1", 4L, 4L),
-                        FieldSpec("r2", 4L, 4L),
-                        FieldSpec("r3", 4L, 4L),
-                        FieldSpec("r4", 4L, 4L),
-                        FieldSpec("s1", 4L, 4L),
-                        FieldSpec("s2", 4L, 4L),
-                        FieldSpec("s3", 4L, 4L),
-                        FieldSpec("s4", 4L, 4L),
-                        FieldSpec("h0", 4L, 4L),
-                        FieldSpec("h1", 4L, 4L),
-                        FieldSpec("h2", 4L, 4L),
-                        FieldSpec("h3", 4L, 4L),
-                        FieldSpec("h4", 4L, 4L),
-                        FieldSpec("key", 16L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("r0", 4L, 4L),
+                            FieldSpec("r1", 4L, 4L),
+                            FieldSpec("r2", 4L, 4L),
+                            FieldSpec("r3", 4L, 4L),
+                            FieldSpec("r4", 4L, 4L),
+                            FieldSpec("s1", 4L, 4L),
+                            FieldSpec("s2", 4L, 4L),
+                            FieldSpec("s3", 4L, 4L),
+                            FieldSpec("s4", 4L, 4L),
+                            FieldSpec("h0", 4L, 4L),
+                            FieldSpec("h1", 4L, 4L),
+                            FieldSpec("h2", 4L, 4L),
+                            FieldSpec("h3", 4L, 4L),
+                            FieldSpec("h4", 4L, 4L),
+                            FieldSpec("key", 16L, 1L),
+                        ),
                     repr = ReprKind.C,
                     explicitAlign = 64L,
                 ),

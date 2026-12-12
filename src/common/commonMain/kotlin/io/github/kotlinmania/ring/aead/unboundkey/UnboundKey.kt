@@ -43,7 +43,15 @@ public open class UnboundKey(
          * Fails if `keyBytes.len() != algorithm.keyLen()`.
          */
         public fun new(algorithm: Algorithm, keyBytes: List<UByte>): Result<UnboundKey, Unspecified> {
-            return Result.Ok<UnboundKey, Unspecified>(UnboundKey(inner = when (val tryResult = LessSafeKey.new(algorithm, keyBytes, features())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<UnboundKey, Unspecified>(tryResult.errValue()) }))
+            return Result.Ok<UnboundKey, Unspecified>(
+                UnboundKey(
+                    inner =
+                        when (val tryResult = LessSafeKey.new(algorithm, keyBytes, features())) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return Result.Err<UnboundKey, Unspecified>(tryResult.errValue())
+                        },
+                ),
+            )
         }
 
         public fun from(okm: Okm<Algorithm>): UnboundKey {

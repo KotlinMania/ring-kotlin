@@ -24,19 +24,24 @@ import io.github.kotlinmania.rustlang.core.str.len
 public fun chaCha20Ctr32(key: Key, counter: Counter, inOut: Overlapping) {
     var inOut1 = inOut
     val SIGMA: UIntArray =
-        uintArrayOf(run {
-            val bytesTmp0 = "expa".encodeToByteArray().toUByteArray()
-            ((bytesTmp0[3].toUInt() shl 24) or (bytesTmp0[2].toUInt() shl 16) or (bytesTmp0[1].toUInt() shl 8) or bytesTmp0[0].toUInt())
-        }, run {
-            val bytesTmp1 = "nd 3".encodeToByteArray().toUByteArray()
-            ((bytesTmp1[3].toUInt() shl 24) or (bytesTmp1[2].toUInt() shl 16) or (bytesTmp1[1].toUInt() shl 8) or bytesTmp1[0].toUInt())
-        }, run {
-            val bytesTmp2 = "2-by".encodeToByteArray().toUByteArray()
-            ((bytesTmp2[3].toUInt() shl 24) or (bytesTmp2[2].toUInt() shl 16) or (bytesTmp2[1].toUInt() shl 8) or bytesTmp2[0].toUInt())
-        }, run {
-            val bytesTmp3 = "te k".encodeToByteArray().toUByteArray()
-            ((bytesTmp3[3].toUInt() shl 24) or (bytesTmp3[2].toUInt() shl 16) or (bytesTmp3[1].toUInt() shl 8) or bytesTmp3[0].toUInt())
-        })
+        uintArrayOf(
+            run {
+                val bytesTmp0 = "expa".encodeToByteArray().toUByteArray()
+                ((bytesTmp0[3].toUInt() shl 24) or (bytesTmp0[2].toUInt() shl 16) or (bytesTmp0[1].toUInt() shl 8) or bytesTmp0[0].toUInt())
+            },
+            run {
+                val bytesTmp1 = "nd 3".encodeToByteArray().toUByteArray()
+                ((bytesTmp1[3].toUInt() shl 24) or (bytesTmp1[2].toUInt() shl 16) or (bytesTmp1[1].toUInt() shl 8) or bytesTmp1[0].toUInt())
+            },
+            run {
+                val bytesTmp2 = "2-by".encodeToByteArray().toUByteArray()
+                ((bytesTmp2[3].toUInt() shl 24) or (bytesTmp2[2].toUInt() shl 16) or (bytesTmp2[1].toUInt() shl 8) or bytesTmp2[0].toUInt())
+            },
+            run {
+                val bytesTmp3 = "te k".encodeToByteArray().toUByteArray()
+                ((bytesTmp3[3].toUInt() shl 24) or (bytesTmp3[2].toUInt() shl 16) or (bytesTmp3[1].toUInt() shl 8) or bytesTmp3[0].toUInt())
+            },
+        )
     val key1 = key.wordsLessSafe()
     val counter1 = counter.intoWordsLessSafe()
     val state = uintArrayOf(SIGMA[0], SIGMA[1], SIGMA[2], SIGMA[3], key1[0], key1[1], key1[2], key1[3], key1[4], key1[5], key1[6], key1[7], counter1[0], counter1[1], counter1[2], counter1[3])
@@ -49,13 +54,16 @@ public fun chaCha20Ctr32(key: Key, counter: Counter, inOut: Overlapping) {
         // Both branches do the same thing, but the duplication helps the
         // compiler optimize (vectorize) the `BLOCK_LEN` case.
         if (inOutLen >= BlockLen) {
-            inOut1 = inOut1.splitFirstChunk({ inOut2 ->
-                xorAssignAtStart(buf, inOut2.input())
-                overwriteAtStart(inOut2.intoUnwrittenOutput().toMutableList(), buf)
-            }, BLOCK_LEN).unwrapOrElse({ param0: IndexError ->
-                // Since `inOutLen == inOut.len() && inOutLen >= BLOCK_LEN`.
-                error("unreachable")
-            })
+            inOut1 =
+                inOut1
+                    .splitFirstChunk({ inOut2 ->
+                        xorAssignAtStart(buf, inOut2.input())
+                        overwriteAtStart(inOut2.intoUnwrittenOutput().toMutableList(), buf)
+                    }, BLOCK_LEN)
+                    .unwrapOrElse({ param0: IndexError ->
+                        // Since `inOutLen == inOut.len() && inOutLen >= BLOCK_LEN`.
+                        error("unreachable")
+                    })
         } else {
             xorAssignAtStart(buf, inOut.input())
             overwriteAtStart(inOut.intoUnwrittenOutput().toMutableList(), buf)

@@ -14,6 +14,10 @@ public open class Key(
     public open fun clone(): Key = Key(value)
 
     public companion object {
-        public fun new(value: UByteArray): Key = Key(io.github.kotlinmania.ring.aead.chacha.Key.new(value))
+        public fun new(value: UByteArray): Key =
+            Key(
+                io.github.kotlinmania.ring.aead.chacha.Key
+                    .new(value),
+            )
     }
 }

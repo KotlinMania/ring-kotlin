@@ -28,7 +28,8 @@ public fun seal(key: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableLis
         null -> {}
         else -> {
             val required = matchVal
-            return io.github.kotlinmania.ring.aead.chacha20poly1305.integrated.seal(key, nonce, aad, inOut, required, cpu.getFeature())
+            return io.github.kotlinmania.ring.aead.chacha20poly1305.integrated
+                .seal(key, nonce, aad, inOut, required, cpu.getFeature())
         }
     }
     return sealFallback(key, nonce, aad, inOut, cpu)
@@ -36,7 +37,11 @@ public fun seal(key: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableLis
 
 public fun sealFallback(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, cpu: Features): Result<Tag, InputTooLongError<Int>> {
     val chacha20Key = destructuredArg0.value
-    val (counter, poly1305Key) = when (val tryResult = begin(chacha20Key, nonce, aad, inOut, cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue()) }
+    val (counter, poly1305Key) =
+        when (val tryResult = begin(chacha20Key, nonce, aad, inOut, cpu)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue())
+        }
     val auth = Context.fromKey(poly1305Key, cpu)
     poly1305UpdatePadded16(auth, aad.asRef())
     chacha20Key.encrypt(counter, Overlapping.from(inOut), cpu)
@@ -49,7 +54,8 @@ public fun open(key: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: Overlappin
         null -> {}
         else -> {
             val required = matchVal
-            return io.github.kotlinmania.ring.aead.chacha20poly1305.integrated.open(key, nonce, aad, inOut, required, cpu.getFeature())
+            return io.github.kotlinmania.ring.aead.chacha20poly1305.integrated
+                .open(key, nonce, aad, inOut, required, cpu.getFeature())
         }
     }
     return openFallback(key, nonce, aad, inOut, cpu)
@@ -57,7 +63,11 @@ public fun open(key: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: Overlappin
 
 public fun openFallback(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: Overlapping, cpu: Features): Result<Tag, InputTooLongError<Int>> {
     val chacha20Key = destructuredArg0.value
-    val (counter, poly1305Key) = when (val tryResult = begin(chacha20Key, nonce, aad, inOut.input(), cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue()) }
+    val (counter, poly1305Key) =
+        when (val tryResult = begin(chacha20Key, nonce, aad, inOut.input(), cpu)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue())
+        }
     val auth = Context.fromKey(poly1305Key, cpu)
     poly1305UpdatePadded16(auth, aad.asRef())
     poly1305UpdatePadded16(auth, inOut.input())
@@ -85,15 +95,25 @@ public fun begin(key: io.github.kotlinmania.ring.aead.chacha.Key, nonce: Nonce, 
     }
     val keyBytes = UByteArray((KEY_LEN).toInt()) { 0u.toUByte() }
     val counter = key.encryptSingleBlockWithCtr0(nonce, keyBytes, cpu)
-    val poly1305Key = io.github.kotlinmania.ring.aead.poly1305.Key.new(keyBytes)
+    val poly1305Key =
+        io.github.kotlinmania.ring.aead.poly1305.Key
+            .new(keyBytes)
     return Result.Ok<Pair<Counter, io.github.kotlinmania.ring.aead.poly1305.Key>, InputTooLongError<Int>>(Pair(counter, poly1305Key))
 }
 
 internal fun finish(auth: Context, aadLen: Int, inOutLen: Int): Tag {
     val block = UByteArray((BLOCK_LEN).toInt()) { 0u.toUByte() }
     val (alen, clen) = block.splitAtMut(BLOCK_LEN / 2)
-    run { val dstTmp0 = alen; val srcTmp0 = ULong.toLeBytes(u64FromUsize(aadLen)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-    run { val dstTmp1 = clen; val srcTmp1 = ULong.toLeBytes(u64FromUsize(inOutLen)); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+    run {
+        val dstTmp0 = alen
+        val srcTmp0 = ULong.toLeBytes(u64FromUsize(aadLen))
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+    }
+    run {
+        val dstTmp1 = clen
+        val srcTmp1 = ULong.toLeBytes(u64FromUsize(inOutLen))
+        for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+    }
     return auth.finish(block.asList())
 }
 

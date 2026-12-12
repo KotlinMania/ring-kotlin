@@ -241,7 +241,11 @@ public open class Key(
     }
 
     public open fun verify(data: List<UByte>, tag: List<UByte>, cpu: Features): Result<Unit, VerifyError> {
-        val computed = when (val tryResult = this.sign(data, cpu).mapErr({ VerifyError.InputTooLongError(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue()) }
+        val computed =
+            when (val tryResult = this.sign(data, cpu).mapErr({ VerifyError.InputTooLongError(it) })) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue())
+            }
         return verifySlicesAreEqual(computed.asRef(), tag).mapErr({ VerifyError.Mismatch })
     }
 
@@ -301,7 +305,11 @@ public open class Key(
                 if (keyValue.size <= blockLen) {
                     keyValue
                 } else {
-                    keyHash = when (val tryResult = Digest.computeFrom(digestAlg, keyValue, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Key, InputTooLongError<Int>>(tryResult.errValue()) }
+                    keyHash =
+                        when (val tryResult = Digest.computeFrom(digestAlg, keyValue, cpuFeatures)) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return Result.Err<Key, InputTooLongError<Int>>(tryResult.errValue())
+                        }
                     keyHash.asRef()
                 }
             val paddedKey = UByteArray((MAX_BLOCK_LEN).toInt()) { IPAD }
@@ -365,26 +373,36 @@ public open class Context(
         // Consequently, `numPending` is valid.
         check(this.inner.algorithm() == this.outer.algorithm)
         check(this.inner.algorithm().outputLen() < this.outer.algorithm.blockLen())
-        val inner = when (val tryResult = this.inner.tryFinish(cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue()) }
+        val inner =
+            when (val tryResult = this.inner.tryFinish(cpuFeatures)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue())
+            }
         val inner1 = inner.asRef()
         val numPending = inner1.size
         val buffer = MutableList((MAX_BLOCK_LEN).toInt()) { 0u.toUByte() }
-        run { val dstTmp0 = buffer; val srcTmp0 = inner1; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-        return this.outer.tryFinish(buffer, numPending, cpuFeatures).map({ Tag(it) }).mapErr({ err -> when (err) {
-            is FinishError.InputTooLong -> {
-                val (i) = err
-                // Unreachable, as we gave the inner context exactly the
-                // same input we gave the outer context, and
-                // `inner.tryFinish` already succeeded. However, it is
-                // quite difficult to prove this, and we already return
-                // `InputTooLongError`, so just forward it along.
-                i
+        run {
+            val dstTmp0 = buffer
+            val srcTmp0 = inner1
+            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        }
+        return this.outer.tryFinish(buffer, numPending, cpuFeatures).map({ Tag(it) }).mapErr({ err ->
+            when (err) {
+                is FinishError.InputTooLong -> {
+                    val (i) = err
+                    // Unreachable, as we gave the inner context exactly the
+                    // same input we gave the outer context, and
+                    // `inner.tryFinish` already succeeded. However, it is
+                    // quite difficult to prove this, and we already return
+                    // `InputTooLongError`, so just forward it along.
+                    i
+                }
+                is FinishError.PendingNotAPartialBlock -> {
+                    // Follows from the assertions above.
+                    error("unreachable")
+                }
             }
-            is FinishError.PendingNotAPartialBlock -> {
-                // Follows from the assertions above.
-                error("unreachable")
-            }
-        } })
+        })
     }
 
     public companion object {
@@ -392,7 +410,13 @@ public open class Context(
          * Constructs a new HMAC signing context using the given digest algorithm
          * and key.
          */
-        public fun withKey(signingKey: Key): Context = Context(inner = io.github.kotlinmania.ring.digest.Context.cloneFrom(signingKey.inner), outer = signingKey.outer.clone())
+        public fun withKey(signingKey: Key): Context =
+            Context(
+                inner =
+                    io.github.kotlinmania.ring.digest.Context
+                        .cloneFrom(signingKey.inner),
+                outer = signingKey.outer.clone(),
+            )
     }
 }
 
@@ -423,7 +447,9 @@ public sealed class VerifyError {
     // valid input length, for *every* digest algorithm, then we could argue
     // that hitting the input length limit implies a mismatch since nobody
     // could have calculated such a tag with the given input.
-    public class InputTooLongError internal constructor(valueCtorArg: io.github.kotlinmania.ring.digest.InputTooLongError<Int>) : VerifyError() {
+    public class InputTooLongError internal constructor(
+        valueCtorArg: io.github.kotlinmania.ring.digest.InputTooLongError<Int>,
+    ) : VerifyError() {
         public var value: io.github.kotlinmania.ring.digest.InputTooLongError<Int> = valueCtorArg
             internal set
 
@@ -443,9 +469,10 @@ public sealed class VerifyError {
         public companion object {
             public operator fun invoke(
                 value: io.github.kotlinmania.ring.digest.InputTooLongError<Int>,
-            ): InputTooLongError = InputTooLongError(
-                valueCtorArg = value,
-            )
+            ): InputTooLongError =
+                InputTooLongError(
+                    valueCtorArg = value,
+                )
         }
     }
     public data object Mismatch : VerifyError()

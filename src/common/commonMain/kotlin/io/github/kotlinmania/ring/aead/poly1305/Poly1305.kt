@@ -25,9 +25,10 @@ public open class Key(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Key",
-                    fields = listOf(
-                        FieldSpec("keyAndNonce", ((KEY_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("keyAndNonce", ((KEY_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -85,7 +86,8 @@ public sealed class Context {
     public companion object {
         public fun fromKey(key: Key, cpu: Features): Context {
             run<Features> { cpu }
-            return io.github.kotlinmania.ring.aead.poly1305.ffifallback.State.newContext(key)
+            return io.github.kotlinmania.ring.aead.poly1305.ffifallback.State
+                .newContext(key)
         }
     }
 }

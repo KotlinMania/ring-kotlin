@@ -16,15 +16,28 @@ import io.github.kotlinmania.rustlang.core.result.Result
 internal fun testQuic(alg: Algorithm, testFile: File) {
     testKeyLen(alg)
     testSampleLen(alg)
-    run(testFile, closure1@{ section, testCase ->
-        check(section == "")
-        val keyBytes = testCase.consumeBytes("KEY")
-        val sample = testCase.consumeBytes("SAMPLE")
-        val mask = testCase.consumeBytes("MASK")
-        val key = when (val tryResult = HeaderProtectionKey.new(alg, keyBytes)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue()) }
-        check(mask.asRef() == when (val tryResult = key.newMask(sample)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue()) })
-        Result.Ok<Unit, Any?>(Unit)
-    })
+    run(
+        testFile,
+        closure1@{ section, testCase ->
+            check(section == "")
+            val keyBytes = testCase.consumeBytes("KEY")
+            val sample = testCase.consumeBytes("SAMPLE")
+            val mask = testCase.consumeBytes("MASK")
+            val key =
+                when (val tryResult = HeaderProtectionKey.new(alg, keyBytes)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
+                }
+            check(
+                mask.asRef() ==
+                    when (val tryResult = key.newMask(sample)) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
+                    },
+            )
+            Result.Ok<Unit, Any?>(Unit)
+        },
+    )
 }
 
 internal fun testKeyLen(alg: Algorithm) {

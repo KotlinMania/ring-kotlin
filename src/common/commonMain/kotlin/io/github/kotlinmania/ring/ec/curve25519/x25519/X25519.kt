@@ -45,8 +45,16 @@ internal fun x25519GeneratePrivateKey(rng: SecureRandom, out: MutableList<UByte>
 
 internal fun x25519PublicFromPrivate(publicOut: MutableList<UByte>, privateKey: Seed, cpuFeatures: Features): Result<Unit, Unspecified> {
     fun x25519PublicFromPrivateGenericMasked(publicKeyOut: PublicKey, privateKey1: ConstPtr, useAdx: CInt) = x25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOut, privateKey1, useAdx)
-    val publicOut1 = when (val tryResult = publicOut.tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-    val privateKey1: UByteArray = when (val tryResult = privateKey.bytesLessSafe().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val publicOut1 =
+        when (val tryResult = publicOut.tryInto()) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
+    val privateKey1: UByteArray =
+        when (val tryResult = privateKey.bytesLessSafe().tryInto()) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     val privateKey2 = MaskedScalar.fromBytesMasked(privateKey1)
     run {
         x25519PublicFromPrivateGenericMasked(publicOut1, privateKey2, hasFe25519Adx(cpuFeatures).into())
@@ -65,10 +73,26 @@ internal fun x25519Ecdh(out: MutableList<UByte>, myPrivateKey: Seed, peerPublicK
             x25519ScalarMultGenericMasked(out, scalar, point)
         }
     }
-    val myPrivateKey1: UByteArray = when (val tryResult = myPrivateKey.bytesLessSafe().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val myPrivateKey1: UByteArray =
+        when (val tryResult = myPrivateKey.bytesLessSafe().tryInto()) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     val myPrivateKey2 = MaskedScalar.fromBytesMasked(myPrivateKey1)
-    val peerPublicKey1: UByteArray = when (val tryResult = peerPublicKey.asSliceLessSafe().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-    scalarMult(when (val tryResult = out.tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }, myPrivateKey2, peerPublicKey1, cpuFeatures)
+    val peerPublicKey1: UByteArray =
+        when (val tryResult = peerPublicKey.asSliceLessSafe().tryInto()) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
+    scalarMult(
+        when (val tryResult = out.tryInto()) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        },
+        myPrivateKey2,
+        peerPublicKey1,
+        cpuFeatures,
+    )
     val zeros: SharedSecret = UByteArray(SHARED_SECRET_LEN) { 0u.toUByte() }
     if (verifySlicesAreEqual(out, zeros).isOk()) {
         // All-zero output results when the input is a point of small order.

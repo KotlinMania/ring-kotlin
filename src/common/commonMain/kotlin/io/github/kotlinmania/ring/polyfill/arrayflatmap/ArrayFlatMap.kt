@@ -31,10 +31,11 @@ public open class ArrayFlatMap<I, Item, F> internal constructor(
         public operator fun <I, Item, F> invoke(
             inner: FlatMap<I, List<Item>, F>,
             remaining: Int,
-        ): ArrayFlatMap<I, Item, F> = ArrayFlatMap<I, Item, F>(
-            innerCtorArg = inner,
-            remaining = remaining,
-        )
+        ): ArrayFlatMap<I, Item, F> =
+            ArrayFlatMap<I, Item, F>(
+                innerCtorArg = inner,
+                remaining = remaining,
+            )
 
         /**
          * Constructs an `ArrayFlatMap` wrapping the given iterator, using the

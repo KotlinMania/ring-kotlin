@@ -17,7 +17,11 @@ public open class PartialBlock<T>(
         val len = this.len()
         val output = this.inOut.intoUnwrittenOutput()
         check(output.size <= padded.size)
-        run { val dstTmp0 = output; val srcTmp0 = ((padded).subList(0, len)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+        run {
+            val dstTmp0 = output
+            val srcTmp0 = ((padded).subList(0, len))
+            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        }
     }
 
     public open fun input(): List<T> {

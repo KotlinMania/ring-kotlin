@@ -79,7 +79,11 @@ internal fun ecdh(privateKeyOps: PrivateKeyOps, publicKeyOps: PublicKeyOps, out:
     // `parseUncompressedPoint` verifies that the point is not at infinity
     // and that it is on the curve, using the Partial Public-Key Validation
     // Routine.
-    val peerPublicKey1 = when (val tryResult = parseUncompressedPoint(publicKeyOps, q, peerPublicKey)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val peerPublicKey1 =
+        when (val tryResult = parseUncompressedPoint(publicKeyOps, q, peerPublicKey)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     // NIST SP 800-56Ar2 Step 1.
     // NSA Guide Step 3 (except point at infinity check).
     //

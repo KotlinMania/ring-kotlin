@@ -37,11 +37,18 @@ public class MontgomeryInlineTests {
             withStackFrame { stackFrame ->
                 val localStorageL367C12 = (IntArray(MAX_LIMBS) { 0 }).let { initSlice -> stackFrame.allocSlice(PrimitiveLayouts.I32, initSlice.size) { initSlice[it] } }
                 var r = localStorageL367C12
-                val localStorageL368C12 = (run {
-                    val r1 = ((r).sliceArray(0 until rInput.len()))
-                    run { val dstTmp0 = r1; val srcTmp0 = rInput; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-                    r1
-                }).let { initSlice -> stackFrame.allocSlice(PrimitiveLayouts.I32, initSlice.size) { initSlice[it] } }
+                val localStorageL368C12 =
+                    (
+                        run {
+                            val r1 = ((r).sliceArray(0 until rInput.len()))
+                            run {
+                                val dstTmp0 = r1
+                                val srcTmp0 = rInput
+                                for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+                            }
+                            r1
+                        }
+                    ).let { initSlice -> stackFrame.allocSlice(PrimitiveLayouts.I32, initSlice.size) { initSlice[it] } }
                 var r2 = localStorageL368C12
                 check(r2.size == a.len())
                 // Sanity check

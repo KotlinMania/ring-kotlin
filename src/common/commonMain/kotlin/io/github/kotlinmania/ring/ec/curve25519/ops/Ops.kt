@@ -42,10 +42,11 @@ public open class Elem<E : Encoding> internal constructor(
             val structLayout =
                 StructLayout.compute(
                     name = "Elem",
-                    fields = listOf(
-                        FieldSpec("limbs", ((ELEM_LIMBS).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
-                        FieldSpec("encoding", 0L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("limbs", ((ELEM_LIMBS).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                            FieldSpec("encoding", 0L, 1L),
+                        ),
                     repr = ReprKind.C,
                 )
             return StructTypeLayout(
@@ -66,10 +67,11 @@ public open class Elem<E : Encoding> internal constructor(
         public operator fun <E : Encoding> invoke(
             limbs: ULongArray,
             encoding: PhantomData<E>,
-        ): Elem<E> = Elem<E>(
-            limbs = limbs,
-            encodingCtorArg = encoding,
-        )
+        ): Elem<E> =
+            Elem<E>(
+                limbs = limbs,
+                encodingCtorArg = encoding,
+            )
 
         public fun <E : Encoding> zero(): Elem<E> = Elem<E>(limbs = Default.default(), encoding = PhantomData())
     }
@@ -146,12 +148,13 @@ public open class ExtPoint internal constructor(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "ExtPoint",
-                    fields = listOf(
-                        FieldSpec("x", Elem.typeLayout<T>().sizeBytes, 8L),
-                        FieldSpec("y", Elem.typeLayout<T>().sizeBytes, 8L),
-                        FieldSpec("z", Elem.typeLayout<T>().sizeBytes, 8L),
-                        FieldSpec("t", Elem.typeLayout<T>().sizeBytes, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("x", Elem.typeLayout<T>().sizeBytes, 8L),
+                            FieldSpec("y", Elem.typeLayout<T>().sizeBytes, 8L),
+                            FieldSpec("z", Elem.typeLayout<T>().sizeBytes, 8L),
+                            FieldSpec("t", Elem.typeLayout<T>().sizeBytes, 8L),
+                        ),
                     repr = ReprKind.C,
                 ),
                 { addr ->
@@ -177,12 +180,13 @@ public open class ExtPoint internal constructor(
             y: Elem<T>,
             z: Elem<T>,
             t: Elem<T>,
-        ): ExtPoint = ExtPoint(
-            xCtorArg = x,
-            yCtorArg = y,
-            zCtorArg = z,
-            tCtorArg = t,
-        )
+        ): ExtPoint =
+            ExtPoint(
+                xCtorArg = x,
+                yCtorArg = y,
+                zCtorArg = z,
+                tCtorArg = t,
+            )
 
         // Returns the result of multiplying the base point by the scalar in constant time.
         public fun fromScalarmultBase(scalar: Scalar, cpu: Features): ExtPoint {
@@ -223,11 +227,12 @@ public open class Point internal constructor(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Point",
-                    fields = listOf(
-                        FieldSpec("x", Elem.typeLayout<T>().sizeBytes, 8L),
-                        FieldSpec("y", Elem.typeLayout<T>().sizeBytes, 8L),
-                        FieldSpec("z", Elem.typeLayout<T>().sizeBytes, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("x", Elem.typeLayout<T>().sizeBytes, 8L),
+                            FieldSpec("y", Elem.typeLayout<T>().sizeBytes, 8L),
+                            FieldSpec("z", Elem.typeLayout<T>().sizeBytes, 8L),
+                        ),
                     repr = ReprKind.C,
                 ),
                 { addr ->
@@ -250,11 +255,12 @@ public open class Point internal constructor(
             x: Elem<T>,
             y: Elem<T>,
             z: Elem<T>,
-        ): Point = Point(
-            xCtorArg = x,
-            yCtorArg = y,
-            zCtorArg = z,
-        )
+        ): Point =
+            Point(
+                xCtorArg = x,
+                yCtorArg = y,
+                zCtorArg = z,
+            )
 
         public fun newAtInfinity(): Point = Point(x = Elem.zero(), y = Elem.zero(), z = Elem.zero())
     }

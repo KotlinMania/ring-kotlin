@@ -32,9 +32,10 @@ public open class BoolMask(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "BoolMask",
-                    fields = listOf(
-                        FieldSpec("value", 8L, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 8L, 8L),
+                        ),
                     repr = ReprKind.TRANSPARENT,
                 ),
                 { addr ->

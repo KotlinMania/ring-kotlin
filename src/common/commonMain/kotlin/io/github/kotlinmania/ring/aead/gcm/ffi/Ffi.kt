@@ -61,9 +61,10 @@ public open class KeyValue(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "KeyValue",
-                    fields = listOf(
-                        FieldSpec("value", 16L, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 16L, 8L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -89,7 +90,9 @@ public open class HTable internal constructor(
 ) {
     public var htable: List<U128>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(htable: List<U128>, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()) : this(allocateNativeCell(htable, AlignedTypeLayout(fieldLayout, 16L)), AlignedTypeLayout(fieldLayout, 16L))
 
@@ -135,7 +138,15 @@ public open class HTable internal constructor(
         public fun typeLayout(): TypeLayout<HTable> = TransparentTypeLayout(AlignedTypeLayout(fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN), 16L), { ptr, layout -> HTable(ptr, layout) }, { it.htable })
 
         public fun new(init: NewInitCallback, value: KeyValue, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable {
-            val r = HTable(htable = run { val repeatElem0 = U128(hi = 0uL, lo = 0uL); List(HTABLE_LEN) { repeatElem0 } }, fieldLayout = fixedListTypeLayout(U128.typeLayout(), (HTABLE_LEN).toInt()))
+            val r =
+                HTable(
+                    htable =
+                        run {
+                            val repeatElem0 = U128(hi = 0uL, lo = 0uL)
+                            List(HTABLE_LEN) { repeatElem0 }
+                        },
+                    fieldLayout = fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN),
+                )
             init(r, value.value)
             return r
         }
@@ -153,10 +164,11 @@ public open class U128(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "U128",
-                    fields = listOf(
-                        FieldSpec("hi", 8L, 8L),
-                        FieldSpec("lo", 8L, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("hi", 8L, 8L),
+                            FieldSpec("lo", 8L, 8L),
+                        ),
                     repr = ReprKind.C,
                 ),
                 { addr ->
@@ -189,7 +201,9 @@ public open class Xi internal constructor(
 
     public var value: Block
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(value: Block, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 

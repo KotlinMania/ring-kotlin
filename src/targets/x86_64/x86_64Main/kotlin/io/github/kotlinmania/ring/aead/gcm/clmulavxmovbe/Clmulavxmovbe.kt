@@ -40,9 +40,12 @@ public open class Key(
 
     public companion object {
         public fun new(value: KeyValue, requiredCpuFeatures: Triple<ClMul, Avx, Movbe>): Key =
-            Key(hTable = run {
-                fun gcmInitAvx(hTable: HTable, h: ULongArray) = newExternGcmInitAvx(hTable, h)
-                HTable.new(::gcmInitAvx, value)
-            })
+            Key(
+                hTable =
+                    run {
+                        fun gcmInitAvx(hTable: HTable, h: ULongArray) = newExternGcmInitAvx(hTable, h)
+                        HTable.new(::gcmInitAvx, value)
+                    },
+            )
     }
 }

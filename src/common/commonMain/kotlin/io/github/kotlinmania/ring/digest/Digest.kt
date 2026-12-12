@@ -87,12 +87,21 @@ public open class BlockContext(
     // `block` may be arbitrarily overwritten.
     public open fun tryFinish(block: UByteArray, numPending: Int, cpuFeatures: Features): Result<Digest, FinishError> {
         val completedBits =
-            when (val tryResult = (this.completedBytes.checkedAdd(u64FromUsize(numPending))?.let { Result.Ok<ULong, InputTooLongError>(it) } ?: Result.Err<ULong, InputTooLongError>(run {
-                // Choosing self.completedBytes here is lossy & somewhat arbitrary.
-                InputTooLongError.new(this.completedBytes)
-            }))
-                .andThen(BitLength::fromByteLen)
-                .mapErr(FinishError::inputTooLong)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Digest, FinishError>(tryResult.errValue()) }
+            when (
+                val tryResult =
+                    (
+                        this.completedBytes.checkedAdd(u64FromUsize(numPending))?.let { Result.Ok<ULong, InputTooLongError>(it) } ?: Result.Err<ULong, InputTooLongError>(
+                            run {
+                                // Choosing self.completedBytes here is lossy & somewhat arbitrary.
+                                InputTooLongError.new(this.completedBytes)
+                            },
+                        )
+                    ).andThen(BitLength::fromByteLen)
+                        .mapErr(FinishError::inputTooLong)
+            ) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Digest, FinishError>(tryResult.errValue())
+            }
         val blockLen = this.algorithm.blockLen()
         val block1 = ((block).sliceArray(0 until blockLen))
         val padding1 =
@@ -126,7 +135,11 @@ public open class BlockContext(
             }
         val (toZero, len) = padding2.splitAtMut(padding2.size - 8)
         toZero.fill(0)
-        run { val dstTmp0 = len; val srcTmp0 = completedBits.toBeBytes(); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+        run {
+            val dstTmp0 = len
+            val srcTmp0 = completedBits.toBeBytes()
+            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        }
         val (completedBytes1, leftover1) = this.blockDataOrder(block1.asList(), cpuFeatures)
         check(Pair(completedBytes1, leftover1.size) == Pair(blockLen, 0))
         return Result.Ok<Digest, FinishError>(Digest(algorithm = this.algorithm, value = this.state.formatOutput()))
@@ -239,16 +252,18 @@ public open class Context(
 
     public open fun tryFinish(cpuFeatures: Features): Result<Digest, InputTooLongError<Int>> {
         val selfMut = this.clone()
-        return selfMut.block.tryFinish(selfMut.pending, selfMut.numPending, cpuFeatures).mapErr({ err -> when (err) {
-            is FinishError.InputTooLong -> {
-                val (i) = err
-                i
+        return selfMut.block.tryFinish(selfMut.pending, selfMut.numPending, cpuFeatures).mapErr({ err ->
+            when (err) {
+                is FinishError.InputTooLong -> {
+                    val (i) = err
+                    i
+                }
+                is FinishError.PendingNotAPartialBlock -> {
+                    // Due to invariant.
+                    error("unreachable")
+                }
             }
-            is FinishError.PendingNotAPartialBlock -> {
-                // Due to invariant.
-                error("unreachable")
-            }
-        } })
+        })
     }
 
     /**
@@ -408,16 +423,26 @@ public val SHA1_FOR_LEGACY_USE_ONLY: Algorithm = Algorithm(outputLen = OUTPUT_LE
  * [FIPS 180-4]: http://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf
  */
 public val SHA256: Algorithm =
-    Algorithm(outputLen = OutputLen.T256, chainingLen = SHA256_OUTPUT_LEN, blockLen = SHA256_BLOCK_LEN, blockDataOrder = ::sha256BlockDataOrder, initialState = DynState.new32(listOf(
-        Wrapping(0x6a09e667u),
-        Wrapping(0xbb67ae85u),
-        Wrapping(0x3c6ef372u),
-        Wrapping(0xa54ff53au),
-        Wrapping(0x510e527fu),
-        Wrapping(0x9b05688cu),
-        Wrapping(0x1f83d9abu),
-        Wrapping(0x5be0cd19u),
-    )), id = AlgorithmID.Sha256)
+    Algorithm(
+        outputLen = OutputLen.T256,
+        chainingLen = SHA256_OUTPUT_LEN,
+        blockLen = SHA256_BLOCK_LEN,
+        blockDataOrder = ::sha256BlockDataOrder,
+        initialState =
+            DynState.new32(
+                listOf(
+                    Wrapping(0x6a09e667u),
+                    Wrapping(0xbb67ae85u),
+                    Wrapping(0x3c6ef372u),
+                    Wrapping(0xa54ff53au),
+                    Wrapping(0x510e527fu),
+                    Wrapping(0x9b05688cu),
+                    Wrapping(0x1f83d9abu),
+                    Wrapping(0x5be0cd19u),
+                ),
+            ),
+        id = AlgorithmID.Sha256,
+    )
 
 /**
  * SHA-384 as specified in [FIPS 180-4].
@@ -425,16 +450,26 @@ public val SHA256: Algorithm =
  * [FIPS 180-4]: http://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf
  */
 public val SHA384: Algorithm =
-    Algorithm(outputLen = OutputLen.T384, chainingLen = SHA512_OUTPUT_LEN, blockLen = SHA512_BLOCK_LEN, blockDataOrder = ::sha512BlockDataOrder, initialState = DynState.new64(listOf(
-        Wrapping(0xcbbb9d5dc1059ed8uL),
-        Wrapping(0x629a292a367cd507),
-        Wrapping(0x9159015a3070dd17uL),
-        Wrapping(0x152fecd8f70e5939),
-        Wrapping(0x67332667ffc00b31),
-        Wrapping(0x8eb44a8768581511uL),
-        Wrapping(0xdb0c2e0d64f98fa7uL),
-        Wrapping(0x47b5481dbefa4fa4),
-    )), id = AlgorithmID.Sha384)
+    Algorithm(
+        outputLen = OutputLen.T384,
+        chainingLen = SHA512_OUTPUT_LEN,
+        blockLen = SHA512_BLOCK_LEN,
+        blockDataOrder = ::sha512BlockDataOrder,
+        initialState =
+            DynState.new64(
+                listOf(
+                    Wrapping(0xcbbb9d5dc1059ed8uL),
+                    Wrapping(0x629a292a367cd507),
+                    Wrapping(0x9159015a3070dd17uL),
+                    Wrapping(0x152fecd8f70e5939),
+                    Wrapping(0x67332667ffc00b31),
+                    Wrapping(0x8eb44a8768581511uL),
+                    Wrapping(0xdb0c2e0d64f98fa7uL),
+                    Wrapping(0x47b5481dbefa4fa4),
+                ),
+            ),
+        id = AlgorithmID.Sha384,
+    )
 
 /**
  * SHA-512 as specified in [FIPS 180-4].
@@ -442,16 +477,26 @@ public val SHA384: Algorithm =
  * [FIPS 180-4]: http://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf
  */
 public val SHA512: Algorithm =
-    Algorithm(outputLen = OutputLen.T512, chainingLen = SHA512_OUTPUT_LEN, blockLen = SHA512_BLOCK_LEN, blockDataOrder = ::sha512BlockDataOrder, initialState = DynState.new64(listOf(
-        Wrapping(0x6a09e667f3bcc908),
-        Wrapping(0xbb67ae8584caa73buL),
-        Wrapping(0x3c6ef372fe94f82b),
-        Wrapping(0xa54ff53a5f1d36f1uL),
-        Wrapping(0x510e527fade682d1),
-        Wrapping(0x9b05688c2b3e6c1fuL),
-        Wrapping(0x1f83d9abfb41bd6b),
-        Wrapping(0x5be0cd19137e2179),
-    )), id = AlgorithmID.Sha512)
+    Algorithm(
+        outputLen = OutputLen.T512,
+        chainingLen = SHA512_OUTPUT_LEN,
+        blockLen = SHA512_BLOCK_LEN,
+        blockDataOrder = ::sha512BlockDataOrder,
+        initialState =
+            DynState.new64(
+                listOf(
+                    Wrapping(0x6a09e667f3bcc908),
+                    Wrapping(0xbb67ae8584caa73buL),
+                    Wrapping(0x3c6ef372fe94f82b),
+                    Wrapping(0xa54ff53a5f1d36f1uL),
+                    Wrapping(0x510e527fade682d1),
+                    Wrapping(0x9b05688c2b3e6c1fuL),
+                    Wrapping(0x1f83d9abfb41bd6b),
+                    Wrapping(0x5be0cd19137e2179),
+                ),
+            ),
+        id = AlgorithmID.Sha512,
+    )
 
 /**
  * SHA-512/256 as specified in [FIPS 180-4].
@@ -463,16 +508,26 @@ public val SHA512: Algorithm =
  * [FIPS 180-4]: http://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf
  */
 public val SHA512_256: Algorithm =
-    Algorithm(outputLen = OutputLen.T256, chainingLen = SHA512_OUTPUT_LEN, blockLen = SHA512_BLOCK_LEN, blockDataOrder = ::sha512BlockDataOrder, initialState = DynState.new64(listOf(
-        Wrapping(0x22312194fc2bf72c),
-        Wrapping(0x9f555fa3c84c64c2uL),
-        Wrapping(0x2393b86b6f53b151),
-        Wrapping(0x963877195940eabduL),
-        Wrapping(0x96283ee2a88effe3uL),
-        Wrapping(0xbe5e1e2553863992uL),
-        Wrapping(0x2b0199fc2c85b8aa),
-        Wrapping(0x0eb72ddc81c52ca2),
-    )), id = AlgorithmID.Sha512256)
+    Algorithm(
+        outputLen = OutputLen.T256,
+        chainingLen = SHA512_OUTPUT_LEN,
+        blockLen = SHA512_BLOCK_LEN,
+        blockDataOrder = ::sha512BlockDataOrder,
+        initialState =
+            DynState.new64(
+                listOf(
+                    Wrapping(0x22312194fc2bf72c),
+                    Wrapping(0x9f555fa3c84c64c2uL),
+                    Wrapping(0x2393b86b6f53b151),
+                    Wrapping(0x963877195940eabduL),
+                    Wrapping(0x96283ee2a88effe3uL),
+                    Wrapping(0xbe5e1e2553863992uL),
+                    Wrapping(0x2b0199fc2c85b8aa),
+                    Wrapping(0x0eb72ddc81c52ca2),
+                ),
+            ),
+        id = AlgorithmID.Sha512256,
+    )
 
 public open class Output(
     public var value: UByteArray,
@@ -490,9 +545,10 @@ public open class Output(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Output",
-                    fields = listOf(
-                        FieldSpec("value", ((MAX_OUTPUT_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((MAX_OUTPUT_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->

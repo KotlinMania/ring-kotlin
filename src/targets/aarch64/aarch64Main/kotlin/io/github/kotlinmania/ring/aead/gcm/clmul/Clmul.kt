@@ -30,9 +30,12 @@ public open class Key(
 
     public companion object {
         public fun new(value: KeyValue, cpu: RequiredCpuFeatures): Key =
-            Key(hTable = run {
-                fun gcmInitClmul(hTable: HTable, h: ULongArray) = newExternGcmInitClmul(hTable, h)
-                HTable.new(::gcmInitClmul, value)
-            })
+            Key(
+                hTable =
+                    run {
+                        fun gcmInitClmul(hTable: HTable, h: ULongArray) = newExternGcmInitClmul(hTable, h)
+                        HTable.new(::gcmInitClmul, value)
+                    },
+            )
     }
 }

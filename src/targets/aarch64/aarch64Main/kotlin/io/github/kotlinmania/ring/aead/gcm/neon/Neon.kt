@@ -40,9 +40,12 @@ public open class Key(
 
     public companion object {
         public fun new(value: KeyValue, cpu: RequiredCpuFeatures): Key =
-            Key(hTable = run {
-                fun gcmInitNeon(hTable: HTable, h: ULongArray) = newExternGcmInitNeon(hTable, h)
-                HTable.new(::gcmInitNeon, value)
-            })
+            Key(
+                hTable =
+                    run {
+                        fun gcmInitNeon(hTable: HTable, h: ULongArray) = newExternGcmInitNeon(hTable, h)
+                        HTable.new(::gcmInitNeon, value)
+                    },
+            )
     }
 }

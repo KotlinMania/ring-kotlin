@@ -64,9 +64,10 @@ private object TestArrayFlatMapLenOverflowScope {
                 StructTypeLayout(
                     StructLayout.compute(
                         name = "DownwardCounter",
-                        fields = listOf(
-                            FieldSpec("remaining", 4L, 4L),
-                        ),
+                        fields =
+                            listOf(
+                                FieldSpec("remaining", 4L, 4L),
+                            ),
                         repr = ReprKind.RUST,
                     ),
                     { addr ->

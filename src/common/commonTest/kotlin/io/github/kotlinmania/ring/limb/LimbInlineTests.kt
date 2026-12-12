@@ -20,7 +20,11 @@ import io.github.kotlinmania.untrusted.input.Input
  * Whether the given limbs are even.
  */
 public fun limbsRejectEvenLeakBit(limbs: List<Limb>): Result<Unit, Unspecified> {
-    val bottom = when (val tryResult = (limbs.firstOrNull()?.let { Result.Ok<Limb, Unspecified>(it) } ?: Result.Err<Limb, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val bottom =
+        when (val tryResult = (limbs.firstOrNull()?.let { Result.Ok<Limb, Unspecified>(it) } ?: Result.Err<Limb, Unspecified>(Unspecified()))) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     if (limbIsZero(bottom and 1uL).leak()) {
         return Result.Err<Unit, Unspecified>(Unspecified())
     }
@@ -60,7 +64,7 @@ public fun limbsMinimalBits(a: List<Limb>): BitLength<Int> {
         // for the most common inputs because usually the most significant bit
         // it set.
         for (highLimbNumBits in ArrayDeque((1..LIMB_BITS).reversed().toList())) {
-            val shifted = limbShr(highLimb, highLimbNumBits - 1)
+            val shifted = limbShr(highLimb, (highLimbNumBits - 1).toULong())
             if (shifted != 0uL) {
                 return BitLength.fromBits(((numLimbs - 1) * LIMB_BITS) + highLimbNumBits)
             }
@@ -98,24 +102,31 @@ public class LimbInlineTests {
         val ODDS: List<List<LeakyLimb>> = listOf(listOf(1uL), listOf(3uL), listOf(1uL, 0uL), listOf(3uL, 0uL), listOf(1uL, 1uL), listOf(1uL, 2uL), listOf(1uL, 3uL), listOf(1uL, 0uL, 0uL, 0uL, MAX))
         for (even in EVENS) {
             val even1 = fromIteratorFromIterVecT(ArrayDeque((ArrayDeque(even)).map({ LeakyWord.from(it) })))
-            check(run {
-                val matchVal = limbsRejectEvenLeakBit(even1)
-                when {
-                    matchVal is Result.Err && matchVal.errValue() == Unspecified() -> true
-                    else -> false
-                }
-            })
+            check(
+                run {
+                    val matchVal = limbsRejectEvenLeakBit(even1)
+                    when {
+                        matchVal is Result.Err && matchVal.errValue() == Unspecified() -> true
+                        else -> false
+                    }
+                },
+            )
         }
         for (odd in ODDS) {
             val odd1 = fromIteratorFromIterVecT(ArrayDeque((ArrayDeque(odd)).map({ LeakyWord.from(it) })))
-            check(run {
-                val matchVal1 = limbsRejectEvenLeakBit(odd1)
-                when (matchVal1) { is Result.Ok<*, *> -> {
-                    true
-                }; is Result.Err<*, *> -> {
-                    false
-                } }
-            })
+            check(
+                run {
+                    val matchVal1 = limbsRejectEvenLeakBit(odd1)
+                    when (matchVal1) {
+                        is Result.Ok<*, *> -> {
+                            true
+                        }
+                        is Result.Err<*, *> -> {
+                            false
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -152,24 +163,31 @@ public class LimbInlineTests {
             )
         for (a in EQUAL) {
             val a1 = fromIteratorFromIterVecT(ArrayDeque((ArrayDeque(a)).map({ LeakyWord.from(it) })))
-            check(run {
-                val matchVal = verifyLimbsEqual1LeakBit(a1)
-                when (matchVal) { is Result.Ok<*, *> -> {
-                    true
-                }; is Result.Err<*, *> -> {
-                    false
-                } }
-            })
+            check(
+                run {
+                    val matchVal = verifyLimbsEqual1LeakBit(a1)
+                    when (matchVal) {
+                        is Result.Ok<*, *> -> {
+                            true
+                        }
+                        is Result.Err<*, *> -> {
+                            false
+                        }
+                    }
+                },
+            )
         }
         for (a2 in UNEQUAL) {
             val a3 = fromIteratorFromIterVecT(ArrayDeque((ArrayDeque(a2)).map({ LeakyWord.from(it) })))
-            check(run {
-                val matchVal1 = verifyLimbsEqual1LeakBit(a3)
-                when {
-                    matchVal1 is Result.Err && matchVal1.errValue() == Unspecified() -> true
-                    else -> false
-                }
-            })
+            check(
+                run {
+                    val matchVal1 = verifyLimbsEqual1LeakBit(a3)
+                    when {
+                        matchVal1 is Result.Err && matchVal1.errValue() == Unspecified() -> true
+                        else -> false
+                    }
+                },
+            )
         }
     }
 

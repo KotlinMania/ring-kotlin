@@ -96,11 +96,12 @@ public open class Elem<M, E : Encoding> internal constructor(
             val structLayout =
                 StructLayout.compute(
                     name = "Elem",
-                    fields = listOf(
-                        FieldSpec("limbs", ((NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
-                        FieldSpec("m", 0L, 1L),
-                        FieldSpec("encoding", 0L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("limbs", ((NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                            FieldSpec("m", 0L, 1L),
+                            FieldSpec("encoding", 0L, 1L),
+                        ),
                     repr = ReprKind.RUST,
                 )
             return StructTypeLayout(
@@ -124,11 +125,12 @@ public open class Elem<M, E : Encoding> internal constructor(
             limbs: ULongArray,
             m: PhantomData<M>,
             encoding: PhantomData<E>,
-        ): Elem<M, E> = Elem<M, E>(
-            limbs = limbs,
-            m = m,
-            encodingCtorArg = encoding,
-        )
+        ): Elem<M, E> =
+            Elem<M, E>(
+                limbs = limbs,
+                m = m,
+                encodingCtorArg = encoding,
+            )
 
         public fun <M, E : Encoding> from(value: PublicElem<M, E>): Elem<M, E> = Elem<M, E>(limbs = fromFn({ i -> LeakyWord.from(value.limbs[i]) }), m = value.m, encoding = value.encoding)
 
@@ -152,11 +154,12 @@ public open class PublicElem<M, E : Encoding> internal constructor(
             val structLayout =
                 StructLayout.compute(
                     name = "PublicElem",
-                    fields = listOf(
-                        FieldSpec("limbs", ((NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
-                        FieldSpec("m", 0L, 1L),
-                        FieldSpec("encoding", 0L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("limbs", ((NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                            FieldSpec("m", 0L, 1L),
+                            FieldSpec("encoding", 0L, 1L),
+                        ),
                     repr = ReprKind.RUST,
                 )
             return StructTypeLayout(
@@ -180,11 +183,12 @@ public open class PublicElem<M, E : Encoding> internal constructor(
             limbs: ULongArray,
             m: PhantomData<M>,
             encoding: PhantomData<E>,
-        ): PublicElem<M, E> = PublicElem<M, E>(
-            limbs = limbs,
-            m = m,
-            encodingCtorArg = encoding,
-        )
+        ): PublicElem<M, E> =
+            PublicElem<M, E>(
+                limbs = limbs,
+                m = m,
+                encodingCtorArg = encoding,
+            )
 
         public fun <M, E : Encoding> fromHex(hex: String): PublicElem<M, E> = PublicElem<M, E>(limbs = limbsFromHex(hex), m = PhantomData(), encoding = PhantomData())
     }

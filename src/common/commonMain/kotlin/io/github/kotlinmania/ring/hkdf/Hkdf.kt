@@ -161,7 +161,12 @@ public open class Prk(
      */
     public open fun <L : KeyType> expand(info: List<List<UByte>>, len: L): RustResult<Okm<L>, Unspecified> {
         val lenCached = len.len()
-        if (lenCached > 255 * this.value.algorithm().digestAlgorithm().outputLen()) {
+        if (lenCached > 255 *
+            this.value
+                .algorithm()
+                .digestAlgorithm()
+                .outputLen()
+        ) {
             return RustResult.Err<Okm<L>, Unspecified>(Unspecified())
         }
         return RustResult.Ok<Okm<L>, Unspecified>(Okm(prk = this, info = info, len = len, lenCached = lenCached))
@@ -232,15 +237,24 @@ internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>,
         val t = ctx.sign()
         val t1 = t.asRef()
         // Append `t` to the output.
-        out2 = if (out2.size < digestAlg.outputLen()) {
-            val len1 = out2.size
-            run { val dstTmp0 = out2; val srcTmp0 = ((t1).subList(0, len1)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-            mutableListOf()
-        } else {
-            val (thisChunk, rest) = out2.splitAtMut(digestAlg.outputLen())
-            run { val dstTmp1 = thisChunk; val srcTmp1 = t1; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
-            rest
-        }
+        out2 =
+            if (out2.size < digestAlg.outputLen()) {
+                val len1 = out2.size
+                run {
+                    val dstTmp0 = out2
+                    val srcTmp0 = ((t1).subList(0, len1))
+                    for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+                }
+                mutableListOf()
+            } else {
+                val (thisChunk, rest) = out2.splitAtMut(digestAlg.outputLen())
+                run {
+                    val dstTmp1 = thisChunk
+                    val srcTmp1 = t1
+                    for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+                }
+                rest
+            }
         if (out2.isEmpty()) {
             return RustResult.Ok<Unit, Unspecified>(Unit)
         }

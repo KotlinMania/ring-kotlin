@@ -57,10 +57,18 @@ public open class LessSafeKey(
      * `nonce` must be unique for every use of the key to open data.
      */
     public open fun openWithin(nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ciphertextAndTag: RangeFrom<Int>): Result<MutableList<UByte>, Unspecified> {
-        val tagOffset = when (val tryResult = (inOut.size.checkedSub(TAG_LEN)?.let { Result.Ok<Int, Unspecified>(it) } ?: Result.Err<Int, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue()) }
+        val tagOffset =
+            when (val tryResult = (inOut.size.checkedSub(TAG_LEN)?.let { Result.Ok<Int, Unspecified>(it) } ?: Result.Err<Int, Unspecified>(Unspecified()))) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
+            }
         // Split the tag off the end of `inOut`.
         val (inOut1, receivedTag) = inOut.splitAtMut(tagOffset)
-        val receivedTag1 = when (val tryResult = receivedTag.tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue()) }
+        val receivedTag1 =
+            when (val tryResult = receivedTag.tryInto()) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
+            }
         val ciphertext = ciphertextAndTag
         return this.openInPlaceSeparateTag(nonce, aad, receivedTag1, inOut1, ciphertext)
     }
@@ -101,7 +109,16 @@ public open class LessSafeKey(
         public fun new(key: UnboundKey): LessSafeKey = key.intoInner()
 
         public fun new(algorithm: Algorithm, keyBytes: List<UByte>, cpuFeatures: Features): Result<LessSafeKey, Unspecified> {
-            return Result.Ok<LessSafeKey, Unspecified>(LessSafeKey(inner = when (val tryResult = algorithm.newKey(keyBytes, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<LessSafeKey, Unspecified>(tryResult.errValue()) }, algorithm = algorithm))
+            return Result.Ok<LessSafeKey, Unspecified>(
+                LessSafeKey(
+                    inner =
+                        when (val tryResult = algorithm.newKey(keyBytes, cpuFeatures)) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return Result.Err<LessSafeKey, Unspecified>(tryResult.errValue())
+                        },
+                    algorithm = algorithm,
+                ),
+            )
         }
     }
 }
