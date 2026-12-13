@@ -40,7 +40,6 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
 import io.github.kotlinmania.rustlang.core.slice.getMut
 import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 import io.github.kotlinmania.rustlang.core.str.len
 
 // SHA-2 and the legacy SHA-1 digest algorithm.
@@ -312,6 +311,8 @@ public open class Digest(
         return writeHexBytes(fmt, this.asRef())
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         public fun computeFrom(algorithm: Algorithm, data: List<UByte>, cpu: Features): Result<Digest, InputTooLongError<Int>> {
             val ctx = Context.new(algorithm)
@@ -365,6 +366,8 @@ public open class Algorithm(
      * The length of a finalized digest.
      */
     public open fun outputLen(): Int = this.outputLen.into()
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     override fun equals(other: Any?): Boolean =
         when (other) {

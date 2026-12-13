@@ -32,7 +32,6 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU64
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.untrusted.input.Input
 
@@ -59,6 +58,8 @@ public open class PublicKey(
 
     // Note: Refactor `signature.KeyPair` to get rid of this.
     public override fun asRef(): List<UByte> = this.serialized
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object {
         public fun fromModulusAndExponent(n: Input, e: Input, nMinBits: BitLength<Int>, nMaxBits: BitLength<Int>, eMinValue: PublicExponent, cpuFeatures: Features): Result<PublicKey, KeyRejected> {

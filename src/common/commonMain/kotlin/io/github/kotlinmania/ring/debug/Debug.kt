@@ -31,6 +31,8 @@ public open class HexStr(
         return Result.Ok<Unit, Error>(Unit)
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object
 }
 

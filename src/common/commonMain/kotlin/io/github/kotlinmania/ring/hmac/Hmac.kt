@@ -249,6 +249,8 @@ public open class Key(
         return verifySlicesAreEqual(computed.asRef(), tag).mapErr({ VerifyError.Mismatch })
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         /**
          * Generate an HMAC signing key using the given digest algorithm with a
@@ -404,6 +406,8 @@ public open class Context(
             }
         })
     }
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object {
         /**

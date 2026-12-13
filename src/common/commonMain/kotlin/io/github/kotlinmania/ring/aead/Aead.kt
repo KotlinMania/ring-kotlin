@@ -95,6 +95,8 @@ public open class Aad<A>(
 
     public open fun eq(other: Aad<A>): Boolean = (this.value == other.value)
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         /**
          * Construct the `Aad` from the given bytes.

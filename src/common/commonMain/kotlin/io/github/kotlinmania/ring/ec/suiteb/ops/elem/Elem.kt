@@ -19,8 +19,6 @@ import io.github.kotlinmania.rustlang.core.mem.asMutPtr
 import io.github.kotlinmania.rustlang.core.mem.asPtr
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.NUM_LIMBS as P256_NUM_LIMBS
 import io.github.kotlinmania.ring.ec.suiteb.ops.p384.NUM_LIMBS as P384_NUM_LIMBS
 

@@ -143,7 +143,7 @@ public class Ed25519TestsTests {
                 testSignatureVerification(publicKey, msg, expectedSig, Result.Ok<Unit, Any?>(Unit))
                 var tamperedSig = expectedSig
                 tamperedSig[0] = tamperedSig[0] xor 1
-                testSignatureVerification(publicKey, msg, tamperedSig, Result.Err(Unspecified))
+                testSignatureVerification(publicKey, msg, tamperedSig, Result.Err(Unspecified()))
                 Result.Ok<Unit, Any?>(Unit)
             },
         )
@@ -162,7 +162,7 @@ public class Ed25519TestsTests {
             val expectedResult =
                 when (val matchVal = testCase.consumeString("Result")) {
                     "P" -> Result.Ok<Unit, Any?>(Unit)
-                    "F" -> Result.Err(Unspecified)
+                    "F" -> Result.Err(Unspecified())
                     else -> {
                         val s = matchVal
                         error("$s is not a valid result")
@@ -221,7 +221,7 @@ public class Ed25519TestsTests {
         // Test `Copy`.
         run<PublicKey> { keyPair.publicKey() }
         // Test `Debug`.
-        check(PUBLIC_KEY_DEBUG == RustAllocString.from("${keyPair.publicKey()}"))
+        check(PUBLIC_KEY_DEBUG == (RustAllocString.from("${keyPair.publicKey()}")).asStr())
         check(RustAllocString.from("Ed25519KeyPair { public_key: ${keyPair.publicKey()} }") == RustAllocString.from("$keyPair"))
     }
 }

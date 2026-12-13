@@ -32,6 +32,8 @@ public open class PublicKeyComponents<B>(
             Result.Ok<Unit, Error>(Unit)
         }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         public fun <B> from(publicKey: PublicKey): PublicKeyComponents<B> =
             PublicKeyComponents(n = publicKey

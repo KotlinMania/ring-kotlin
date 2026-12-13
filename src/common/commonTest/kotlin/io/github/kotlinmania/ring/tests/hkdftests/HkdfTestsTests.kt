@@ -63,7 +63,7 @@ public class HkdfTestsTests {
                 val alg =
                     run {
                         val digestAlg =
-                            when (val tryResult = testCase.consumeDigestAlg("Hash").okOr(Unspecified)) {
+                            when (val tryResult = testCase.consumeDigestAlg("Hash").okOr(Unspecified())) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
                                 is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
                             }
@@ -120,13 +120,13 @@ public class HkdfTestsTests {
                 // Test length mismatch (smaller).
                 val okm2 = prk.expand(listOf("info".encodeToByteArray()), My(2)).unwrap()
                 var buf = UByteArray(1) { 0u.toUByte() }
-                check((okm2.fill(buf)).rustEquals(Result.Err(Unspecified)))
+                check((okm2.fill(buf)).rustEquals(Result.Err(Unspecified())))
             }
             run {
                 // Test length mismatch (larger).
                 val okm3 = prk.expand(listOf("info".encodeToByteArray()), My(2)).unwrap()
                 var buf1 = UByteArray(3) { 0u.toUByte() }
-                check((okm3.fill(buf1)).rustEquals(Result.Err(Unspecified)))
+                check((okm3.fill(buf1)).rustEquals(Result.Err(Unspecified())))
             }
             run {
                 // Control for above two tests.

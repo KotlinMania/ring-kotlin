@@ -85,6 +85,8 @@ public open class SealingKey<N : NonceSequence>(
         )
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         public fun <N : NonceSequence> new(key: UnboundKey, nonceSequence: N): SealingKey<N> = SealingKey(key = key.intoInner(), nonceSequence = nonceSequence)
     }

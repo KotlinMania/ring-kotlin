@@ -26,7 +26,6 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.splitAtMut
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
@@ -106,7 +105,7 @@ public fun privateKeyAsScalar(n: Modulus<N>, privateKey: Seed): Scalar {
 public fun checkScalarBigEndianBytes(ops: PrivateKeyOps, bytes: List<UByte>, cpu: Features): Result<Unit, Unspecified> {
     check(bytes.size == ops.common.len())
     val n = ops.common.scalarModulus(cpu)
-    return scalarFromBigEndianBytes(n, bytes).map({ Unit })
+    return scalarFromBigEndianBytes(n, bytes).map({})
 }
 
 // Parses a fixed-length (zero-padded) big-endian-encoded scalar in the range

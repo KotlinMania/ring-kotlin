@@ -27,7 +27,6 @@ import io.github.kotlinmania.ring.polyfill.usizeFromU64
 import io.github.kotlinmania.rustlang.core.mem.splitAtMut
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.chunks
-import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 
 public open class Context<K> internal constructor(
     public var xi: Xi,

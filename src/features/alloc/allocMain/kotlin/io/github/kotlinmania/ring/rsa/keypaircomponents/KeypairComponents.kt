@@ -49,5 +49,7 @@ public open class KeyPairComponents<Public, Private>(
         }
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object
 }

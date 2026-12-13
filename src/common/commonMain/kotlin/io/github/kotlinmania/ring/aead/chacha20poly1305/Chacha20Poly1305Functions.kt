@@ -20,7 +20,6 @@ import io.github.kotlinmania.ring.polyfill.u64FromUsize
 import io.github.kotlinmania.rustlang.core.mem.splitAtMut
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 import io.github.kotlinmania.rustlang.core.str.len
 
 public fun seal(key: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, cpu: Features): Result<Tag, InputTooLongError<Int>> {

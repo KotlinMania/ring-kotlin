@@ -34,6 +34,6 @@ public class RandTestsTests {
     public fun testSystemRandomTraits() {
         compileTimeAssertClone<SystemRandom>()
         compileTimeAssertSend<SystemRandom>()
-        check("SystemRandom(())" == RustAllocString.from("${SystemRandom.new()}"))
+        check("SystemRandom(())" == (RustAllocString.from("${SystemRandom.new()}")).asStr())
     }
 }

@@ -18,7 +18,6 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.polyfill.slice.splitFirstChunkMut
 import io.github.kotlinmania.rustlang.core.mem.splitAt
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.splitAt
 
 // The [chacha20-poly1305@openssh.com] AEAD-ish construct.
 //

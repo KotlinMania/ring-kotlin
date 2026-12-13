@@ -10,11 +10,14 @@ This is a Kotlin Multiplatform line-by-line transliteration port of [`briansmith
 
 ### Porting status
 
-This is an **in-progress port** at its first step. The Kotlin here is the unedited first pass of `rust-kotlin.kexe` over `ring` `0.17.14`, whose source is in `tmp/ring-0.17.14/`. It has not been built or tested. The goal is feature parity with the upstream Rust crate while providing a native Kotlin Multiplatform API. Where a Kotlin file carries a `// port-lint: source <path>` header, it names the upstream Rust file it was translated from, so the AST-distance tool can track provenance.
+This is an **in-progress port** at its first step. The Kotlin here is the output of `rust-kotlin.kexe` over `ring` `0.17.14`, whose source is in `tmp/ring-0.17.14/`, formatted with `ktlintFormat` and not edited by hand. Its build runs and it does not compile yet. The goal is feature parity with the upstream Rust crate while providing a native Kotlin Multiplatform API. Where a Kotlin file carries a `// port-lint: source <path>` header, it names the upstream Rust file it was translated from, so the AST-distance tool can track provenance.
 
-- `src/rand.rs` has no Kotlin: the translator crashes on it (board card `t_aad662e7`).
-- The 76 C functions ring declares through `prefixed_extern!` have no foreign declarations, actuals or C companions; the Kotlin keeps their call sites (board card `t_af38ac41`). Ring's own C and assembly sources are not built here.
-- Upstream dependencies with no Kotlin port in the workspace yet: `untrusted`.
+Measured with `./gradlew publicationCheck --continue --no-daemon` on a macOS host:
+
+- Dependencies resolve. `libc-kotlin` and `windows-sys-kotlin` are declared for the source sets whose files import them (`project.dependencies.sourceSet.*` in `gradle.properties`), as ring declares them for single targets; the others are in the common bundle. Its `io.github.kotlinmania` dependencies are taken from Maven Local (`maven.properties`): `rust-lang-kotlin` 0.4.6, `libc-kotlin` 0.1.14, `windows-sys-kotlin` 0.1.4 and `untrusted-kotlin` 0.1.1 are published only there until Maven Central takes releases again.
+- Bindings: 108 C-backed declarations. Each of the 60 `expect` declarations is met by an `actual` on every platform source set that sees it, and every one calls C. The cinterop definitions and the C wrapper build for all eleven native targets, and the JNI C compiles for the host and for Android. The N-API addon is not reached, and ring's own C and assembly sources are not built here.
+- The Kotlin does not compile on any of the seventeen targets. The common code reports about 1,575 errors on each target, and the platform source sets add their own: 3 in each platform's actuals, 128 in `x86_64Main`, 43 in `aarch64Main`, 17 in `appleMain`, 11 in `mingwMain`. They are the translator's to fix; no file here is to be edited by hand.
+- No test is compiled or run. ktlint passes; detekt reports six findings.
 
 ---
 

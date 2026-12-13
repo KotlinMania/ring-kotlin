@@ -99,6 +99,8 @@ public open class EdDSAParameters :
         return Result.Ok<Unit, Unspecified>(Unit)
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<EdDSAParameters> =
             StructTypeLayout(
