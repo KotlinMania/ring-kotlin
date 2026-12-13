@@ -74,7 +74,11 @@ public open class OwnedModulus<M>(
             is Result.Err<*, *> -> return Result.Err<Elem<L, Unencoded>, Unspecified>(tryResult.errValue())
         }
         var limbs = BoxedLimbs.zero<M>(l.limbs().size)
-        run { val dstTmp0 = limbs; val srcTmp0 = this.inner.limbs(); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+        run {
+            val dstTmp0 = limbs
+            val srcTmp0 = this.inner.limbs()
+            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        }
         return Result.Ok<Elem<L, Unencoded>, Unspecified>(Elem(limbs = limbs, encoding = PhantomData()))
     }
 
@@ -86,18 +90,19 @@ public open class OwnedModulus<M>(
         public fun <M> from(n: OwnedModulusValue<M>): OwnedModulus<M> {
             // nModR = n % r. As explained in the documentation for `n0`, this is
             // done by taking the lowest `N0.LIMBS_USED` limbs of `n`.
-            val n0 = run {
-                fun bnNegInvModRU64(n1: ULong): ULong = fromExternBnNegInvModRU64(n1)
-                // Note: u64.from isn't guaranteed to be constant time.
-                var nModR: ULong = n.limbs()[0]
-                if (N0.LIMBS_USED == 2) {
-                    // Note: If we use `<< LIMB_BITS` here then 64-bit builds
-                    // fail to compile because of `deny(exceedingBitshifts)`.
-                    check(LIMB_BITS == 32)
-                    nModR = nModR or (n.limbs()[1] shl 32)
+            val n0 =
+                run {
+                    fun bnNegInvModRU64(n1: ULong): ULong = fromExternBnNegInvModRU64(n1)
+                    // Note: u64.from isn't guaranteed to be constant time.
+                    var nModR: ULong = n.limbs()[0]
+                    if (N0.LIMBS_USED == 2) {
+                        // Note: If we use `<< LIMB_BITS` here then 64-bit builds
+                        // fail to compile because of `deny(exceedingBitshifts)`.
+                        check(LIMB_BITS == 32)
+                        nModR = nModR or (n.limbs()[1] shl 32)
+                    }
+                    N0.precalculated(bnNegInvModRU64(nModR))
                 }
-                N0.precalculated(bnNegInvModRU64(nModR))
-            }
             return OwnedModulus(inner = n, n0 = n0)
         }
     }

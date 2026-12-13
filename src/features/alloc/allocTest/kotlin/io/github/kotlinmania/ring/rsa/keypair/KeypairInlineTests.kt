@@ -32,7 +32,11 @@ public class KeypairInlineTests {
             for (testCase1 in testCases) {
                 val padded = Vec.fromElem(0, key1.public.modulusLen())
                 val zeroes = padded.len() - testCase1.len()
-                run { val dstTmp1 = padded; val srcTmp1 = testCase1; for (idxTmp1 in srcTmp1.indices) dstTmp1[(zeroes) + idxTmp1] = srcTmp1[idxTmp1] }
+                run {
+                    val dstTmp1 = padded
+                    val srcTmp1 = testCase1
+                    for (idxTmp1 in srcTmp1.indices) dstTmp1[(zeroes) + idxTmp1] = srcTmp1[idxTmp1]
+                }
                 run<Elem> { key1.privateExponentiate(padded.asSlice(), cpu).unwrap() }
             }
             Result.Ok<Unit, Unspecified>(Unit)

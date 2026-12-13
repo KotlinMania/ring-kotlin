@@ -43,20 +43,34 @@ public open class RsaParameters internal constructor(
         public operator fun invoke(
             paddingAlg: Verification,
             minBits: BitLength<Int>,
-        ): RsaParameters = RsaParameters(
-            paddingAlg = paddingAlg,
-            minBitsCtorArg = minBits,
-        )
+        ): RsaParameters =
+            RsaParameters(
+                paddingAlg = paddingAlg,
+                minBitsCtorArg = minBits,
+            )
     }
 }
 
 internal fun parsePublicKey(input: Input): Result<Pair<Positive, Positive>, Unspecified> {
     return input.readAll(Unspecified(), { input1 ->
-        nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, Unspecified(), closure@{ input2: Reader ->
-            val n = when (val tryResult = positiveInteger(input2)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err<R, E>(tryResult.errValue()) }
-            val e = when (val tryResult = positiveInteger(input2)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err<R, E>(tryResult.errValue()) }
-            Result.Ok<R, E>(Pair(n, e))
-        })
+        nested(
+            input1,
+            io.github.kotlinmania.ring.io.der.Tag.Sequence,
+            Unspecified(),
+            closure@{ input2: Reader ->
+                val n =
+                    when (val tryResult = positiveInteger(input2)) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return@closure Result.Err<R, E>(tryResult.errValue())
+                    }
+                val e =
+                    when (val tryResult = positiveInteger(input2)) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return@closure Result.Err<R, E>(tryResult.errValue())
+                    }
+                Result.Ok<R, E>(Pair(n, e))
+            },
+        )
     })
 }
 

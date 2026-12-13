@@ -80,8 +80,16 @@ internal fun pkcs1Encode(pkcs1: Pkcs1, mHash: Digest, mOut: MutableList<UByte>) 
     }
     em[2 + padLen] = 0u.toUByte()
     val (digestPrefix, digestDst) = ((em).subList(3 + padLen, (em).size)).splitAtMut(pkcs1.digestinfoPrefix.size)
-    run { val dstTmp0 = digestPrefix; val srcTmp0 = pkcs1.digestinfoPrefix; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-    run { val dstTmp1 = digestDst; val srcTmp1 = mHash.asRef(); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+    run {
+        val dstTmp0 = digestPrefix
+        val srcTmp0 = pkcs1.digestinfoPrefix
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+    }
+    run {
+        val dstTmp1 = digestDst
+        val srcTmp1 = mHash.asRef()
+        for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+    }
 }
 
 // Intentionally not exposed except internally for signature verification. At a

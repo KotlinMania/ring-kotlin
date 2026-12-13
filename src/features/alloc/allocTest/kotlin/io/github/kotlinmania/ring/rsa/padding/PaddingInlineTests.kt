@@ -44,30 +44,33 @@ public class PaddingInlineTests {
     // Tests PSS encoding for various public modulus lengths.
     @kotlin.test.Test
     public fun testPssPaddingEncode() {
-        test.run(testVectorFile("rsa_pss_padding_tests.txt"), closure1@{ section: String, testCase: TestCase ->
-            check(section == "")
-            val digestName = testCase.consumeString("Digest")
-            val alg =
-                when (digestName) {
-                    "SHA256" -> RSA_PSS_SHA256
-                    "SHA384" -> RSA_PSS_SHA384
-                    "SHA512" -> RSA_PSS_SHA512
-                    else -> error("Unsupported digest: $digestName")
+        test.run(
+            testVectorFile("rsa_pss_padding_tests.txt"),
+            closure1@{ section: String, testCase: TestCase ->
+                check(section == "")
+                val digestName = testCase.consumeString("Digest")
+                val alg =
+                    when (digestName) {
+                        "SHA256" -> RSA_PSS_SHA256
+                        "SHA384" -> RSA_PSS_SHA384
+                        "SHA512" -> RSA_PSS_SHA512
+                        else -> error("Unsupported digest: $digestName")
+                    }
+                val msg = testCase.consumeBytes("Msg")
+                val salt = testCase.consumeBytes("Salt")
+                val encoded = testCase.consumeBytes("EM")
+                val bitLen = testCase.consumeUsizeBits("Len")
+                val expectedResult = testCase.consumeString("Result")
+                if (expectedResult != "P") {
+                    return@closure1 Result.Ok<Unit, Unspecified>(Unit)
                 }
-            val msg = testCase.consumeBytes("Msg")
-            val salt = testCase.consumeBytes("Salt")
-            val encoded = testCase.consumeBytes("EM")
-            val bitLen = testCase.consumeUsizeBits("Len")
-            val expectedResult = testCase.consumeString("Result")
-            if (expectedResult != "P") {
-                return@closure1 Result.Ok<Unit, Unspecified>(Unit)
-            }
-            val rng = test.rand.FixedSliceRandom(bytes = salt)
-            val mOut = Vec.fromElem(0u.toUByte(), bitLen.asUsizeBytesRoundedUp(), PrimitiveLayouts.U8)
-            val digest = digest(alg.digestAlg(), msg.asSlice())
-            alg.encode(digest, mOut.asMutSlice(), bitLen, rng).unwrap()
-            check(mOut == encoded)
-            Result.Ok<Unit, Unspecified>(Unit)
-        })
+                val rng = test.rand.FixedSliceRandom(bytes = salt)
+                val mOut = Vec.fromElem(0u.toUByte(), bitLen.asUsizeBytesRoundedUp(), PrimitiveLayouts.U8)
+                val digest = digest(alg.digestAlg(), msg.asSlice())
+                alg.encode(digest, mOut.asMutSlice(), bitLen, rng).unwrap()
+                check(mOut == encoded)
+                Result.Ok<Unit, Unspecified>(Unit)
+            },
+        )
     }
 }

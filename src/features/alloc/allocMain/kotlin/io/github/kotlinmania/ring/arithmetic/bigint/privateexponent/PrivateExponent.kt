@@ -19,7 +19,11 @@ public open class PrivateExponent(
     public companion object {
         // `p` is the modulus for which the exponent is in the interval [1, `p` - 1).
         public fun <M> fromBeBytesPadded(input: Input, p: Modulus<M>): Result<PrivateExponent, Unspecified> {
-            val dP = when (val tryResult = BoxedLimbs.fromBeBytesPaddedLessThan(input, p)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PrivateExponent, Unspecified>(tryResult.errValue()) }
+            val dP =
+                when (val tryResult = BoxedLimbs.fromBeBytesPaddedLessThan(input, p)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PrivateExponent, Unspecified>(tryResult.errValue())
+                }
             // Proof that `dP<p - 1`:
             //
             // If `dP<p` then either `dP == p - 1` or `dP<p - 1`. Since `p` is
