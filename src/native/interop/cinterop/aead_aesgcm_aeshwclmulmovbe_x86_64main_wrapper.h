@@ -1,5 +1,6 @@
 #ifndef RING_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_WRAPPER_H
 #define RING_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_WRAPPER_H
+#if defined(__x86_64__) || defined(_M_X64)
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -16,4 +17,5 @@ uint64_t ringAeadAesgcmAeshwclmulmovbeX8664mainOpenExternAesniGcmDecrypt(void* i
 }
 #endif
 
+#endif /* defined(__x86_64__) || defined(_M_X64) */
 #endif /* RING_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_WRAPPER_H */

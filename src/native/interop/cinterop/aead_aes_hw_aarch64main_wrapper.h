@@ -1,5 +1,6 @@
 #ifndef RING_AEAD_AES_HW_AARCH64MAIN_AEAD_AES_HW_AARCH64MAIN_WRAPPER_H
 #define RING_AEAD_AES_HW_AARCH64MAIN_AEAD_AES_HW_AARCH64MAIN_WRAPPER_H
+#if defined(__aarch64__) || defined(_M_ARM64)
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -16,4 +17,5 @@ void ringAeadAesHwAarch64mainCtr32EncryptWithinExternAesHwCtr32EncryptBlocks(voi
 }
 #endif
 
+#endif /* defined(__aarch64__) || defined(_M_ARM64) */
 #endif /* RING_AEAD_AES_HW_AARCH64MAIN_AEAD_AES_HW_AARCH64MAIN_WRAPPER_H */

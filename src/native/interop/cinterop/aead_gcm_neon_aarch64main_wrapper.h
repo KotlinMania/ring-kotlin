@@ -1,5 +1,6 @@
 #ifndef RING_AEAD_GCM_NEON_AARCH64MAIN_AEAD_GCM_NEON_AARCH64MAIN_WRAPPER_H
 #define RING_AEAD_GCM_NEON_AARCH64MAIN_AEAD_GCM_NEON_AARCH64MAIN_WRAPPER_H
+#if defined(__aarch64__) || defined(_M_ARM64)
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -17,4 +18,5 @@ void ringAeadGcmNeonAarch64mainUpdateBlocksExternGcmGhashNeon(void* xi, void* ht
 }
 #endif
 
+#endif /* defined(__aarch64__) || defined(_M_ARM64) */
 #endif /* RING_AEAD_GCM_NEON_AARCH64MAIN_AEAD_GCM_NEON_AARCH64MAIN_WRAPPER_H */

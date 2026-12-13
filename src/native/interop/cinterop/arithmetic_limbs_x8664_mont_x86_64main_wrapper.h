@@ -1,5 +1,6 @@
 #ifndef RING_ARITHMETIC_LIMBS_X8664_MONT_X86_64MAIN_ARITHMETIC_LIMBS_X8664_MONT_X86_64MAIN_WRAPPER_H
 #define RING_ARITHMETIC_LIMBS_X8664_MONT_X86_64MAIN_ARITHMETIC_LIMBS_X8664_MONT_X86_64MAIN_WRAPPER_H
+#if defined(__x86_64__) || defined(_M_X64)
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -23,4 +24,5 @@ void ringArithmeticLimbsX8664MontX8664mainPower5AmmExternBnPowerx5(void* rp, voi
 }
 #endif
 
+#endif /* defined(__x86_64__) || defined(_M_X64) */
 #endif /* RING_ARITHMETIC_LIMBS_X8664_MONT_X86_64MAIN_ARITHMETIC_LIMBS_X8664_MONT_X86_64MAIN_WRAPPER_H */
