@@ -17,7 +17,13 @@ public fun <T> assertIterator(it: Iterator<T>, expected: List<T>) {
  */
 internal fun <T> assertExactSizeIterator(it: Iterator<T>, expected: List<T>) {
     check(it.len() == expected.size)
-    check(Pair(0, null) == run { val n = ArrayDeque(expected).size; Pair(n, n) })
+    check(
+        Pair(0, null) ==
+            run {
+                val n = ArrayDeque(expected).size
+                Pair(n, n)
+            },
+    )
     for (i in 0 until expected.size) {
         val len = it.len()
         check(len == expected.size - i)

@@ -17,7 +17,7 @@ import io.github.kotlinmania.ring.testutil.testVectorFile
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // ECDSA Signatures using the P-256 and P-384 curves.
 
@@ -50,7 +50,7 @@ public class DigestScalarInlineTests {
             check(input.len() == digestAlg.outputLen())
             check(output.len() == ops.scalarOps.scalarBytesLen())
             check(output.len() == n.bytesLen())
-            val expected = scalarParseBigEndianVariable(n, AllowZero.Yes, Input.from(output)).unwrap()
+            val expected = scalarParseBigEndianVariable(n, AllowZero.Yes, Input.from(output.asSlice())).unwrap()
             val actual = digestBytesScalar(n, input.asSlice())
             check(ops.scalarOps.leakLimbs(actual) == ops.scalarOps.leakLimbs(expected))
             Result.Ok<Unit, Unspecified>(Unit)

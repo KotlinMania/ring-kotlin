@@ -7,7 +7,7 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.limb.Limb
 import io.github.kotlinmania.ring.limb.limbsRejectEvenLeakBit
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 public open class PrivateExponent(
     // Unlike most `[Limb]` we deal with, these are stored most significant

@@ -222,13 +222,21 @@ internal fun tryDerive(algorithm: Algorithm, iterations: NonZeroU32, salt: List<
     // in https://jbp.io/2015/08/11/pbkdf2-performance-matters/. However, it
     // hasn't been optimized to the same extent as fastpbkdf2. In particular,
     // this implementation is probably doing a lot of unnecessary copying.
-    val secret1 = when (val tryResult = Key.tryNew(algorithm.value, secret, cpu).mapErr(DeriveError::secretTooLong)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, DeriveError>(tryResult.errValue()) }
+    val secret1 =
+        when (val tryResult = Key.tryNew(algorithm.value, secret, cpu).mapErr(DeriveError::secretTooLong)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, DeriveError>(tryResult.errValue())
+        }
     // Clear |out|.
     out.fill(0)
     var idx: UInt = 0u
     val outLen = out.size
     for (chunk in out.chunksMut(outputLen)) {
-        idx = when (val tryResult = (idx.checkedAdd(1u)?.let { Result.Ok<UInt, DeriveError>(it) } ?: Result.Err<UInt, DeriveError>(DeriveError.tooMuchOutputRequested(TooMuchOutputRequestedError.new(outLen))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, DeriveError>(tryResult.errValue()) }
+        idx =
+            when (val tryResult = (idx.checkedAdd(1u)?.let { Result.Ok<UInt, DeriveError>(it) } ?: Result.Err<UInt, DeriveError>(DeriveError.tooMuchOutputRequested(TooMuchOutputRequestedError.new(outLen))))) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, DeriveError>(tryResult.errValue())
+            }
         // If the salt is too long, then we'll detect this on the first
         // iteration before we've written any output.
         when (val tryResult = deriveBlock(secret1, iterations, salt, idx, chunk, cpu).mapErr(DeriveError::saltTooLong)) {
@@ -243,7 +251,11 @@ internal fun deriveBlock(secret: Key, iterations: NonZeroU32, salt: List<UByte>,
     val ctx = Context.withKey(secret)
     ctx.update(salt)
     ctx.update(UInt.toBeBytes(idx))
-    var u = when (val tryResult = ctx.trySign(cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError<Int>>(tryResult.errValue()) }
+    var u =
+        when (val tryResult = ctx.trySign(cpu)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError<Int>>(tryResult.errValue())
+        }
     var remaining: UInt = iterations.into()
     while (true) {
         xorAssignAtStart(out, u.asRef())
@@ -254,7 +266,11 @@ internal fun deriveBlock(secret: Key, iterations: NonZeroU32, salt: List<UByte>,
         // This will not fail, because the output of HMAC is never too long to
         // be an input for the same algorithm, but we can't prove that with
         // only locally-available information.
-        u = when (val tryResult = secret.sign(u.asRef(), cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError<Int>>(tryResult.errValue()) }
+        u =
+            when (val tryResult = secret.sign(u.asRef(), cpu)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError<Int>>(tryResult.errValue())
+            }
     }
     return Result.Ok<Unit, InputTooLongError<Int>>(Unit)
 }
@@ -288,15 +304,29 @@ internal fun tryVerify(algorithm: Algorithm, iterations: NonZeroU32, salt: List<
     }
     val derivedBuf = UByteArray((MAX_OUTPUT_LEN).toInt()) { 0u.toUByte() }
     val outputLen = digestAlg.outputLen()
-    val secret1 = when (val tryResult = Key.tryNew(algorithm.value, secret, cpu).mapErr(VerifyError::secretTooLong)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue()) }
+    val secret1 =
+        when (val tryResult = Key.tryNew(algorithm.value, secret, cpu).mapErr(VerifyError::secretTooLong)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue())
+        }
     var idx: UInt = 0u
     var matches = 1
     for (previouslyDerivedChunk in previouslyDerived.chunks(outputLen)) {
-        idx = when (val tryResult = (idx.checkedAdd(1u)?.let { Result.Ok<UInt, VerifyError>(it) } ?: Result.Err<UInt, VerifyError>(run {
-            // `previouslyDerived` is so gigantic that PBKDF2 couldn't
-            // have been used to compute it.
-            VerifyError.Mismatch(Unit)
-        }))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue()) }
+        idx =
+            when (
+                val tryResult = (
+                    idx.checkedAdd(1u)?.let { Result.Ok<UInt, VerifyError>(it) } ?: Result.Err<UInt, VerifyError>(
+                        run {
+                            // `previouslyDerived` is so gigantic that PBKDF2 couldn't
+                            // have been used to compute it.
+                            VerifyError.Mismatch(Unit)
+                        },
+                    )
+                )
+            ) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue())
+            }
         val derivedChunk = ((derivedBuf).sliceArray(0 until previouslyDerivedChunk.size))
         derivedChunk.fill(0)
         when (val tryResult = deriveBlock(secret1, iterations, salt, idx, derivedChunk.toMutableList(), cpu).mapErr(VerifyError::saltTooLong)) {

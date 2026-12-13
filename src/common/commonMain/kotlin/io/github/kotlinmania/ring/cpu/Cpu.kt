@@ -2,6 +2,11 @@
 package io.github.kotlinmania.ring.cpu
 
 import io.github.kotlinmania.ring.polyfill.notsend.NotSend
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 
 public interface GetFeature<T> {
     public fun getFeature(): T?
@@ -57,6 +62,28 @@ public open class Features(
     public open fun values(): Values = Values(values = get(this), cpu = this)
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Features> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Features",
+                    fields =
+                        listOf(
+                            FieldSpec("value", NotSend.typeLayout().sizeBytes, NotSend.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Features(
+                        (NotSend.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
+                    )
+                },
+                { addr, value ->
+                    (NotSend.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Features> = TYPE_LAYOUT
+
         // SAFETY: This must only be called after CPU features have been written
         // and synchronized.
         public fun newAfterFeatureFlagsWrittenAndSyncedUnchecked(): Features = Features(NotSend.VALUE)
@@ -73,7 +100,32 @@ public open class Values(
 
     public open fun cpu(): Features = this.cpu
 
-    public companion object
+    public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Values> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Values",
+                    fields =
+                        listOf(
+                            FieldSpec("values", 4L, 4L),
+                            FieldSpec("cpu", Features.typeLayout().sizeBytes, Features.typeLayout().alignBytes),
+                        ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
+                    Values(
+                        (PrimitiveLayouts.U32).readNative(addr),
+                        (Features.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("cpu")),
+                    )
+                },
+                { addr, value ->
+                    (PrimitiveLayouts.U32).writeNative(addr, value.values)
+                    (Features.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("cpu"), value.cpu)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Values> = TYPE_LAYOUT
+    }
 }
 
 public fun getOrInit(): Features = Features.newNoFeaturesToDetect()

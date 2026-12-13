@@ -43,7 +43,11 @@ public open class HeaderProtectionKey(
      * `sample` must be exactly `self.algorithm().sampleLen()` bytes long.
      */
     public open fun newMask(sample: List<UByte>): Result<UByteArray, Unspecified> {
-        val sample1 = when (val tryResult = UByteArray.tryFrom(sample)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<UByteArray, Unspecified>(tryResult.errValue()) }
+        val sample1 =
+            when (val tryResult = UByteArray.tryFrom(sample)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<UByteArray, Unspecified>(tryResult.errValue())
+            }
         val out = (this.algorithm.newMask)(this.inner, sample1)
         return Result.Ok<UByteArray, Unspecified>(out)
     }
@@ -68,7 +72,16 @@ public open class HeaderProtectionKey(
          * `keyBytes` must be exactly `algorithm.keyLen` bytes long.
          */
         public fun new(algorithm: Algorithm, keyBytes: List<UByte>): Result<HeaderProtectionKey, Unspecified> {
-            return Result.Ok<HeaderProtectionKey, Unspecified>(HeaderProtectionKey(inner = when (val tryResult = (algorithm.init)(keyBytes, features())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<HeaderProtectionKey, Unspecified>(tryResult.errValue()) }, algorithm = algorithm))
+            return Result.Ok<HeaderProtectionKey, Unspecified>(
+                HeaderProtectionKey(
+                    inner =
+                        when (val tryResult = (algorithm.init)(keyBytes, features())) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return Result.Err<HeaderProtectionKey, Unspecified>(tryResult.errValue())
+                        },
+                    algorithm = algorithm,
+                ),
+            )
         }
     }
 }
@@ -169,14 +182,30 @@ public val AES_128: Algorithm = Algorithm(keyLen = 16, init = ::aesInit128, newM
 public val AES_256: Algorithm = Algorithm(keyLen = 32, init = ::aesInit256, newMask = ::aesNewMask, id = AlgorithmID.Aes256)
 
 internal fun aesInit128(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
-    val key1 = when (val tryResult = key.tryInto().mapErr({ Unspecified() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
-    val aesKey = when (val tryResult = Key.new(KeyBytes.Aes128(key1), cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
+    val key1 =
+        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
+    val aesKey =
+        when (val tryResult = Key.new(KeyBytes.Aes128(key1), cpuFeatures)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
     return Result.Ok<KeyInner, Unspecified>(KeyInner.Aes(aesKey))
 }
 
 internal fun aesInit256(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
-    val key1 = when (val tryResult = key.tryInto().mapErr({ Unspecified() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
-    val aesKey = when (val tryResult = Key.new(KeyBytes.Aes256(key1), cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
+    val key1 =
+        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
+    val aesKey =
+        when (val tryResult = Key.new(KeyBytes.Aes256(key1), cpuFeatures)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
     return Result.Ok<KeyInner, Unspecified>(KeyInner.Aes(aesKey))
 }
 
@@ -198,8 +227,17 @@ internal fun aesNewMask(key: KeyInner, sample: Sample): UByteArray {
 public val CHACHA20: Algorithm = Algorithm(keyLen = KEY_LEN, init = ::chacha20Init, newMask = ::chacha20NewMask, id = AlgorithmID.Chacha20)
 
 internal fun chacha20Init(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
-    val chacha20Key: UByteArray = when (val tryResult = key.tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
-    return Result.Ok<KeyInner, Unspecified>(KeyInner.ChaCha20(io.github.kotlinmania.ring.aead.chacha.Key.new(chacha20Key)))
+    val chacha20Key: UByteArray =
+        when (val tryResult = key.tryInto()) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
+    return Result.Ok<KeyInner, Unspecified>(
+        KeyInner.ChaCha20(
+            io.github.kotlinmania.ring.aead.chacha.Key
+                .new(chacha20Key),
+        ),
+    )
 }
 
 internal fun chacha20NewMask(key: KeyInner, sample: Sample): UByteArray {

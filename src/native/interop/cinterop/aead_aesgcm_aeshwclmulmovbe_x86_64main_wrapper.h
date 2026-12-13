@@ -1,0 +1,19 @@
+#ifndef RING_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_WRAPPER_H
+#define RING_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_WRAPPER_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+uint64_t ringAeadAesgcmAeshwclmulmovbeX8664mainSealExternAesniGcmEncrypt(void* input, void* output, uint64_t len, void* key, void* ivec, void* htable, void* xi);
+uint64_t ringAeadAesgcmAeshwclmulmovbeX8664mainOpenExternAesniGcmDecrypt(void* input, void* output, uint64_t len, void* key, void* ivec, void* htable, void* xi);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* RING_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_AEAD_AESGCM_AESHWCLMULMOVBE_X86_64MAIN_WRAPPER_H */

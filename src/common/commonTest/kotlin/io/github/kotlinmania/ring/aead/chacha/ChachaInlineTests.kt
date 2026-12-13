@@ -44,20 +44,27 @@ internal fun chacha20Test(maxAlignmentAndOffset: Pair<Int, Int>, f: (Key, Counte
     val cpu = features()
     // Reuse a buffer to avoid slowing down the tests with allocations.
     val buf = Vec.fromElem(0u.toUByte(), 1300, PrimitiveLayouts.U8)
-    run(testVectorFile("chacha_tests.txt"), closure1@{ section: String, testCase: TestCase ->
-        check(section == "")
-        val key = testCase.consumeBytes("Key")
-        val key1: UByteArray = when (val tryResult = key.asSlice().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-        val key2 = Key.new(key1)
-        val ctr = testCase.consumeUsize("Ctr")
-        val nonce = testCase.consumeBytes("Nonce")
-        val input = testCase.consumeBytes("Input")
-        val output = testCase.consumeBytes("Output")
-        for (len in 0..input.len()) {
-            chacha20TestCaseInner(key2, nonce.asSlice(), ctr.toUInt(), ((input).asSlice().subList(0, len)), ((output).asSlice().subList(0, len)), buf.asMutSlice(), maxAlignmentAndOffset, cpu, f)
-        }
-        Result.Ok<Unit, Unspecified>(Unit)
-    })
+    run(
+        testVectorFile("chacha_tests.txt"),
+        closure1@{ section: String, testCase: TestCase ->
+            check(section == "")
+            val key = testCase.consumeBytes("Key")
+            val key1: UByteArray =
+                when (val tryResult = key.asSlice().tryInto()) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(tryResult.errValue())
+                }
+            val key2 = Key.new(key1)
+            val ctr = testCase.consumeUsize("Ctr")
+            val nonce = testCase.consumeBytes("Nonce")
+            val input = testCase.consumeBytes("Input")
+            val output = testCase.consumeBytes("Output")
+            for (len in 0..input.len()) {
+                chacha20TestCaseInner(key2, nonce.asSlice(), ctr.toUInt(), ((input).asSlice().subList(0, len)), ((output).asSlice().subList(0, len)), buf.asMutSlice(), maxAlignmentAndOffset, cpu, f)
+            }
+            Result.Ok<Unit, Unspecified>(Unit)
+        },
+    )
 }
 
 internal fun chacha20TestCaseInner(key: Key, nonce: List<UByte>, ctr: UInt, input: List<UByte>, expected: List<UByte>, buf: MutableList<UByte>, tupleArg6: Pair<Int, Int>, cpu: Features, f: (Key, Counter, Overlapping, Features) -> Unit) {

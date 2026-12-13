@@ -34,13 +34,14 @@ public class ConstantTimeTestsTests {
                     check(!(initial).contentEquals(copy1))
                     val a = ((initial).sliceArray(0 until len1))
                     val b = ((copy1).sliceArray(0 until len1))
-                    val expectedResult = if (i < len1) {
-                        // The flipped bit is within `b` so `a` and `b` are not equal.
-                        Result.Err(Unspecified)
-                    } else {
-                        // The flipped bit is outside of `b` so `a` and `b` are equal.
-                        Result.Ok(Unit)
-                    }
+                    val expectedResult =
+                        if (i < len1) {
+                            // The flipped bit is within `b` so `a` and `b` are not equal.
+                            Result.Err(Unspecified)
+                        } else {
+                            // The flipped bit is outside of `b` so `a` and `b` are equal.
+                            Result.Ok(Unit)
+                        }
                     check((a.contentEquals(b)) == expectedResult.isOk())
                     // Sanity check.
                     check((verifySlicesAreEqual(a.asList(), b.asList())).rustEquals(expectedResult))

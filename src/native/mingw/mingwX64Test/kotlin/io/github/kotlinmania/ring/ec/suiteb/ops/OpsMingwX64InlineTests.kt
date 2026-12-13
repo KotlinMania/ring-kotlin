@@ -14,6 +14,7 @@ public class OpsMingwX64InlineTests {
     // There is no `ecpNistz256Neg` on other targets.
     @kotlin.test.Test
     public fun p256ElemNegTest() {
-        elemNegTest(COMMON_OPS, ecpNistz256Neg, testVectorFile("ops/p256_elem_neg_tests.txt"))
+        fun ecpNistz256Neg(r: MutPtr, a: ConstPtr) = p256ElemNegTestExternEcpNistz256Neg(r, a)
+        elemNegTest(COMMON_OPS, ::ecpNistz256Neg, testVectorFile("ops/p256_elem_neg_tests.txt"))
     }
 }

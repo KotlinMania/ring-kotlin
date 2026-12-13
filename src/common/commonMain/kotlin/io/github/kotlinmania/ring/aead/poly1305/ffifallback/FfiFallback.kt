@@ -7,6 +7,7 @@ import io.github.kotlinmania.ring.aead.TAG_LEN
 import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.aead.poly1305.Context
 import io.github.kotlinmania.ring.aead.poly1305.Key
+import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -14,6 +15,7 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
 // Note/Note(MSRV): change to `public(super)`.
@@ -23,19 +25,21 @@ public open class State(
     // `input.len % BLOCK_LEN == 0` must be true for every call except the
     // final one.
     public open fun updateInternal(input: List<UByte>) {
+        fun cryptoPoly1305Update(state: Poly1305StateSt, input1: ConstPtr, inLen: NonZeroSizeT) = updateInternalExternCryptoPoly1305Update(state, input1, inLen)
         when (val matchVal = NonZeroUsize.new(input.size)) {
             null -> {}
             else -> {
                 val len = matchVal
                 val input1 = input.asPtr()
-                CryptoPoly1305Update(this.state, input1, len)
+                cryptoPoly1305Update(this.state, input1, len)
             }
         }
     }
 
     public open fun finish(): Tag {
+        fun cryptoPoly1305Finish(statep: Poly1305StateSt, mac: UByteArray) = finishExternCryptoPoly1305Finish(statep, mac)
         val tag = Tag(UByteArray(TAG_LEN) { 0u.toUByte() })
-        CryptoPoly1305Finish(this.state, tag.value)
+        cryptoPoly1305Finish(this.state, tag.value)
         return tag
     }
 
@@ -44,9 +48,10 @@ public open class State(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "State",
-                    fields = listOf(
-                        FieldSpec("state", 128L, 64L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("state", 128L, 64L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -63,8 +68,9 @@ public open class State(
 
         public fun newContext(structArg0: Key): Context {
             val keyAndNonce = structArg0.keyAndNonce
+            fun cryptoPoly1305Init(state: Poly1305StateSt, key: UByteArray) = newContextExternCryptoPoly1305Init(state, key)
             val r = State(state = Poly1305StateSt(r0 = 0u, r1 = 0u, r2 = 0u, r3 = 0u, r4 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, s4 = 0u, h0 = 0u, h1 = 0u, h2 = 0u, h3 = 0u, h4 = 0u, key = UByteArray(16) { 0u.toUByte() }))
-            CryptoPoly1305Init(r.state, keyAndNonce)
+            cryptoPoly1305Init(r.state, keyAndNonce)
             return Context.Fallback(r)
         }
     }
@@ -93,23 +99,24 @@ public open class Poly1305StateSt(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Poly1305StateSt",
-                    fields = listOf(
-                        FieldSpec("r0", 4L, 4L),
-                        FieldSpec("r1", 4L, 4L),
-                        FieldSpec("r2", 4L, 4L),
-                        FieldSpec("r3", 4L, 4L),
-                        FieldSpec("r4", 4L, 4L),
-                        FieldSpec("s1", 4L, 4L),
-                        FieldSpec("s2", 4L, 4L),
-                        FieldSpec("s3", 4L, 4L),
-                        FieldSpec("s4", 4L, 4L),
-                        FieldSpec("h0", 4L, 4L),
-                        FieldSpec("h1", 4L, 4L),
-                        FieldSpec("h2", 4L, 4L),
-                        FieldSpec("h3", 4L, 4L),
-                        FieldSpec("h4", 4L, 4L),
-                        FieldSpec("key", 16L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("r0", 4L, 4L),
+                            FieldSpec("r1", 4L, 4L),
+                            FieldSpec("r2", 4L, 4L),
+                            FieldSpec("r3", 4L, 4L),
+                            FieldSpec("r4", 4L, 4L),
+                            FieldSpec("s1", 4L, 4L),
+                            FieldSpec("s2", 4L, 4L),
+                            FieldSpec("s3", 4L, 4L),
+                            FieldSpec("s4", 4L, 4L),
+                            FieldSpec("h0", 4L, 4L),
+                            FieldSpec("h1", 4L, 4L),
+                            FieldSpec("h2", 4L, 4L),
+                            FieldSpec("h3", 4L, 4L),
+                            FieldSpec("h4", 4L, 4L),
+                            FieldSpec("key", 16L, 1L),
+                        ),
                     repr = ReprKind.C,
                     explicitAlign = 64L,
                 ),
@@ -154,3 +161,9 @@ public open class Poly1305StateSt(
         public fun typeLayout(): StructTypeLayout<Poly1305StateSt> = TYPE_LAYOUT
     }
 }
+
+internal expect fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, key: UByteArray)
+
+internal expect fun updateInternalExternCryptoPoly1305Update(state: Poly1305StateSt, input1: ConstPtr, inLen: NonZeroSizeT)
+
+internal expect fun finishExternCryptoPoly1305Finish(statep: Poly1305StateSt, mac: UByteArray)

@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.arithmetic.limbs.x8664.mont.cinterop
+headers = arithmetic_limbs_x8664_mont_x86_64main_wrapper.h
+headerFilter = arithmetic_limbs_x8664_mont_x86_64main_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = arithmetic_limbs_x8664_mont_x86_64main_wrapper.a

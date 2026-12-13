@@ -4,8 +4,8 @@ package io.github.kotlinmania.ring.io.der
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.raw.fromRef
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 
 // Building blocks for parsing DER-encoded ASN.1 structures.
 //
@@ -90,10 +90,12 @@ public class DerInlineTests {
         }
         for (testIn1 in listOf(ZERO_INTEGER).chain(ArrayDeque(BAD_NONNEGATIVE_INTEGERS))) {
             val result1 = withI(testIn1, ::positiveInteger)
-            check(when {
-                result1 is Result.Err && result1.errValue() == Unspecified() -> true
-                else -> false
-            })
+            check(
+                when {
+                    result1 is Result.Err && result1.errValue() == Unspecified() -> true
+                    else -> false
+                },
+            )
         }
     }
 }

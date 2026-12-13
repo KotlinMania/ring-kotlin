@@ -13,7 +13,7 @@ import io.github.kotlinmania.ring.ec.suiteb.privatekey.privateKeyAsScalar
 import io.github.kotlinmania.ring.ec.suiteb.publickey.parseUncompressedPoint
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // ECDH key agreement using the P-256 and P-384 curves.
 //
@@ -79,7 +79,11 @@ internal fun ecdh(privateKeyOps: PrivateKeyOps, publicKeyOps: PublicKeyOps, out:
     // `parseUncompressedPoint` verifies that the point is not at infinity
     // and that it is on the curve, using the Partial Public-Key Validation
     // Routine.
-    val peerPublicKey1 = when (val tryResult = parseUncompressedPoint(publicKeyOps, q, peerPublicKey)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val peerPublicKey1 =
+        when (val tryResult = parseUncompressedPoint(publicKeyOps, q, peerPublicKey)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     // NIST SP 800-56Ar2 Step 1.
     // NSA Guide Step 3 (except point at infinity check).
     //

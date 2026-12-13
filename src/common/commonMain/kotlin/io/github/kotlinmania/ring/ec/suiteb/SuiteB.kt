@@ -34,8 +34,8 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.untrusted.reader.Reader
 
 // Elliptic curve operations on P-256 & P-384.
 
@@ -171,37 +171,71 @@ internal fun verifyAffinePointIsOnTheCurveScaled(q: Modulus<Q>, tupleArg1: Pair<
 }
 
 public fun keyPairFromPkcs8(curve: Curve, template: Template, input: Input, cpuFeatures: Features): Result<KeyPair, KeyRejected> {
-    val (ecPrivateKey, _) = when (val tryResult = unwrapKey(template, Version.V1Only, input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+    val (ecPrivateKey, _) =
+        when (val tryResult = unwrapKey(template, Version.V1Only, input)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+        }
     val (privateKey, publicKey) =
-        when (val tryResult = ecPrivateKey.readAll(KeyRejected.invalidEncoding(), { input1 ->
-            // https://tools.ietf.org/html/rfc5915#section-3
-            nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, KeyRejected.invalidEncoding(), { input2: Reader -> keyPairFromPkcs8(template, input2) })
-        })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+        when (
+            val tryResult =
+                ecPrivateKey.readAll(KeyRejected.invalidEncoding(), { input1 ->
+                    // https://tools.ietf.org/html/rfc5915#section-3
+                    nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, KeyRejected.invalidEncoding(), { input2: Reader -> keyPairFromPkcs8(template, input2) })
+                })
+        ) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+        }
     return keyPairFromBytes(curve, privateKey, publicKey, cpuFeatures)
 }
 
 internal fun keyPairFromPkcs8(template: Template, input: Reader): Result<Pair<Input, Input>, KeyRejected> {
-    val version = when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue()) }
+    val version =
+        when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue())
+        }
     if (version != 1u.toUByte()) {
         return Result.Err<Pair<Input, Input>, KeyRejected>(KeyRejected.versionNotSupported())
     }
-    val privateKey = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.OctetString).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue()) }
+    val privateKey =
+        when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.OctetString).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue())
+        }
     // [0] parameters (optional).
     if (input.peek(UByte.from(io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0))) {
-        val actualAlgId = when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue()) }
+        val actualAlgId =
+            when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue())
+            }
         if (actualAlgId.asSliceLessSafe() != template.curveOid().asSliceLessSafe()) {
             return Result.Err<Pair<Input, Input>, KeyRejected>(KeyRejected.wrongAlgorithm())
         }
     }
     // [1] publicKey. The RFC says it is optional, but we require it
     // to be present.
-    val publicKey = when (val tryResult = nested(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed1, Unspecified(), ::bitStringWithNoUnusedBits).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue()) }
+    val publicKey =
+        when (val tryResult = nested(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed1, Unspecified(), ::bitStringWithNoUnusedBits).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input>, KeyRejected>(tryResult.errValue())
+        }
     return Result.Ok<Pair<Input, Input>, KeyRejected>(Pair(privateKey, publicKey))
 }
 
 public fun keyPairFromBytes(curve: Curve, privateKeyBytes: Input, publicKeyBytes: Input, cpuFeatures: Features): Result<KeyPair, KeyRejected> {
-    val seed = when (val tryResult = Seed.fromBytes(curve, privateKeyBytes, cpuFeatures).mapErr({ param0 -> KeyRejected.invalidComponent() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-    val r = when (val tryResult = KeyPair.derive(seed, cpuFeatures).mapErr({ param0 -> KeyRejected.unexpectedError() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+    val seed =
+        when (val tryResult = Seed.fromBytes(curve, privateKeyBytes, cpuFeatures).mapErr({ param0 -> KeyRejected.invalidComponent() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+        }
+    val r =
+        when (val tryResult = KeyPair.derive(seed, cpuFeatures).mapErr({ param0 -> KeyRejected.unexpectedError() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+        }
     if (publicKeyBytes.asSliceLessSafe() != r.publicKey().asRef()) {
         return Result.Err<KeyPair, KeyRejected>(KeyRejected.inconsistentComponents())
     }

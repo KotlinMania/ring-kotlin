@@ -30,9 +30,10 @@ public open class NotSend internal constructor(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "NotSend",
-                    fields = listOf(
-                        FieldSpec("value", 0L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 0L, 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -49,9 +50,10 @@ public open class NotSend internal constructor(
 
         public operator fun invoke(
             value: PhantomData<MutPtr>,
-        ): NotSend = NotSend(
-            valueCtorArg = value,
-        )
+        ): NotSend =
+            NotSend(
+                valueCtorArg = value,
+            )
 
         public val VALUE: NotSend
             get() = NotSend(PhantomData())

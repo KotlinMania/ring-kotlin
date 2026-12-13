@@ -31,16 +31,23 @@ internal fun consumeKey(testCase: TestCase, name: String): Key {
 public class AesInlineTests {
     @kotlin.test.Test
     public fun testAes() {
-        run(testVectorFile("aes_tests.txt"), closure1@{ section: String, testCase: TestCase ->
-            check(section == "")
-            val key = consumeKey(testCase, "Key")
-            val input = testCase.consumeBytes("Input")
-            val block: Block = when (val tryResult = input.asSlice().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-            val expectedOutput = testCase.consumeBytes("Output")
-            val output = key.encryptBlock(block)
-            check(output.asRef() == (expectedOutput).asSlice())
-            Result.Ok<Unit, Unspecified>(Unit)
-        })
+        run(
+            testVectorFile("aes_tests.txt"),
+            closure1@{ section: String, testCase: TestCase ->
+                check(section == "")
+                val key = consumeKey(testCase, "Key")
+                val input = testCase.consumeBytes("Input")
+                val block: Block =
+                    when (val tryResult = input.asSlice().tryInto()) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(tryResult.errValue())
+                    }
+                val expectedOutput = testCase.consumeBytes("Output")
+                val output = key.encryptBlock(block)
+                check(output.asRef() == (expectedOutput).asSlice())
+                Result.Ok<Unit, Unspecified>(Unit)
+            },
+        )
     }
 }
 
@@ -49,15 +56,19 @@ internal fun testAesGcmCounterBlocks(inOutLen: Int, expectedFinalCounter: UByteA
     val roundedDown = inOutLen / BLOCK_LEN
     val blocks =
         roundedDown +
-            (if (inOutLen % BLOCK_LEN == 0) {
-                0
-            } else {
-                1
-            })
+            (
+                if (inOutLen % BLOCK_LEN == 0) {
+                    0
+                } else {
+                    1
+                }
+            )
     val blocks1 =
-        (UInt
-            .tryFrom(blocks)
-            .ok())?.let({ NonZeroU32.new(it) })!!
+        (
+            UInt
+                .tryFrom(blocks)
+                .ok()
+        )?.let({ NonZeroU32.new(it) })!!
     val nonce = Nonce.assumeUniqueForKey(UByteArray(12) { 1u.toUByte() })
     val ctr = Counter.one(nonce)
     check(ctr32(ctr) == ubyteArrayOf(0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 1u.toUByte()))

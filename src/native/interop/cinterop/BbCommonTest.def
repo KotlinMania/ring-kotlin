@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.bb.cinterop
+headers = bb_common_test_wrapper.h
+headerFilter = bb_common_test_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = bb_common_test_wrapper.a

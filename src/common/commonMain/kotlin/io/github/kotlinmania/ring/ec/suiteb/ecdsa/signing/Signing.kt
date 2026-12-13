@@ -49,7 +49,7 @@ import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 import kotlin.io.encoding.Base64
 
 // ECDSA Signatures using the P-256 and P-384 curves.
@@ -188,16 +188,25 @@ public open class EcdsaKeyPair internal constructor(
         for (unused in 0 until 100) {
             // Note: iteration conut?
             // Step 1.
-            val k = when (val tryResult = randomScalar(this.alg.privateKeyOps, n, rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Signature, Unspecified>(tryResult.errValue()) }
+            val k =
+                when (val tryResult = randomScalar(this.alg.privateKeyOps, n, rng)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Signature, Unspecified>(tryResult.errValue())
+                }
             val kInv = ops.scalarInvToMont(k, cpu)
             // Step 2.
             val r = privateKeyOps.pointMulBase(k, cpu)
             // Step 3.
-            val r1 = run {
-                val (x, _) = when (val tryResult = affineFromJacobian(privateKeyOps, q, r)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Signature, Unspecified>(tryResult.errValue()) }
-                val x1 = q.elemUnencoded(x)
-                n.elemReducedToScalar(x1)
-            }
+            val r1 =
+                run {
+                    val (x, _) =
+                        when (val tryResult = affineFromJacobian(privateKeyOps, q, r)) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return Result.Err<Signature, Unspecified>(tryResult.errValue())
+                        }
+                    val x1 = q.elemUnencoded(x)
+                    n.elemReducedToScalar(x1)
+                }
             if (n.isZero(r1)) {
                 continue
             }
@@ -205,18 +214,21 @@ public open class EcdsaKeyPair internal constructor(
             // Step 5.
             val e = digestScalar(n, h)
             // Step 6.
-            val s = run {
-                val ePlusDr = scalarOps.scalarProduct(this.d, r1, cpu)
-                n.addAssign(ePlusDr, e)
-                scalarOps.scalarProduct(kInv, ePlusDr, cpu)
-            }
+            val s =
+                run {
+                    val ePlusDr = scalarOps.scalarProduct(this.d, r1, cpu)
+                    n.addAssign(ePlusDr, e)
+                    scalarOps.scalarProduct(kInv, ePlusDr, cpu)
+                }
             if (n.isZero(s)) {
                 continue
             }
             // Step 7 with encoding.
-            return Result.Ok<Signature, Unspecified>(Signature.new({ sigBytes: UByteArray ->
-                (this.alg.formatRs)(scalarOps, r1, s, sigBytes)
-            }))
+            return Result.Ok<Signature, Unspecified>(
+                Signature.new({ sigBytes: UByteArray ->
+                    (this.alg.formatRs)(scalarOps, r1, s, sigBytes)
+                }),
+            )
         }
         return Result.Err<Signature, Unspecified>(Unspecified())
     }
@@ -229,12 +241,13 @@ public open class EcdsaKeyPair internal constructor(
             nonceKey: NonceRandomKey,
             alg: EcdsaSigningAlgorithm,
             publicKey: PublicKey,
-        ): EcdsaKeyPair = EcdsaKeyPair(
-            dCtorArg = d,
-            nonceKey = nonceKey,
-            alg = alg,
-            publicKey = publicKey,
-        )
+        ): EcdsaKeyPair =
+            EcdsaKeyPair(
+                dCtorArg = d,
+                nonceKey = nonceKey,
+                alg = alg,
+                publicKey = publicKey,
+            )
 
         /**
          * Generates a new key pair and returns the key pair serialized as a
@@ -251,8 +264,16 @@ public open class EcdsaKeyPair internal constructor(
          */
         public fun generatePkcs8(alg: EcdsaSigningAlgorithm, rng: SecureRandom): Result<Document, Unspecified> {
             val cpu = features()
-            val privateKey = when (val tryResult = Seed.generate(alg.curve, rng, cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Document, Unspecified>(tryResult.errValue()) }
-            val publicKey = when (val tryResult = privateKey.computePublicKey(cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Document, Unspecified>(tryResult.errValue()) }
+            val privateKey =
+                when (val tryResult = Seed.generate(alg.curve, rng, cpu)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Document, Unspecified>(tryResult.errValue())
+                }
+            val publicKey =
+                when (val tryResult = privateKey.computePublicKey(cpu)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Document, Unspecified>(tryResult.errValue())
+                }
             return Result.Ok<Document, Unspecified>(wrapKey(alg.pkcs8Template, privateKey.bytesLessSafe(), publicKey.asRef()))
         }
 
@@ -269,7 +290,11 @@ public open class EcdsaKeyPair internal constructor(
          * algorithm identifier in the PKCS#8 header.
          */
         public fun fromPkcs8(alg: EcdsaSigningAlgorithm, pkcs8: List<UByte>, rng: SecureRandom): Result<EcdsaKeyPair, KeyRejected> {
-            val keyPair = when (val tryResult = keyPairFromPkcs8(alg.curve, alg.pkcs8Template, Input.from(pkcs8), features())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<EcdsaKeyPair, KeyRejected>(tryResult.errValue()) }
+            val keyPair =
+                when (val tryResult = keyPairFromPkcs8(alg.curve, alg.pkcs8Template, Input.from(pkcs8), features())) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<EcdsaKeyPair, KeyRejected>(tryResult.errValue())
+                }
             return EcdsaKeyPair.new(alg, keyPair, rng)
         }
 
@@ -292,7 +317,11 @@ public open class EcdsaKeyPair internal constructor(
          *     http://www.secg.org/sec1-v2.pdf
          */
         public fun fromPrivateKeyAndPublicKey(alg: EcdsaSigningAlgorithm, privateKey: List<UByte>, publicKey: List<UByte>, rng: SecureRandom): Result<EcdsaKeyPair, KeyRejected> {
-            val keyPair = when (val tryResult = keyPairFromBytes(alg.curve, Input.from(privateKey), Input.from(publicKey), features())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<EcdsaKeyPair, KeyRejected>(tryResult.errValue()) }
+            val keyPair =
+                when (val tryResult = keyPairFromBytes(alg.curve, Input.from(privateKey), Input.from(publicKey), features())) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<EcdsaKeyPair, KeyRejected>(tryResult.errValue())
+                }
             return EcdsaKeyPair.new(alg, keyPair, rng)
         }
 
@@ -302,7 +331,11 @@ public open class EcdsaKeyPair internal constructor(
             val n = alg.privateScalarOps.scalarOps.scalarModulus(cpu)
             val d = privateKeyAsScalar(n, seed)
             val d1 = alg.privateScalarOps.toMont(d, cpu)
-            val nonceKey = when (val tryResult = NonceRandomKey.new(alg, seed, rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<EcdsaKeyPair, KeyRejected>(tryResult.errValue()) }
+            val nonceKey =
+                when (val tryResult = NonceRandomKey.new(alg, seed, rng)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<EcdsaKeyPair, KeyRejected>(tryResult.errValue())
+                }
             return Result.Ok<EcdsaKeyPair, KeyRejected>(EcdsaKeyPair(d = d1, nonceKey = nonceKey, alg = alg, publicKey = PublicKey(publicKey)))
         }
     }
@@ -355,7 +388,11 @@ public open class NonceRandom(
         val nonce = ctx.finish()
         // `copyFromSlice()` panics if the lengths differ, so we don't have
         // to separately assert that the lengths are the same.
-        run { val dstTmp0 = dest; val srcTmp0 = nonce.asRef(); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+        run {
+            val dstTmp0 = dest
+            val srcTmp0 = nonce.asRef()
+            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        }
         return Result.Ok<Unit, Unspecified>(Unit)
     }
 
@@ -423,7 +460,14 @@ internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList
     fun formatIntegerTlv(ops1: ScalarOps, a: Scalar, out1: MutableList<UByte>): Int {
         val fixed = UByteArray((SCALAR_MAX_BYTES + 1).toInt()) { 0u.toUByte() }
         val fixed1 = ((fixed).sliceArray(0 until (ops1.scalarBytesLen() + 1)))
-        run { val subSlice1 = fixed1.sliceArray(1 until fixed1.size); try { bigEndianFromLimbs(ops1.leakLimbs(a), subSlice1) } finally { subSlice1.copyInto(fixed1, destinationOffset = 1) } }
+        run {
+            val subSlice1 = fixed1.sliceArray(1 until fixed1.size)
+            try {
+                bigEndianFromLimbs(ops1.leakLimbs(a), subSlice1)
+            } finally {
+                subSlice1.copyInto(fixed1, destinationOffset = 1)
+            }
+        }
         // Since `aFixedOut` is an extra byte long, it is guaranteed to start
         // with a zero.
         check(fixed1[0] == 0u.toUByte())
@@ -443,7 +487,11 @@ internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList
         run {
             out1[1] = value.size.toUByte()
         }
-        run { val dstTmp1 = ((out1).subList(2, (out1).size)); val srcTmp1 = value; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+        run {
+            val dstTmp1 = ((out1).subList(2, (out1).size))
+            val srcTmp1 = value
+            for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+        }
         return 2 + value.size
     }
     out[0] = fromUByte(io.github.kotlinmania.ring.io.der.Tag.Sequence)

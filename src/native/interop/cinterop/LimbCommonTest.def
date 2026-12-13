@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.limb.cinterop
+headers = limb_common_test_wrapper.h
+headerFilter = limb_common_test_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = limb_common_test_wrapper.a

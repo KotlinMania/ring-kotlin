@@ -10,7 +10,7 @@ import io.github.kotlinmania.ring.testutil.testVectorFile
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // ECDSA Signatures using the P-256 and P-384 curves.
 
@@ -21,19 +21,21 @@ public class VerificationInlineTests {
         run(testVectorFile("../../../../crypto/fipsmodule/ecdsa/ecdsa_verify_tests.txt"), { section: String, testCase: TestCase ->
             check(section == "")
             val curveName = testCase.consumeString("Curve")
-            val publicKey1 = run {
-                val publicKey = Vec.from(listOf(0x04))
-                publicKey.extend(testCase.consumeBytes("X"))
-                publicKey.extend(testCase.consumeBytes("Y"))
-                publicKey
-            }
+            val publicKey1 =
+                run {
+                    val publicKey = Vec.from(listOf(0x04))
+                    publicKey.extend(testCase.consumeBytes("X"))
+                    publicKey.extend(testCase.consumeBytes("Y"))
+                    publicKey
+                }
             val digest = testCase.consumeBytes("Digest")
-            val sig1 = run {
-                val sig = Vec.new()
-                sig.extend(testCase.consumeBytes("R"))
-                sig.extend(testCase.consumeBytes("S"))
-                sig
-            }
+            val sig1 =
+                run {
+                    val sig = Vec.new()
+                    sig.extend(testCase.consumeBytes("R"))
+                    sig.extend(testCase.consumeBytes("S"))
+                    sig
+                }
             val invalid = testCase.consumeOptionalString("Invalid")
             val alg =
                 when (curveName) {

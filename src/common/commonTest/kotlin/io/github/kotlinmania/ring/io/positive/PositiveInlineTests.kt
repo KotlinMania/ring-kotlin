@@ -3,7 +3,7 @@ package io.github.kotlinmania.ring.io.positive
 
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Serialization and deserialization.
 

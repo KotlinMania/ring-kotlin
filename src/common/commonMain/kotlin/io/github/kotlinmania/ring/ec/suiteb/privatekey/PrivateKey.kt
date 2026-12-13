@@ -31,7 +31,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Functionality shared by operations on private keys (ECC keygen and
 // ECDSA signing).
@@ -161,11 +161,12 @@ public fun affineFromJacobian(ops: PrivateKeyOps, q: Modulus<Q>, p: Point): Resu
     val xAff = q.elemProduct(x, zzInv)
     // `yAff` is needed to validate the point is on the curve. It is also
     // needed in the non-ECDH case where we need to output it.
-    val yAff = run {
-        val zzzzInv = q.elemSquared(zzInv)
-        val zzzInv = q.elemProduct(z, zzzzInv)
-        q.elemProduct(y, zzzInv)
-    }
+    val yAff =
+        run {
+            val zzzzInv = q.elemSquared(zzInv)
+            val zzzInv = q.elemProduct(z, zzzzInv)
+            q.elemProduct(y, zzzInv)
+        }
     // If we validated our inputs correctly and then computed (x, y, z), then
     // (x, y, z) will be on the curve. See
     // `verifyAffinePointIsOnTheCurveScaled` for the motivation.
@@ -177,7 +178,11 @@ public fun affineFromJacobian(ops: PrivateKeyOps, q: Modulus<Q>, p: Point): Resu
 }
 
 public fun bigEndianAffineFromJacobian(ops: PrivateKeyOps, q: Modulus<Q>, xOut: MutableList<UByte>, yOut: MutableList<UByte>?, p: Point): Result<Unit, Unspecified> {
-    val (xAff, yAff) = when (val tryResult = affineFromJacobian(ops, q, p)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val (xAff, yAff) =
+        when (val tryResult = affineFromJacobian(ops, q, p)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     val x = q.elemUnencoded(xAff)
     bigEndianFromLimbs(ops.leakLimbs(x), xOut)
     if (yOut != null) {

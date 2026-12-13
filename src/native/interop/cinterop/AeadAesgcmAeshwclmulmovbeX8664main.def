@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.aead.aesgcm.aeshwclmulmovbe.cinterop
+headers = aead_aesgcm_aeshwclmulmovbe_x86_64main_wrapper.h
+headerFilter = aead_aesgcm_aeshwclmulmovbe_x86_64main_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = aead_aesgcm_aeshwclmulmovbe_x86_64main_wrapper.a

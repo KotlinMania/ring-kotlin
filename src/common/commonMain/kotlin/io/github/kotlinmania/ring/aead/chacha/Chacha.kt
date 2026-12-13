@@ -77,9 +77,10 @@ public open class Key(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Key",
-                    fields = listOf(
-                        FieldSpec("words", ((KEY_LEN / 4).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("words", ((KEY_LEN / 4).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -121,9 +122,10 @@ public open class Counter(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Counter",
-                    fields = listOf(
-                        FieldSpec("value", 16L, 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 16L, 4L),
+                        ),
                     repr = ReprKind.TRANSPARENT,
                 ),
                 { addr ->

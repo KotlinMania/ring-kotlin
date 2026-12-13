@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.ec.curve25519.x25519.cinterop
+headers = ec_curve25519_x25519_wrapper.h
+headerFilter = ec_curve25519_x25519_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = ec_curve25519_x25519_wrapper.a

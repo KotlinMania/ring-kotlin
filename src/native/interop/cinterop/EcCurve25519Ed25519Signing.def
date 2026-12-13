@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.ec.curve25519.ed25519.signing.cinterop
+headers = ec_curve25519_ed25519_signing_wrapper.h
+headerFilter = ec_curve25519_ed25519_signing_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = ec_curve25519_ed25519_signing_wrapper.a

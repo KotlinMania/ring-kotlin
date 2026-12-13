@@ -52,7 +52,14 @@ public open class OpeningKey<N : NonceSequence>(
      * overwritten in an unspecified way.
      */
     public open fun openInPlace(aad: Aad<List<UByte>>, inOut: MutableList<UByte>): Result<MutableList<UByte>, Unspecified> {
-        return this.key.openInPlace(when (val tryResult = this.nonceSequence.advance()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue()) }, aad, inOut)
+        return this.key.openInPlace(
+            when (val tryResult = this.nonceSequence.advance()) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
+            },
+            aad,
+            inOut,
+        )
     }
 
     /**
@@ -106,7 +113,15 @@ public open class OpeningKey<N : NonceSequence>(
      * This reassembly can be accomplished with three calls to `openWithin()`.
      */
     public open fun openWithin(aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ciphertextAndTag: RangeFrom<Int>): Result<MutableList<UByte>, Unspecified> {
-        return this.key.openWithin(when (val tryResult = this.nonceSequence.advance()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue()) }, aad, inOut, ciphertextAndTag)
+        return this.key.openWithin(
+            when (val tryResult = this.nonceSequence.advance()) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
+            },
+            aad,
+            inOut,
+            ciphertextAndTag,
+        )
     }
 
     public companion object {

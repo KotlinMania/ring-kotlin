@@ -12,7 +12,7 @@ import io.github.kotlinmania.ring.testutil.testVectorFile
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 public class PaddingInlineTests {
     @kotlin.test.Test
@@ -28,10 +28,10 @@ public class PaddingInlineTests {
                     else -> error("Unsupported digest: $digestName")
                 }
             val msg = testCase.consumeBytes("Msg")
-            val msg1 = Input.from(msg)
+            val msg1 = Input.from(msg.asSlice())
             val mHash = digest(alg.digestAlg(), msg1.asSliceLessSafe())
             val encoded = testCase.consumeBytes("EM")
-            val encoded1 = Input.from(encoded)
+            val encoded1 = Input.from(encoded.asSlice())
             testCase.consumeBytes("Salt")
             val bitLen = testCase.consumeUsizeBits("Len")
             val isValid = testCase.consumeString("Result") == "P"

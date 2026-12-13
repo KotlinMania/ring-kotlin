@@ -40,9 +40,10 @@ public open class Key(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Key",
-                    fields = listOf(
-                        FieldSpec("h", 16L, 16L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("h", 16L, 16L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->

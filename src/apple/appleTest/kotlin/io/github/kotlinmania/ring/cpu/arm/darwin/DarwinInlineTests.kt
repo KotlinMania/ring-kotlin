@@ -19,10 +19,12 @@ public class DarwinInlineTests {
             check(false)
             // ...so we should detect it.
             val cpu = features()
-            check(when (cpu.getFeature()) {
-                else -> true
-                else -> false
-            })
+            check(
+                when (cpu.getFeature()) {
+                    else -> true
+                    else -> false
+                },
+            )
         }
     }
 }

@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop
+headers = ec_suiteb_ops_p256_wrapper.h
+headerFilter = ec_suiteb_ops_p256_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = ec_suiteb_ops_p256_wrapper.a

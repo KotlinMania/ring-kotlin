@@ -11,7 +11,7 @@ import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.ring.rsa.padding.pkcs1.RSA_PKCS1_SHA1_FOR_LEGACY_USE_ONLY
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.chunksMut
-import io.github.kotlinmania.untrusted.Reader
+import io.github.kotlinmania.untrusted.reader.Reader
 
 /**
  * Common features of both RSA padding encoding and RSA padding verification.

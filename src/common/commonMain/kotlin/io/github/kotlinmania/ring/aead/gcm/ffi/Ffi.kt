@@ -21,7 +21,6 @@ import io.github.kotlinmania.rustlang.core.mem.fixedListTypeLayout
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.MutRef
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
 // SAFETY:
@@ -29,15 +28,15 @@ import io.github.kotlinmania.rustlang.core.slice.asPtr
 //    `ghash()`.
 
 public fun interface NewInitCallback {
-    public operator fun invoke(hTable: MutRef<HTable>, arg1: ConstPtr)
+    public operator fun invoke(hTable: HTable, arg1: ULongArray)
 }
 
 public fun interface GmultFCallback {
-    public operator fun invoke(xi: MutRef<Xi>, hTable: ConstPtr)
+    public operator fun invoke(xi: Xi, hTable: HTable)
 }
 
 public fun interface GhashFCallback {
-    public operator fun invoke(xi: MutRef<Xi>, htable: ConstPtr, inp: ConstPtr, len: NonZeroSizeT)
+    public operator fun invoke(xi: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)
 }
 
 public val BLOCK_LEN: Int = 16
@@ -62,9 +61,10 @@ public open class KeyValue(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "KeyValue",
-                    fields = listOf(
-                        FieldSpec("value", 16L, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 16L, 8L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -90,7 +90,9 @@ public open class HTable internal constructor(
 ) {
     public var htable: List<U128>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(htable: List<U128>, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()) : this(allocateNativeCell(htable, AlignedTypeLayout(fieldLayout, 16L)), AlignedTypeLayout(fieldLayout, 16L))
 
@@ -104,11 +106,11 @@ public open class HTable internal constructor(
      *     that `len` is a (non-zero) multiple of `BLOCK_LEN`.
      *   * `f` may inspect CPU features.
      */
-    public open fun gmult(f: GmultFCallback, xi: MutRef<Xi>) {
+    public open fun gmult(f: GmultFCallback, xi: Xi) {
         f(xi, this)
     }
 
-    public open fun ghash(f: GhashFCallback, xi: MutRef<Xi>, input: AsChunks<UByte>) {
+    public open fun ghash(f: GhashFCallback, xi: Xi, input: AsChunks<UByte>) {
         val input1 = input.asFlattened()
         val inputLen =
             when (val matchVal = NonZeroUsize.new(input1.size)) {
@@ -133,8 +135,18 @@ public open class HTable internal constructor(
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable = HTable(fieldStorage, fieldLayout)
 
+        public fun typeLayout(): TypeLayout<HTable> = TransparentTypeLayout(AlignedTypeLayout(fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN), 16L), { ptr, layout -> HTable(ptr, layout) }, { it.htable })
+
         public fun new(init: NewInitCallback, value: KeyValue, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable {
-            val r = HTable(htable = run { val repeatElem0 = U128(hi = 0uL, lo = 0uL); List(HTABLE_LEN) { repeatElem0 } }, fieldLayout = fixedListTypeLayout(U128.typeLayout(), (HTABLE_LEN).toInt()))
+            val r =
+                HTable(
+                    htable =
+                        run {
+                            val repeatElem0 = U128(hi = 0uL, lo = 0uL)
+                            List(HTABLE_LEN) { repeatElem0 }
+                        },
+                    fieldLayout = fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN),
+                )
             init(r, value.value)
             return r
         }
@@ -152,10 +164,11 @@ public open class U128(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "U128",
-                    fields = listOf(
-                        FieldSpec("hi", 8L, 8L),
-                        FieldSpec("lo", 8L, 8L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("hi", 8L, 8L),
+                            FieldSpec("lo", 8L, 8L),
+                        ),
                     repr = ReprKind.C,
                 ),
                 { addr ->
@@ -188,7 +201,9 @@ public open class Xi internal constructor(
 
     public var value: Block
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(value: Block, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
@@ -202,5 +217,7 @@ public open class Xi internal constructor(
         public operator fun invoke(value: Block, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()): Xi = Xi(value, fieldLayout)
 
         public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()): Xi = Xi(fieldStorage, fieldLayout)
+
+        public fun typeLayout(): TypeLayout<Xi> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN), { ptr, layout -> Xi(ptr, layout) }, { it.value })
     }
 }

@@ -11,6 +11,7 @@ import io.github.kotlinmania.ring.ec.curve25519.ops.Elem
 import io.github.kotlinmania.ring.ec.curve25519.ops.ExtPoint
 import io.github.kotlinmania.ring.ec.curve25519.ops.Point
 import io.github.kotlinmania.ring.ec.curve25519.scalar.SCALAR_LEN
+import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.signature.VerificationAlgorithm
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -18,14 +19,16 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // EdDSA Signatures.
 
 /**
  * Parameters for EdDSA signing and verification.
  */
-public open class EdDSAParameters : VerificationAlgorithm, Sealed {
+public open class EdDSAParameters :
+    VerificationAlgorithm,
+    Sealed {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
             f.append("ring::signature::ED25519")
@@ -34,15 +37,56 @@ public open class EdDSAParameters : VerificationAlgorithm, Sealed {
 
     public override fun verify(publicKey: Input, msg: Input, signature: Input): Result<Unit, Unspecified> {
         val cpuFeatures = features()
-        val publicKey1: UByteArray = when (val tryResult = publicKey.asSliceLessSafe().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+        val publicKey1: UByteArray =
+            when (val tryResult = publicKey.asSliceLessSafe().tryInto()) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
         val (signatureR, signatureS) =
-            when (val tryResult = signature.readAll(Unspecified(), closure@{ input ->
-                val signatureR: UByteArray = when (val tryResult = when (val tryResult = input.readBytes(ELEM_LEN)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue()) }.asSliceLessSafe().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue()) }
-                val signatureS: UByteArray = when (val tryResult = when (val tryResult = input.readBytes(SCALAR_LEN)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue()) }.asSliceLessSafe().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue()) }
-                Result.Ok<Pair<UByteArray, UByteArray>, Unspecified>(Pair(signatureR, signatureS))
-            })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-        val signatureS1 = when (val tryResult = Elem.fromBytesChecked(signatureS)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
-        val a = when (val tryResult = ExtPoint.fromEncodedPointVartime(publicKey1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+            when (
+                val tryResult =
+                    signature.readAll(
+                        Unspecified(),
+                        closure@{ input ->
+                            val signatureR: UByteArray =
+                                when (
+                                    val tryResult =
+                                        when (val tryResult = input.readBytes(ELEM_LEN)) {
+                                            is Result.Ok<*, *> -> tryResult.okValue()
+                                            is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                        }.asSliceLessSafe().tryInto()
+                                ) {
+                                    is Result.Ok<*, *> -> tryResult.okValue()
+                                    is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                }
+                            val signatureS: UByteArray =
+                                when (
+                                    val tryResult =
+                                        when (val tryResult = input.readBytes(SCALAR_LEN)) {
+                                            is Result.Ok<*, *> -> tryResult.okValue()
+                                            is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                        }.asSliceLessSafe().tryInto()
+                                ) {
+                                    is Result.Ok<*, *> -> tryResult.okValue()
+                                    is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                }
+                            Result.Ok<Pair<UByteArray, UByteArray>, Unspecified>(Pair(signatureR, signatureS))
+                        },
+                    )
+            ) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
+        val signatureS1 =
+            when (val tryResult = Elem.fromBytesChecked(signatureS)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
+        val a =
+            when (val tryResult = ExtPoint.fromEncodedPointVartime(publicKey1)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
         a.invertVartime()
         val hDigest = eddsaDigest(signatureR, publicKey1.asList(), msg.asSliceLessSafe())
         val h = Elem.fromSha512DigestReduced(hDigest)
@@ -82,3 +126,5 @@ public open class EdDSAParameters : VerificationAlgorithm, Sealed {
  * [Ed25519]: https://ed25519.cr.yp.to/
  */
 public val ED25519: EdDSAParameters = EdDSAParameters()
+
+public expect fun x25519GeDoubleScalarmultVartime(r: Point, aCoeff: Scalar, a: ExtPoint, bCoeff: Scalar)

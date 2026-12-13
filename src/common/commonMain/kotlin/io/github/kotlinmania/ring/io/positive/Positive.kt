@@ -3,7 +3,7 @@ package io.github.kotlinmania.ring.io.positive
 
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Serialization and deserialization.
 
@@ -44,7 +44,11 @@ public open class Positive(
     public companion object {
         public fun fromBeBytes(input: Input): Result<Positive, Unspecified> {
             // Empty inputs are not allowed.
-            val firstByte = when (val tryResult = (input.asSliceLessSafe().first()?.let { Result.Ok<Positive, Unspecified>(it) } ?: Result.Err<Positive, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Positive, Unspecified>(tryResult.errValue()) }
+            val firstByte =
+                when (val tryResult = (input.asSliceLessSafe().first()?.let { Result.Ok<Positive, Unspecified>(it) } ?: Result.Err<Positive, Unspecified>(Unspecified()))) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Positive, Unspecified>(tryResult.errValue())
+                }
             // Zero isn't allowed and leading zeros aren't allowed.
             if (firstByte == 0) {
                 return Result.Err<Positive, Unspecified>(Unspecified())

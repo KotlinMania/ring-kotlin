@@ -46,7 +46,7 @@ import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 import kotlin.io.encoding.Base64
 
 // EdDSA Signatures.
@@ -74,22 +74,27 @@ public open class Ed25519KeyPair(
     public open fun sign(msg: List<UByte>): Signature {
         val cpuFeatures = features()
         return Signature.new({ signatureBytes: UByteArray ->
-
+            fun x25519ScMuladd(s: UByteArray, a: Scalar, b: Scalar, c: Scalar) = signExternX25519ScMuladd(s, a, b, c)
             val (signatureBytes1, unused) = signatureBytes.splitAtMut(ELEM_LEN + SCALAR_LEN)
             val (signatureR, signatureS) = signatureBytes1.splitAtMut(ELEM_LEN)
-            val nonce = run {
-                val ctx = Context.new(SHA512)
-                ctx.update(this.privatePrefix)
-                ctx.update(msg)
-                ctx.finish()
-            }
+            val nonce =
+                run {
+                    val ctx = Context.new(SHA512)
+                    ctx.update(this.privatePrefix)
+                    ctx.update(msg)
+                    ctx.finish()
+                }
             val nonce1 = Elem.fromSha512DigestReduced(nonce)
             val r = ExtPoint.fromScalarmultBase(nonce1, cpuFeatures)
-            run { val dstTmp0 = signatureR; val srcTmp0 = r.intoEncodedPoint(cpuFeatures); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+            run {
+                val dstTmp0 = signatureR
+                val srcTmp0 = r.intoEncodedPoint(cpuFeatures)
+                for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+            }
             val hramDigest = eddsaDigest(signatureR, this.publicKey.asRef(), msg)
             val hram = Elem.fromSha512DigestReduced(hramDigest)
             run {
-                x25519ScMuladd(signatureS.tryInto().unwrap(), hram, this.privateScalar, nonce1)
+                x25519ScMuladd(signatureS.toUByteArray(), hram, this.privateScalar, nonce1)
             }
             SIGNATURE_LEN
         })
@@ -111,7 +116,11 @@ public open class Ed25519KeyPair(
          */
         public fun generatePkcs8(rng: SecureRandom): Result<Document, Unspecified> {
             val cpuFeatures = features()
-            val seed: UByteArray = when (val tryResult = generate(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Document, Unspecified>(tryResult.errValue()) }.expose()
+            val seed: UByteArray =
+                when (val tryResult = generate(rng)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Document, Unspecified>(tryResult.errValue())
+                }.expose()
             val keyPair = Ed25519KeyPair.fromSeed(seed, cpuFeatures)
             return Result.Ok<Document, Unspecified>(wrapKey(PKCS8_TEMPLATE, seed.asList(), keyPair.publicKey().asRef()))
         }
@@ -139,7 +148,11 @@ public open class Ed25519KeyPair(
          */
         public fun fromPkcs8(pkcs8: List<UByte>): Result<Ed25519KeyPair, KeyRejected> {
             val version = Version.V2Only(PublicKeyOptions(acceptLegacyEd25519PublicKeyTag = true))
-            val (seed, publicKey) = when (val tryResult = unwrapPkcs8(version, Input.from(pkcs8))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue()) }
+            val (seed, publicKey) =
+                when (val tryResult = unwrapPkcs8(version, Input.from(pkcs8))) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue())
+                }
             return Ed25519KeyPair.fromSeedAndPublicKey(seed.asSliceLessSafe(), publicKey!!.asSliceLessSafe())
         }
 
@@ -166,7 +179,11 @@ public open class Ed25519KeyPair(
          */
         public fun fromPkcs8MaybeUnchecked(pkcs8: List<UByte>): Result<Ed25519KeyPair, KeyRejected> {
             val version = Version.V1OrV2(PublicKeyOptions(acceptLegacyEd25519PublicKeyTag = true))
-            val (seed, publicKey) = when (val tryResult = unwrapPkcs8(version, Input.from(pkcs8))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue()) }
+            val (seed, publicKey) =
+                when (val tryResult = unwrapPkcs8(version, Input.from(pkcs8))) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue())
+                }
             return if (publicKey != null) {
                 val publicKey1 = publicKey
                 Ed25519KeyPair.fromSeedAndPublicKey(seed.asSliceLessSafe(), publicKey1.asSliceLessSafe())
@@ -188,7 +205,11 @@ public open class Ed25519KeyPair(
          * key.
          */
         public fun fromSeedAndPublicKey(seed: List<UByte>, publicKey: List<UByte>): Result<Ed25519KeyPair, KeyRejected> {
-            val pair = when (val tryResult = Ed25519KeyPair.fromSeedUnchecked(seed)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue()) }
+            val pair =
+                when (val tryResult = Ed25519KeyPair.fromSeedUnchecked(seed)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue())
+                }
             // This implicitly verifies that `publicKey` is the right length.
             // Note: This rejects ~18 keys when they are partially reduced, though
             // those keys are virtually impossible to find.
@@ -216,7 +237,11 @@ public open class Ed25519KeyPair(
          * the private key since the public key isn't given as input.
          */
         public fun fromSeedUnchecked(seed: List<UByte>): Result<Ed25519KeyPair, KeyRejected> {
-            val seed1 = when (val tryResult = seed.tryInto().mapErr({ KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue()) }
+            val seed1 =
+                when (val tryResult = seed.tryInto().mapErr({ KeyRejected.invalidEncoding() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue())
+                }
             return Result.Ok<Ed25519KeyPair, KeyRejected>(Ed25519KeyPair.fromSeed(seed1, features()))
         }
 
@@ -250,9 +275,10 @@ public open class PublicKey(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "PublicKey",
-                    fields = listOf(
-                        FieldSpec("value", ((ED25519_PUBLIC_KEY_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((ED25519_PUBLIC_KEY_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -270,11 +296,23 @@ public open class PublicKey(
 }
 
 internal fun unwrapPkcs8(version: Version, input: Input): Result<Pair<Input, Input?>, KeyRejected> {
-    val (privateKey, publicKey) = when (val tryResult = unwrapKey(PKCS8_TEMPLATE, version, input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+    val (privateKey, publicKey) =
+        when (val tryResult = unwrapKey(PKCS8_TEMPLATE, version, input)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
+        }
     val privateKey1 =
-        when (val tryResult = privateKey.readAll(Unspecified(), { input1 ->
-            expectTagAndGetValue(input1, io.github.kotlinmania.ring.io.der.Tag.OctetString)
-        }).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue()) }
+        when (
+            val tryResult =
+                privateKey
+                    .readAll(Unspecified(), { input1 ->
+                        expectTagAndGetValue(input1, io.github.kotlinmania.ring.io.der.Tag.OctetString)
+                    })
+                    .mapErr({ param0 -> KeyRejected.invalidEncoding() })
+        ) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
+        }
     return Result.Ok<Pair<Input, Input?>, KeyRejected>(Pair(privateKey1, publicKey))
 }
 
@@ -289,3 +327,5 @@ public typealias Seed = UByteArray
 public val SEED_LEN: Int = 32
 
 public val PKCS8_TEMPLATE: Template = Template(bytes = Base64.decode("MFECAQEwBQYDK2VwBCIEIIEhAA==").map { it.toUByte() }, algIdRange = Range(start = 7, end = 12), curveIdIndex = 0, privateKeyIndex = 0x10)
+
+internal expect fun signExternX25519ScMuladd(s: UByteArray, a: Scalar, b: Scalar, c: Scalar)

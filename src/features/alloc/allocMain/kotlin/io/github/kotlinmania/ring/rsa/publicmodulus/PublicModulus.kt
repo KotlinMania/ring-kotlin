@@ -22,7 +22,7 @@ import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 /**
  * The modulus (n) of an RSA public key.

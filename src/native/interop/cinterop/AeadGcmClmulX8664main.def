@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.aead.gcm.clmul.cinterop
+headers = aead_gcm_clmul_x86_64main_wrapper.h
+headerFilter = aead_gcm_clmul_x86_64main_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = aead_gcm_clmul_x86_64main_wrapper.a

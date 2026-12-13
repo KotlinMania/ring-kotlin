@@ -18,7 +18,7 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Public key signatures: signing and verification.
 //
@@ -250,10 +250,11 @@ public open class Signature(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "Signature",
-                    fields = listOf(
-                        FieldSpec("value", ((MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                        FieldSpec("len", 4L, 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", ((MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                            FieldSpec("len", 4L, 4L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->

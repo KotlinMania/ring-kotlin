@@ -5,7 +5,7 @@ import io.github.kotlinmania.ring.digest.Digest
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
 import io.github.kotlinmania.ring.ec.suiteb.ops.Scalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.scalarParseBigEndianPartiallyReducedVariableConsttime
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // ECDSA Signatures using the P-256 and P-384 curves.
 

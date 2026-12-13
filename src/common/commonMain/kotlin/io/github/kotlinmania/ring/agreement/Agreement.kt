@@ -16,7 +16,7 @@ import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.untrusted.Input
+import io.github.kotlinmania.untrusted.input.Input
 
 // Key Agreement: ECDH, including X25519.
 //
@@ -123,7 +123,11 @@ public open class EphemeralPrivateKey(
             //
             // This only handles the key generation part of step 1. The rest of
             // step one is done by `computePublicKey()`.
-            val privateKey = when (val tryResult = Seed.generate(alg.curve, rng, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<EphemeralPrivateKey, Unspecified>(tryResult.errValue()) }
+            val privateKey =
+                when (val tryResult = Seed.generate(alg.curve, rng, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<EphemeralPrivateKey, Unspecified>(tryResult.errValue())
+                }
             return Result.Ok<EphemeralPrivateKey, Unspecified>(EphemeralPrivateKey(privateKey = privateKey, algorithm = alg))
         }
     }

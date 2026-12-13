@@ -113,9 +113,17 @@ public open class OpeningKey(
      * and must not be used.
      */
     public open fun openInPlace(sequenceNumber: UInt, ciphertextInPlaintextOut: MutableList<UByte>, tag: UByteArray): Result<List<UByte>, Unspecified> {
-        val (packetLength: UByteArray, afterPacketLength) = when (val tryResult = splitFirstChunkMut(ciphertextInPlaintextOut).okOr(Unspecified())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue()) }
+        val (packetLength: UByteArray, afterPacketLength) =
+            when (val tryResult = splitFirstChunkMut(ciphertextInPlaintextOut).okOr(Unspecified())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue())
+            }
         val cpu = features()
-        val (counter, polyKey) = when (val tryResult = begin(this.key.k2, makeNonce(sequenceNumber), Aad.from(packetLength), afterPacketLength, cpu).mapErr({ erase<InputTooLongError<Int>>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue()) }
+        val (counter, polyKey) =
+            when (val tryResult = begin(this.key.k2, makeNonce(sequenceNumber), Aad.from(packetLength), afterPacketLength, cpu).mapErr({ erase<InputTooLongError<Int>>(it) })) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue())
+            }
         // We must verify the tag before decrypting so that
         // `ciphertextInPlaintextOut` is unmodified if verification fails.
         // This is beyond what we guarantee.
@@ -146,13 +154,24 @@ public open class Key(
         public fun new(keyMaterial: UByteArray): Key {
             // The first half becomes K_2 and the second half becomes K_1.
             val (k2, k1) = keyMaterial.splitAt(KEY_LEN)
-            return Key(k1 = io.github.kotlinmania.ring.aead.chacha.Key.new(k1.toUByteArray()), k2 = io.github.kotlinmania.ring.aead.chacha.Key.new(k2.toUByteArray()))
+            return Key(
+                k1 =
+                    io.github.kotlinmania.ring.aead.chacha.Key
+                        .new(k1.toUByteArray()),
+                k2 =
+                    io.github.kotlinmania.ring.aead.chacha.Key
+                        .new(k2.toUByteArray()),
+            )
         }
     }
 }
 
 internal fun makeNonce(sequenceNumber: UInt): Nonce {
-    val sliceVal = run { val rawBits = sequenceNumber; ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }
+    val sliceVal =
+        run {
+            val rawBits = sequenceNumber
+            ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+        }
     val s0 = sliceVal[0]
     val s1 = sliceVal[1]
     val s2 = sliceVal[2]

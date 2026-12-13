@@ -75,8 +75,16 @@ public open class Algorithm(
     public open fun newKey(keyBytes: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> = (this.init)(keyBytes, cpuFeatures)
 
     public open fun openWithin(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, receivedTag: Tag, inOut: MutableList<UByte>, src: RangeFrom<Int>, cpuFeatures: Features): Result<MutableList<UByte>, Unspecified> {
-        val ciphertextLen = when (val tryResult = (inOut.getOrNull(src.clone())?.let { Result.Ok<UByte, Unspecified>(it) } ?: Result.Err<UByte, Unspecified>(Unspecified()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue()) }.len()
-        val tupleStructVal = when (val tryResult = (this.open)(key, nonce, aad, inOut, src, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue()) }
+        val ciphertextLen =
+            when (val tryResult = (inOut.getOrNull(src.clone())?.let { Result.Ok<UByte, Unspecified>(it) } ?: Result.Err<UByte, Unspecified>(Unspecified()))) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
+            }.len()
+        val tupleStructVal =
+            when (val tryResult = (this.open)(key, nonce, aad, inOut, src, cpuFeatures)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
+            }
         val calculatedTag = tupleStructVal.value
         if (verifySlicesAreEqual(calculatedTag.asRef(), receivedTag.asRef()).isErr()) {
             // Zero out the plaintext so that it isn't accidentally leaked or used
@@ -153,13 +161,35 @@ public val AES_128_GCM: Algorithm = Algorithm(keyLen = AES_128_KEY_LEN, init = :
 public val AES_256_GCM: Algorithm = Algorithm(keyLen = AES_256_KEY_LEN, init = ::aesGcmInit256, seal = ::aesGcmSeal, open = ::aesGcmOpen, id = AlgorithmID.Aes256Gcm)
 
 internal fun aesGcmInit128(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
-    val key1 = when (val tryResult = key.tryInto().mapErr({ Unspecified() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
-    return Result.Ok<KeyInner, Unspecified>(KeyInner.AesGcm(when (val tryResult = Key.new(KeyBytes.Aes128(key1), cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }))
+    val key1 =
+        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
+    return Result.Ok<KeyInner, Unspecified>(
+        KeyInner.AesGcm(
+            when (val tryResult = Key.new(KeyBytes.Aes128(key1), cpuFeatures)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 internal fun aesGcmInit256(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
-    val key1 = when (val tryResult = key.tryInto().mapErr({ Unspecified() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
-    return Result.Ok<KeyInner, Unspecified>(KeyInner.AesGcm(when (val tryResult = Key.new(KeyBytes.Aes256(key1), cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }))
+    val key1 =
+        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
+    return Result.Ok<KeyInner, Unspecified>(
+        KeyInner.AesGcm(
+            when (val tryResult = Key.new(KeyBytes.Aes256(key1), cpuFeatures)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 internal fun aesGcmSeal(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, cpuFeatures: Features): Result<Tag, Unspecified> {
@@ -199,8 +229,17 @@ public val CHACHA20_POLY1305: Algorithm = Algorithm(keyLen = KEY_LEN, init = ::c
  * Copies |key| into |ctxBuf|.
  */
 internal fun chacha20Poly1305Init(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
-    val key1: UByteArray = when (val tryResult = key.tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue()) }
-    return Result.Ok<KeyInner, Unspecified>(KeyInner.ChaCha20Poly1305(io.github.kotlinmania.ring.aead.chacha20poly1305.Key.new(key1)))
+    val key1: UByteArray =
+        when (val tryResult = key.tryInto()) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+        }
+    return Result.Ok<KeyInner, Unspecified>(
+        KeyInner.ChaCha20Poly1305(
+            io.github.kotlinmania.ring.aead.chacha20poly1305.Key
+                .new(key1),
+        ),
+    )
 }
 
 internal fun chacha20Poly1305Seal(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, cpuFeatures: Features): Result<Tag, Unspecified> {
@@ -212,7 +251,9 @@ internal fun chacha20Poly1305Seal(key: KeyInner, nonce: Nonce, aad: Aad<List<UBy
             }
             else -> error("unreachable")
         }
-    return io.github.kotlinmania.ring.aead.chacha20poly1305.seal(key2, nonce, aad, inOut, cpuFeatures).mapErr({ erase<InputTooLongError<Int>>(it) })
+    return io.github.kotlinmania.ring.aead.chacha20poly1305
+        .seal(key2, nonce, aad, inOut, cpuFeatures)
+        .mapErr({ erase<InputTooLongError<Int>>(it) })
 }
 
 internal fun chacha20Poly1305Open(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, src: RangeFrom<Int>, cpuFeatures: Features): Result<Tag, Unspecified> {
@@ -224,6 +265,12 @@ internal fun chacha20Poly1305Open(key: KeyInner, nonce: Nonce, aad: Aad<List<UBy
             }
             else -> error("unreachable")
         }
-    val inOut1 = when (val tryResult = Overlapping.new(inOut, src).mapErr({ erase<IndexError>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
-    return io.github.kotlinmania.ring.aead.chacha20poly1305.open(key2, nonce, aad, inOut1, cpuFeatures).mapErr({ erase<InputTooLongError<Int>>(it) })
+    val inOut1 =
+        when (val tryResult = Overlapping.new(inOut, src).mapErr({ erase<IndexError>(it) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+        }
+    return io.github.kotlinmania.ring.aead.chacha20poly1305
+        .open(key2, nonce, aad, inOut1, cpuFeatures)
+        .mapErr({ erase<InputTooLongError<Int>>(it) })
 }

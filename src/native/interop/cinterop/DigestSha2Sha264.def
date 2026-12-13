@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.ring.digest.sha2.sha264.cinterop
+headers = digest_sha2_sha2_64_wrapper.h
+headerFilter = digest_sha2_sha2_64_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = digest_sha2_sha2_64_wrapper.a

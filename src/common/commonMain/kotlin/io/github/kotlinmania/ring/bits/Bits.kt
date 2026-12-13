@@ -55,9 +55,10 @@ public open class BitLength<T>(
             val structLayout =
                 StructLayout.compute(
                     name = "BitLength",
-                    fields = listOf(
-                        FieldSpec("value", typeLayoutT.sizeBytes, typeLayoutT.alignBytes),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", typeLayoutT.sizeBytes, typeLayoutT.alignBytes),
+                        ),
                     repr = ReprKind.TRANSPARENT,
                 )
             return StructTypeLayout(
@@ -130,7 +131,11 @@ public fun BitLength<Int>.asUsizeBytesRoundedUp(): Int {
     return (this.value / 8) + roundUp
 }
 
-public fun BitLength<ULong>.toBeBytes(): UByteArray = run { val rawBits = this.value; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }
+public fun BitLength<ULong>.toBeBytes(): UByteArray =
+    run {
+        val rawBits = this.value
+        ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+    }
 
 public fun fromBitLengthULong(destructuredArg0: BitLength<Int>): BitLength<ULong> {
     val value = destructuredArg0.value

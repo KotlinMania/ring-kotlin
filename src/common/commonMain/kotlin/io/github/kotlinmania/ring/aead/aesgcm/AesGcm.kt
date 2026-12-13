@@ -63,13 +63,22 @@ public open class Key(
 
     public companion object {
         public fun new(key: KeyBytes, cpuFeatures: Features): Result<Key, Unspecified> {
-            return Result.Ok<Key, Unspecified>(Key(when (val tryResult = DynKey.new(key, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue()) }))
+            return Result.Ok<Key, Unspecified>(
+                Key(
+                    when (val tryResult = DynKey.new(key, cpuFeatures)) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
+                    },
+                ),
+            )
         }
     }
 }
 
 public sealed class DynKey {
-    public class VAesClMulAvx2 internal constructor(valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key>) : DynKey() {
+    public class VAesClMulAvx2 internal constructor(
+        valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key>,
+    ) : DynKey() {
         public var value: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key> = valueCtorArg
             internal set
 
@@ -89,12 +98,15 @@ public sealed class DynKey {
         public companion object {
             public operator fun invoke(
                 value: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key>,
-            ): VAesClMulAvx2 = VAesClMulAvx2(
-                valueCtorArg = value,
-            )
+            ): VAesClMulAvx2 =
+                VAesClMulAvx2(
+                    valueCtorArg = value,
+                )
         }
     }
-    public class AesHwClMulAvxMovbe internal constructor(valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key>) : DynKey() {
+    public class AesHwClMulAvxMovbe internal constructor(
+        valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key>,
+    ) : DynKey() {
         public var value: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key> = valueCtorArg
             internal set
 
@@ -114,12 +126,15 @@ public sealed class DynKey {
         public companion object {
             public operator fun invoke(
                 value: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key>,
-            ): AesHwClMulAvxMovbe = AesHwClMulAvxMovbe(
-                valueCtorArg = value,
-            )
+            ): AesHwClMulAvxMovbe =
+                AesHwClMulAvxMovbe(
+                    valueCtorArg = value,
+                )
         }
     }
-    public class AesHwClMul internal constructor(valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmul.Key>) : DynKey() {
+    public class AesHwClMul internal constructor(
+        valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmul.Key>,
+    ) : DynKey() {
         public var value: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmul.Key> = valueCtorArg
             internal set
 
@@ -139,12 +154,15 @@ public sealed class DynKey {
         public companion object {
             public operator fun invoke(
                 value: Combo<io.github.kotlinmania.ring.aead.aes.hw.Key, io.github.kotlinmania.ring.aead.gcm.clmul.Key>,
-            ): AesHwClMul = AesHwClMul(
-                valueCtorArg = value,
-            )
+            ): AesHwClMul =
+                AesHwClMul(
+                    valueCtorArg = value,
+                )
         }
     }
-    public class Simd internal constructor(valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.neon.Key>) : DynKey() {
+    public class Simd internal constructor(
+        valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.neon.Key>,
+    ) : DynKey() {
         public var value: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.neon.Key> = valueCtorArg
             internal set
 
@@ -164,12 +182,15 @@ public sealed class DynKey {
         public companion object {
             public operator fun invoke(
                 value: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.neon.Key>,
-            ): Simd = Simd(
-                valueCtorArg = value,
-            )
+            ): Simd =
+                Simd(
+                    valueCtorArg = value,
+                )
         }
     }
-    public class Simd internal constructor(valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key>) : DynKey() {
+    public class Simd internal constructor(
+        valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key>,
+    ) : DynKey() {
         public var value: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key> = valueCtorArg
             internal set
 
@@ -189,12 +210,15 @@ public sealed class DynKey {
         public companion object {
             public operator fun invoke(
                 value: Combo<io.github.kotlinmania.ring.aead.aes.vp.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key>,
-            ): Simd = Simd(
-                valueCtorArg = value,
-            )
+            ): Simd =
+                Simd(
+                    valueCtorArg = value,
+                )
         }
     }
-    public class Fallback internal constructor(valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.fallback.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key>) : DynKey() {
+    public class Fallback internal constructor(
+        valueCtorArg: Combo<io.github.kotlinmania.ring.aead.aes.fallback.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key>,
+    ) : DynKey() {
         public var value: Combo<io.github.kotlinmania.ring.aead.aes.fallback.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key> = valueCtorArg
             internal set
 
@@ -214,9 +238,10 @@ public sealed class DynKey {
         public companion object {
             public operator fun invoke(
                 value: Combo<io.github.kotlinmania.ring.aead.aes.fallback.Key, io.github.kotlinmania.ring.aead.gcm.fallback.Key>,
-            ): Fallback = Fallback(
-                valueCtorArg = value,
-            )
+            ): Fallback =
+                Fallback(
+                    valueCtorArg = value,
+                )
         }
     }
 
@@ -229,26 +254,40 @@ public sealed class DynKey {
                     val aes = matchVal.first
                     val gcm = matchVal.second
                     // 14.3.1 Detection of VEX-Encoded AES and VPCLMULQDQ
-                    val aesKey = when (val tryResult = io.github.kotlinmania.ring.aead.aes.hw.Key.new(key, aes, cpu1.getFeature())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue()) }
+                    val aesKey =
+                        when (
+                            val tryResult =
+                                io.github.kotlinmania.ring.aead.aes.hw.Key
+                                    .new(key, aes, cpu1.getFeature())
+                        ) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue())
+                        }
                     val gcmKeyValue = deriveGcmKeyValue(aesKey)
                     val combo =
                         when (val matchVal2 = cpu1.getFeature()) {
                             null -> {
                                 when (val matchVal1 = cpu1.getFeature()) {
                                     null -> {
-                                        val gcmKey = io.github.kotlinmania.ring.aead.gcm.clmul.Key.new(gcmKeyValue, gcm)
+                                        val gcmKey =
+                                            io.github.kotlinmania.ring.aead.gcm.clmul.Key
+                                                .new(gcmKeyValue, gcm)
                                         DynKey.AesHwClMul(Combo(aesKey = aesKey, gcmKey = gcmKey))
                                     }
                                     else -> {
                                         val cpu2 = matchVal1
-                                        val gcmKey1 = io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key.new(gcmKeyValue, cpu2)
+                                        val gcmKey1 =
+                                            io.github.kotlinmania.ring.aead.gcm.clmulavxmovbe.Key
+                                                .new(gcmKeyValue, cpu2)
                                         DynKey.AesHwClMulAvxMovbe(Combo(aesKey = aesKey, gcmKey = gcmKey1))
                                     }
                                 }
                             }
                             else -> {
                                 val cpu3 = matchVal2
-                                val gcmKey2 = io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key.new(gcmKeyValue, cpu3)
+                                val gcmKey2 =
+                                    io.github.kotlinmania.ring.aead.gcm.vclmulavx2.Key
+                                        .new(gcmKeyValue, cpu3)
                                 DynKey.VAesClMulAvx2(Combo(aesKey = aesKey, gcmKey = gcmKey2))
                             }
                         }
@@ -261,11 +300,22 @@ public sealed class DynKey {
                 if (matchVal3.first != null && matchVal3.second != null) {
                     val aes1 = matchVal3.first!!
                     val gcm1 = matchVal3.second!!
-                    val aesKey1 = when (val tryResult = io.github.kotlinmania.ring.aead.aes.hw.Key.new(key, aes1, cpu1.getFeature())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue()) }
+                    val aesKey1 =
+                        when (
+                            val tryResult =
+                                io.github.kotlinmania.ring.aead.aes.hw.Key
+                                    .new(key, aes1, cpu1.getFeature())
+                        ) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue())
+                        }
                     val gcmKeyValue1 = deriveGcmKeyValue(aesKey1)
-                    val gcmKey3 = io.github.kotlinmania.ring.aead.gcm.clmul.Key.new(gcmKeyValue1, gcm1)
+                    val gcmKey3 =
+                        io.github.kotlinmania.ring.aead.gcm.clmul.Key
+                            .new(gcmKeyValue1, gcm1)
                     return Result.Ok<DynKey, Unspecified>(DynKey.AesHwClMul(Combo(aesKey = aesKey1, gcmKey = gcmKey3)))
-                } else {}
+                } else {
+                }
             }
             when (val matchVal4 = cpu1.getFeature()) {
                 null -> {}
@@ -285,23 +335,53 @@ public sealed class DynKey {
         }
 
         public fun newNeon(key: KeyBytes, cpu: Neon): Result<DynKey, Unspecified> {
-            val aesKey = when (val tryResult = io.github.kotlinmania.ring.aead.aes.vp.Key.new(key, cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue()) }
+            val aesKey =
+                when (
+                    val tryResult =
+                        io.github.kotlinmania.ring.aead.aes.vp.Key
+                            .new(key, cpu)
+                ) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue())
+                }
             val gcmKeyValue = deriveGcmKeyValue(aesKey)
-            val gcmKey = io.github.kotlinmania.ring.aead.gcm.neon.Key.new(gcmKeyValue, cpu)
+            val gcmKey =
+                io.github.kotlinmania.ring.aead.gcm.neon.Key
+                    .new(gcmKeyValue, cpu)
             return Result.Ok<DynKey, Unspecified>(DynKey.Simd(Combo(aesKey = aesKey, gcmKey = gcmKey)))
         }
 
         public fun newSsse3(key: KeyBytes, cpu: RequiredCpuFeatures): Result<DynKey, Unspecified> {
-            val aesKey = when (val tryResult = io.github.kotlinmania.ring.aead.aes.vp.Key.new(key, cpu)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue()) }
+            val aesKey =
+                when (
+                    val tryResult =
+                        io.github.kotlinmania.ring.aead.aes.vp.Key
+                            .new(key, cpu)
+                ) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue())
+                }
             val gcmKeyValue = deriveGcmKeyValue(aesKey)
-            val gcmKey = io.github.kotlinmania.ring.aead.gcm.fallback.Key.new(gcmKeyValue)
+            val gcmKey =
+                io.github.kotlinmania.ring.aead.gcm.fallback.Key
+                    .new(gcmKeyValue)
             return Result.Ok<DynKey, Unspecified>(DynKey.Simd(Combo(aesKey = aesKey, gcmKey = gcmKey)))
         }
 
         public fun newFallback(key: KeyBytes): Result<DynKey, Unspecified> {
-            val aesKey = when (val tryResult = io.github.kotlinmania.ring.aead.aes.fallback.Key.new(key)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue()) }
+            val aesKey =
+                when (
+                    val tryResult =
+                        io.github.kotlinmania.ring.aead.aes.fallback.Key
+                            .new(key)
+                ) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<DynKey, Unspecified>(tryResult.errValue())
+                }
             val gcmKeyValue = deriveGcmKeyValue(aesKey)
-            val gcmKey = io.github.kotlinmania.ring.aead.gcm.fallback.Key.new(gcmKeyValue)
+            val gcmKey =
+                io.github.kotlinmania.ring.aead.gcm.fallback.Key
+                    .new(gcmKeyValue)
             return Result.Ok<DynKey, Unspecified>(DynKey.Fallback(Combo(aesKey = aesKey, gcmKey = gcmKey)))
         }
     }
@@ -327,7 +407,8 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
         key is DynKey.AesHwClMulAvxMovbe -> {
             val aesKey = key.value.aesKey
             val gcmKey = key.value.gcmKey
-            io.github.kotlinmania.ring.aead.aesgcm.aeshwclmulmovbe.seal(aesKey, gcmKey, ctr, tagIv, aad, inOut)
+            io.github.kotlinmania.ring.aead.aesgcm.aeshwclmulmovbe
+                .seal(aesKey, gcmKey, ctr, tagIv, aad, inOut)
         }
         key is DynKey.AesHwClMul -> {
             val (c2) = key
@@ -348,7 +429,11 @@ public fun seal(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
 internal fun <A : EncryptBlock, G : UpdateBlock> sealWholePartial(structArg0: Combo<A, G>, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ctr: Counter, tagIv: Iv, sealWhole: (A, Context<G>, Counter, AsChunksMut<UByte>) -> Unit): Result<Tag, Unspecified> {
     val aesKey = structArg0.aesKey
     val gcmKey = structArg0.gcmKey
-    val auth = when (val tryResult = Context.new(gcmKey, aad, inOut.size)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
+    val auth =
+        when (val tryResult = Context.new(gcmKey, aad, inOut.size)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+        }
     val (whole, remainder) = asChunksMut(inOut)
     sealWhole(aesKey, auth, ctr, whole)
     val remainder1 = PartialBlock.new(remainder.into()).unwrapOrElse({ param0: InputTooLongError<Int> -> error("unreachable") })
@@ -358,7 +443,11 @@ internal fun <A : EncryptBlock, G : UpdateBlock> sealWholePartial(structArg0: Co
 internal fun <A, G> sealStrided(structArg0: Combo<A, G>, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ctr: Counter, tagIv: Iv): Result<Tag, Unspecified> where A : EncryptBlock, A : EncryptCtr32, G : UpdateBlock, G : UpdateBlocks {
     val aesKey = structArg0.aesKey
     val gcmKey = structArg0.gcmKey
-    val auth = when (val tryResult = Context.new(gcmKey, aad, inOut.size)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
+    val auth =
+        when (val tryResult = Context.new(gcmKey, aad, inOut.size)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+        }
     var (whole, remainder) = asChunksMut(inOut)
     for (chunk in whole.chunksMut(CHUNK_BLOCKS)) {
         aesKey.ctr32EncryptWithin(chunk.asFlattenedMut().into(), ctr)
@@ -397,7 +486,8 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
         key is DynKey.AesHwClMulAvxMovbe -> {
             val aesKey = key.value.aesKey
             val gcmKey = key.value.gcmKey
-            io.github.kotlinmania.ring.aead.aesgcm.aeshwclmulmovbe.open(aesKey, gcmKey, ctr, tagIv, aad, inOutSlice, src)
+            io.github.kotlinmania.ring.aead.aesgcm.aeshwclmulmovbe
+                .open(aesKey, gcmKey, ctr, tagIv, aad, inOutSlice, src)
         }
         key is DynKey.AesHwClMul -> {
             val (c2) = key
@@ -418,8 +508,16 @@ public fun open(destructuredArg0: Key, nonce: Nonce, aad: Aad<List<UByte>>, inOu
 internal fun <A : EncryptBlock, G : UpdateBlock> openWholePartial(structArg0: Combo<A, G>, aad: Aad<List<UByte>>, inOutSlice: MutableList<UByte>, src: RangeFrom<Int>, ctr: Counter, tagIv: Iv, openWhole: (A, Context<G>, Overlapping, Counter) -> Unit): Result<Tag, Unspecified> {
     val aesKey = structArg0.aesKey
     val gcmKey = structArg0.gcmKey
-    val inOut = when (val tryResult = Overlapping.new(inOutSlice, src.clone()).mapErr({ erase<IndexError>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
-    val auth = when (val tryResult = Context.new(gcmKey, aad, inOut.len())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
+    val inOut =
+        when (val tryResult = Overlapping.new(inOutSlice, src.clone()).mapErr({ erase<IndexError>(it) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+        }
+    val auth =
+        when (val tryResult = Context.new(gcmKey, aad, inOut.len())) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+        }
     val remainderLen = inOut.len() % BlockLen
     val inOutSliceLen = inOutSlice.size
     val wholeInOutSlice = inOutSlice.subList(0, (inOutSliceLen - remainderLen))
@@ -435,10 +533,18 @@ internal fun <A : EncryptBlock, G : UpdateBlock> openWholePartial(structArg0: Co
 internal fun <A, G> openStrided(structArg0: Combo<A, G>, aad: Aad<List<UByte>>, inOutSlice: MutableList<UByte>, src: RangeFrom<Int>, ctr: Counter, tagIv: Iv): Result<Tag, Unspecified> where A : EncryptBlock, A : EncryptCtr32, G : UpdateBlock, G : UpdateBlocks {
     val aesKey = structArg0.aesKey
     val gcmKey = structArg0.gcmKey
-    val inOut = when (val tryResult = Overlapping.new(inOutSlice, src.clone()).mapErr({ erase<IndexError>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
+    val inOut =
+        when (val tryResult = Overlapping.new(inOutSlice, src.clone()).mapErr({ erase<IndexError>(it) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+        }
     val input = inOut.input()
     val inputLen = input.size
-    val auth = when (val tryResult = Context.new(gcmKey, aad, inputLen)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
+    val auth =
+        when (val tryResult = Context.new(gcmKey, aad, inputLen)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+        }
     val remainderLen = inputLen % BlockLen
     val wholeLen = inputLen - remainderLen
     val inPrefixLen = src.start
@@ -457,7 +563,11 @@ internal fun <A, G> openStrided(structArg0: Combo<A, G>, aad: Aad<List<UByte>>, 
                 break
             }
             auth.updateBlocks(ciphertext1)
-            val chunk = when (val tryResult = Overlapping.new(((inOutSlice).subList(output, (inOutSlice).size)).subList(0, (chunkLen + inPrefixLen)), inPrefixLen until Int.MAX_VALUE).mapErr({ erase<IndexError>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue()) }
+            val chunk =
+                when (val tryResult = Overlapping.new(((inOutSlice).subList(output, (inOutSlice).size)).subList(0, (chunkLen + inPrefixLen)), inPrefixLen until Int.MAX_VALUE).mapErr({ erase<IndexError>(it) })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
+                }
             aesKey.ctr32EncryptWithin(chunk, ctr)
             output += chunkLen
             input1 += chunkLen
