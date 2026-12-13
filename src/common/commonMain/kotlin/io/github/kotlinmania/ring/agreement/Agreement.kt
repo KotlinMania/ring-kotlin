@@ -72,6 +72,8 @@ public open class Algorithm(
 
     public open fun eq(other: Algorithm): Boolean = this.curve.id == other.curve.id
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     override fun equals(other: Any?): Boolean =
         when (other) {
             is Algorithm -> this.eq(other)
@@ -112,6 +114,8 @@ public open class EphemeralPrivateKey(
      * The algorithm for the private key.
      */
     public open fun algorithm(): Algorithm = this.algorithm
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object {
         /**
@@ -157,6 +161,8 @@ public open class PublicKey(
      * The algorithm for the public key.
      */
     public open fun algorithm(): Algorithm = this.algorithm
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object
 }

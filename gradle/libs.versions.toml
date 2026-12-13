@@ -51,9 +51,7 @@ ring-commonMain = [
   "kotlinx-coroutines-core",
   "collections-immutable",
   "cfg-if-kotlin",
-  "libc-kotlin",
   "rust-lang-kotlin",
-  "windows-sys-kotlin",
   "getrandom-kotlin",
   "untrusted-kotlin",
 ]

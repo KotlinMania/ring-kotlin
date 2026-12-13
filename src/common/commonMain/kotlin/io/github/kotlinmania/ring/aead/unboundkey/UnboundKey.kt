@@ -36,6 +36,8 @@ public open class UnboundKey(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.inner.fmtDebug("UnboundKey", f)
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         /**
          * Constructs a `UnboundKey`.

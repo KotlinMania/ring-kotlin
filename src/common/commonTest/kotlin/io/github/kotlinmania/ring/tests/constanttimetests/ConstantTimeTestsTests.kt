@@ -18,7 +18,7 @@ public class ConstantTimeTestsTests {
             val copy = initial
             for (len in 0 until copy.size) {
                 // Not equal because the lengths do not match.
-                check((verifySlicesAreEqual(initial.asList(), ((copy).sliceArray(0 until len)).asList())).rustEquals(Result.Err<Unit, Unspecified>(Unspecified)))
+                check((verifySlicesAreEqual(initial.asList(), ((copy).sliceArray(0 until len)).asList())).rustEquals(Result.Err<Unit, Unspecified>(Unspecified())))
                 // Equal lengths and equal contents.
                 check((verifySlicesAreEqual(((initial).sliceArray(0 until len)).asList(), ((copy).sliceArray(0 until len)).asList())).rustEquals(Result.Ok<Unit, Unspecified>(Unit)))
             }
@@ -37,7 +37,7 @@ public class ConstantTimeTestsTests {
                     val expectedResult =
                         if (i < len1) {
                             // The flipped bit is within `b` so `a` and `b` are not equal.
-                            Result.Err(Unspecified)
+                            Result.Err(Unspecified())
                         } else {
                             // The flipped bit is outside of `b` so `a` and `b` are equal.
                             Result.Ok(Unit)

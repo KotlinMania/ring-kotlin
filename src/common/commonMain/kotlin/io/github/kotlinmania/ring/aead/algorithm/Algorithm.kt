@@ -28,8 +28,6 @@ import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 public fun interface AlgorithmInitCallback {
     public operator fun invoke(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified>
@@ -76,10 +74,20 @@ public open class Algorithm(
 
     public open fun openWithin(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, receivedTag: Tag, inOut: MutableList<UByte>, src: RangeFrom<Int>, cpuFeatures: Features): Result<MutableList<UByte>, Unspecified> {
         val ciphertextLen =
-            when (val tryResult = (inOut.getOrNull(src.clone())?.let { Result.Ok<UByte, Unspecified>(it) } ?: Result.Err<UByte, Unspecified>(Unspecified()))) {
-                is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
-            }.len()
+            (
+                when (
+                    val tryResult = (
+                        run {
+                            val rRecv = inOut
+                            val rStart = src.clone().start
+                            if (rStart in 0..rRecv.size) rRecv.subList(rStart, rRecv.size) else null
+                        }?.let { Result.Ok<List<UByte>, Unspecified>(it) } ?: Result.Err<List<UByte>, Unspecified>(Unspecified())
+                    )
+                ) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
+                }
+            ).size
         val tupleStructVal =
             when (val tryResult = (this.open)(key, nonce, aad, inOut, src, cpuFeatures)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -109,6 +117,8 @@ public open class Algorithm(
         }
 
     public open fun eq(other: Algorithm): Boolean = this.id == other.id
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     override fun equals(other: Any?): Boolean =
         when (other) {

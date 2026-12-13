@@ -11,7 +11,6 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
@@ -39,13 +38,13 @@ public open class Overlapping<T> internal constructor(
 
     public open fun len(): Int = this.input().size
 
-    public open fun input(): List<T> =
-        (
-            this.inOut.getOrNull(this.src.clone()) ?: run {
-                // Ensured by invariant.
-                error("unreachable")
-            }
-        )
+    public open fun input(): List<T> = (
+        run {
+            val rRecv = this.inOut
+            val rStart = this.src.clone().start
+            if (rStart in 0..rRecv.size) rRecv.subList(rStart, rRecv.size) else null
+        } ?: error("unreachable")
+    )
 
     public open fun <R> withInputOutputLen(f: (ConstPtr, MutPtr, Int) -> R): R {
         val len = this.len()
@@ -142,7 +141,13 @@ public open class Overlapping<T> internal constructor(
         public fun <T> from(inOut: MutableList<T>): Overlapping<T> = Overlapping(inOut = inOut, src = 0 until Int.MAX_VALUE)
 
         public fun <T> new(inOut: MutableList<T>, src: RangeFrom<Int>): Result<Overlapping<T>, IndexError> =
-            when (inOut.getOrNull(src.clone())) {
+            when (
+                run {
+                    val rRecv = inOut
+                    val rStart = src.clone().start
+                    if (rStart in 0..rRecv.size) rRecv.subList(rStart, rRecv.size) else null
+                }
+            ) {
                 null -> Result.Err<Overlapping<T>, IndexError>(IndexError.new(src.start))
                 else -> Result.Ok<Overlapping<T>, IndexError>(Overlapping(inOut = inOut, src = src))
             }

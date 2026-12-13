@@ -16,7 +16,7 @@ public class SignatureTestsTests {
         compileTimeAssertSend<Signature>()
         compileTimeAssertSync<Signature>()
         val unparsedPublicKey = Signature.UnparsedPublicKey.new(Signature.ED25519, listOf(0x01, 0x02, 0x03))
-        check(RustAllocString.from("$unparsedPublicKey") == "UnparsedPublicKey { algorithm: ring::signature::ED25519, bytes: \"010203\" }")
+        check((RustAllocString.from("$unparsedPublicKey")).asStr() == "UnparsedPublicKey { algorithm: ring::signature::ED25519, bytes: \"010203\" }")
         // Test `AsRef<[UByte]>`
         check(unparsedPublicKey.asRef() == listOf(0x01, 0x02, 0x03))
     }

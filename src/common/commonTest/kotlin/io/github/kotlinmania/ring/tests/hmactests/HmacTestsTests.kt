@@ -98,8 +98,8 @@ public class HmacTestsTests {
     @kotlin.test.Test
     public fun hmacDebug() {
         val key = Key.new(HMAC_SHA256, List(32) { 0u.toUByte() })
-        check("Key { algorithm: SHA256 }" == RustAllocString.from("$key"))
+        check("Key { algorithm: SHA256 }" == (RustAllocString.from("$key")).asStr())
         val ctx = Context.withKey(key)
-        check("Context { algorithm: SHA256 }" == RustAllocString.from("$ctx"))
+        check("Context { algorithm: SHA256 }" == (RustAllocString.from("$ctx")).asStr())
     }
 }

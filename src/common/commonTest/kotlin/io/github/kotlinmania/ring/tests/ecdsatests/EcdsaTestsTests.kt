@@ -180,7 +180,7 @@ public class EcdsaTestsTests {
         // Test `Copy`.
         run<PublicKey> { keyPair.publicKey() }
         // Test `Debug`.
-        check(PUBLIC_KEY_DEBUG == RustAllocString.from("${keyPair.publicKey()}"))
+        check(PUBLIC_KEY_DEBUG == (RustAllocString.from("${keyPair.publicKey()}")).asStr())
         check(RustAllocString.from("EcdsaKeyPair { public_key: ${keyPair.publicKey()} }") == RustAllocString.from("$keyPair"))
     }
 

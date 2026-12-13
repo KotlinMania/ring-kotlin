@@ -182,6 +182,8 @@ public open class EcdsaVerificationAlgorithm(
         return Result.Err<Unit, Unspecified>(Unspecified())
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object
 }
 

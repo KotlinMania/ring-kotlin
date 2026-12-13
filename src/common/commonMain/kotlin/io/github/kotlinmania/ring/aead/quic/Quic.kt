@@ -131,6 +131,8 @@ public open class Algorithm(
 
     public open fun eq(other: Algorithm): Boolean = this.id == other.id
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     override fun equals(other: Any?): Boolean =
         when (other) {
             is Algorithm -> this.eq(other)

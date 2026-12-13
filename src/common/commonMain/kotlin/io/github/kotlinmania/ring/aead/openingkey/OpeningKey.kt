@@ -124,6 +124,8 @@ public open class OpeningKey<N : NonceSequence>(
         )
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         public fun <N : NonceSequence> new(key: UnboundKey, nonceSequence: N): OpeningKey<N> = OpeningKey(key = key.intoInner(), nonceSequence = nonceSequence)
     }

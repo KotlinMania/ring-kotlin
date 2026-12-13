@@ -256,7 +256,7 @@ internal fun testAead(aeadAlg: Algorithm, f: (Algorithm, KnownAnswerTestCase) ->
                             run {
                                 val matchVal1 = Nonce.tryAssumeUniqueForKey(nonce)
                                 when {
-                                    matchVal1 is Result.Err && matchVal1.errValue() == Unspecified -> true
+                                    matchVal1 is Result.Err && matchVal1.errValue() == Unspecified() -> true
                                     else -> false
                                 }
                             },
@@ -484,7 +484,7 @@ public open class OneNonceSequence(
             value = v
         }
 
-    public override fun advance(): Result<Nonce, Unspecified> = ((this.value.also { this.value = null })?.let { Result.Ok<Nonce, Unspecified>(it) } ?: Result.Err<Nonce, Unspecified>(Unspecified))
+    public override fun advance(): Result<Nonce, Unspecified> = ((this.value.also { this.value = null })?.let { Result.Ok<Nonce, Unspecified>(it) } ?: Result.Err<Nonce, Unspecified>(Unspecified()))
 
     public companion object {
         /**
@@ -560,7 +560,7 @@ public class AeadTestsTests {
         // `!Copy`
         check(aad123 == aad123.clone())
         // Cover `Clone` and `PartialEq`
-        check(RustAllocString.from("${Aad.from(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte()))}") == "Aad([1, 2, 3])")
+        check((RustAllocString.from("${Aad.from(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte()))}")).asStr() == "Aad([1, 2, 3])")
     }
 
     @kotlin.test.Test
@@ -594,13 +594,13 @@ public class AeadTestsTests {
         val keyBytes = List(32) { 0u.toUByte() }
         val nonce = List((NONCE_LEN).toInt()) { 0 }
         val key = UnboundKey.new(AES_256_GCM, keyBytes).unwrap()
-        check("UnboundKey { algorithm: AES_256_GCM }" == RustAllocString.from("$key"))
+        check("UnboundKey { algorithm: AES_256_GCM }" == (RustAllocString.from("$key")).asStr())
         val sealingKey: SealingKey<OneNonceSequence> = makeKey(AES_256_GCM, keyBytes, Nonce.tryAssumeUniqueForKey(nonce).unwrap(), { wArg0, wArg1 -> SealingKey.new(wArg0, wArg1) })
-        check("SealingKey { algorithm: AES_256_GCM }" == RustAllocString.from("$sealingKey"))
+        check("SealingKey { algorithm: AES_256_GCM }" == (RustAllocString.from("$sealingKey")).asStr())
         val openingKey: OpeningKey<OneNonceSequence> = makeKey(AES_256_GCM, keyBytes, Nonce.tryAssumeUniqueForKey(nonce).unwrap(), { wArg0, wArg1 -> OpeningKey.new(wArg0, wArg1) })
-        check("OpeningKey { algorithm: AES_256_GCM }" == RustAllocString.from("$openingKey"))
+        check("OpeningKey { algorithm: AES_256_GCM }" == (RustAllocString.from("$openingKey")).asStr())
         val key1: LessSafeKey = makeLessSafeKey(AES_256_GCM, keyBytes)
-        check("LessSafeKey { algorithm: AES_256_GCM }" == RustAllocString.from("$key1"))
+        check("LessSafeKey { algorithm: AES_256_GCM }" == (RustAllocString.from("$key1")).asStr())
     }
 
     @kotlin.test.Test

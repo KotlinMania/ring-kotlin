@@ -63,7 +63,7 @@ public class Pbkdf2TestsTests {
                 val verifyExpectedResult1 =
                     when (verifyExpectedResult) {
                         "OK" -> Result.Ok<Unit, Any?>(Unit)
-                        "Err" -> Result.Err(Unspecified)
+                        "Err" -> Result.Err(Unspecified())
                         else -> error("Unsupported value of \"Verify\"")
                     }
                 run {

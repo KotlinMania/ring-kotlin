@@ -66,10 +66,13 @@ public class DerInlineTests {
         val zero = Pair(ZERO_INTEGER, 0x00)
         for ((testIn, testOut) in listOf(zero).chain(ArrayDeque(GOOD_POSITIVE_INTEGERS_SMALL))) {
             val result =
-                withI(testIn, { input: Reader ->
-                    check(smallNonnegativeInteger(input) == testOut)
-                    Result.Ok<Unit, Any?>(Unit)
-                })
+                withI(
+                    testIn,
+                    closure1@{ input: Reader ->
+                        check(smallNonnegativeInteger(input) == testOut)
+                        Result.Ok<Unit, Any?>(Unit)
+                    },
+                )
             check((result).rustEquals(Result.Ok<R, Unspecified>(Unit)))
         }
         for (testIn1 in ArrayDeque((ArrayDeque(BAD_NONNEGATIVE_INTEGERS)) + (GOOD_POSITIVE_INTEGERS_LARGE.map({ (input, _) -> input })))) {
@@ -82,10 +85,13 @@ public class DerInlineTests {
     public fun testPositiveInteger() {
         for ((testIn, testOut) in GOOD_POSITIVE_INTEGERS_SMALL.map({ (testIn, testOut) -> Pair(testIn, fromRef(testOut)) }).chain(ArrayDeque(GOOD_POSITIVE_INTEGERS_LARGE))) {
             val result =
-                withI(testIn, { input: Reader ->
-                    check(positiveInteger(input).bigEndianWithoutLeadingZero() == testOut)
-                    Result.Ok<Unit, Any?>(Unit)
-                })
+                withI(
+                    testIn,
+                    closure3@{ input: Reader ->
+                        check(positiveInteger(input).bigEndianWithoutLeadingZero() == testOut)
+                        Result.Ok<Unit, Any?>(Unit)
+                    },
+                )
             check((result).rustEquals(Result.Ok<R, Unspecified>(Unit)))
         }
         for (testIn1 in listOf(ZERO_INTEGER).chain(ArrayDeque(BAD_NONNEGATIVE_INTEGERS))) {

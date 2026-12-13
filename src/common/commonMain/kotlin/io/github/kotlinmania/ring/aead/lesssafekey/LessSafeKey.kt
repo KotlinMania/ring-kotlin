@@ -102,6 +102,8 @@ public open class LessSafeKey(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.fmtDebug("LessSafeKey", f)
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         /**
          * Constructs a `LessSafeKey`.

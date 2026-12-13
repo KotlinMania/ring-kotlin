@@ -51,7 +51,7 @@ internal fun testPublicKeyCoverage(key: PublicKey) {
     val PUBLIC_KEY_MODULUS_BE_BYTES: List<UByte> = Base64.decode("yKeFAKWiUNuO02yFuNz4PEvhlTEU+qrHYW4Ookki+mt6sB+FWCyBXMO9617UZ2K8U2rMqotycFsAzvMWsuxQj7lpckG540I4QZzM9zOe64sGIUevT1ky9hPZvArnC/bVbUQy6D4TdnWHUxv6ndVlMXQSRL516LySJrn6RLS4oQE1jX6Lt10MckpPEeznd3YmP67+eWEusdcWRud+iYKGa+FADq/DWA0xObQaqnOAGHNy8i41vVWyiElhZciB7RVNWBEkXFLVbMCdSRbU8qULz1rgomN/TPpr+dqvwRPbqDg7bdfabdjbIthRCo0xFZgzCJCaGgMyUXqlXoluFUJJsw==").map { it.toUByte() }
     val C_65537: List<UByte> = listOf(0x01u.toUByte(), 0x00u.toUByte(), 0x01u.toUByte())
     check(key.asRef() == PUBLIC_KEY)
-    check(PUBLIC_KEY_DEBUG == RustAllocString.from("$key"))
+    check(PUBLIC_KEY_DEBUG == (RustAllocString.from("$key")).asStr())
     val components = PublicKeyComponents.from(key)
     check(PUBLIC_KEY_MODULUS_BE_BYTES == components.n)
     check(C_65537 == components.e)
@@ -201,8 +201,8 @@ public class RsaTestsTests {
                 else -> error("Unsupported digest: $digestName")
             }
             val publicKey = testCase.consumeBytes("Key")
-            val keyBits = Input.from(publicKey).readAll(Unspecified, { input ->
-                nested(input, Tag.Sequence, Unspecified, closure5@{ input1 ->
+            val keyBits = Input.from(publicKey).readAll(Unspecified(), { input ->
+                nested(input, Tag.Sequence, Unspecified(), closure5@{ input1 ->
                     val nBytes = when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure5 Result.Err(tryResult.errValue()) }.bigEndianWithoutLeadingZero()
                     val e = when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure5 Result.Err(tryResult.errValue()) }
                     val nLeadingZeros = Int.tryFrom(nBytes[0].leadingZeros()).unwrap()
@@ -238,7 +238,7 @@ public class RsaTestsTests {
             }
             val publicKey = testCase.consumeBytes("Key")
             check(Input
-                .from(publicKey).readAll(Unspecified, { input -> nested(input, Tag.Sequence, Unspecified, closure7@{ input1 ->
+                .from(publicKey).readAll(Unspecified(), { input -> nested(input, Tag.Sequence, Unspecified(), closure7@{ input1 ->
                     when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure7 Result.Err(tryResult.errValue()) }
                     when (val tryResult = positiveInteger(input1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure7 Result.Err(tryResult.errValue()) }
                     Result.Ok<Unit, Any?>(Unit)

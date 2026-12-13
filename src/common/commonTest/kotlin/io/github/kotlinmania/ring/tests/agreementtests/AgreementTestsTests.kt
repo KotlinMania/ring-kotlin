@@ -61,7 +61,7 @@ public class AgreementTestsTests {
         val privateKey = EphemeralPrivateKey.generate(ECDH_P256, rng).unwrap()
         compileTimeAssertSend<EphemeralPrivateKey>()
         compileTimeAssertSync<EphemeralPrivateKey>()
-        check(RustAllocString.from("$privateKey") == "EphemeralPrivateKey { algorithm: Algorithm { curve: P256 } }")
+        check((RustAllocString.from("$privateKey")).asStr() == "EphemeralPrivateKey { algorithm: Algorithm { curve: P256 } }")
         val publicKey = privateKey.computePublicKey().unwrap()
         compileTimeAssertClone<PublicKey>()
         compileTimeAssertSend<PublicKey>()
@@ -75,7 +75,7 @@ public class AgreementTestsTests {
         compileTimeAssertClone<UnparsedPublicKey<Vec<UByte, Global>>>()
         compileTimeAssertSync<UnparsedPublicKey<Vec<UByte, Global>>>()
         val unparsedPublicKey = UnparsedPublicKey.new(X25519, listOf(0x01, 0x02, 0x03))
-        check(RustAllocString.from("$unparsedPublicKey") == "UnparsedPublicKey { algorithm: Algorithm { curve: Curve25519 }, bytes: \"010203\" }")
+        check((RustAllocString.from("$unparsedPublicKey")).asStr() == "UnparsedPublicKey { algorithm: Algorithm { curve: Curve25519 }, bytes: \"010203\" }")
         // Test `AsRef<[UByte]>`
         check(unparsedPublicKey.asRef() == listOf(0x01, 0x02, 0x03))
     }

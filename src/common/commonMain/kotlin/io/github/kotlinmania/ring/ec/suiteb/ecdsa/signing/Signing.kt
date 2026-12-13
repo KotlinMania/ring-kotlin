@@ -78,6 +78,8 @@ public open class EcdsaSigningAlgorithm(
 
     public open fun eq(other: EcdsaSigningAlgorithm): Boolean = this.id == other.id
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     override fun equals(other: Any?): Boolean =
         when (other) {
             is EcdsaSigningAlgorithm -> this.eq(other)
@@ -234,6 +236,8 @@ public open class EcdsaKeyPair internal constructor(
     }
 
     public override fun publicKey(): PublicKey = this.publicKey
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object {
         public operator fun invoke(
@@ -396,6 +400,8 @@ public open class NonceRandom(
         return Result.Ok<Unit, Unspecified>(Unit)
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object
 }
 
@@ -441,6 +447,8 @@ public open class PublicKey(
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = writeHexTuple(f, "PublicKey", this)
 
     public override fun asRef(): List<UByte> = this.value.asRef()
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object
 }

@@ -102,6 +102,8 @@ public open class Ed25519KeyPair(
 
     public override fun publicKey(): PublicKey = this.publicKey
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         /**
          * Generates a new key pair and returns the key pair serialized as a
@@ -269,6 +271,8 @@ public open class PublicKey(
     public override fun asRef(): List<UByte> = this.value.asRef()
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = writeHexTuple(f, "PublicKey", this)
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<PublicKey> =

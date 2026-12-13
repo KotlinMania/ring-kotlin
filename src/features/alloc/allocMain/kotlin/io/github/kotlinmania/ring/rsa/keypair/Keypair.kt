@@ -195,6 +195,8 @@ public open class KeyPair internal constructor(
         return Result.Ok<Elem<N, Unencoded>, Unspecified>(m)
     }
 
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
+
     public companion object {
         public operator fun invoke(
             p: PrivateCrtPrime<P>,

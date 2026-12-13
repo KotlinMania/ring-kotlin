@@ -59,7 +59,10 @@ private object ArithmeticBigintModulusJniBridge {
             }
         if (stream != null) {
             val suffix = "." + libFileName.substringAfterLast('.')
-            val extracted = java.nio.file.Files.createTempFile("ring_jni-", suffix).toFile()
+            val extracted =
+                java.nio.file.Files
+                    .createTempFile("ring_jni-", suffix)
+                    .toFile()
             extracted.deleteOnExit()
             stream.use { input ->
                 extracted.outputStream().use { output ->
