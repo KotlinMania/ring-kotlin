@@ -115,18 +115,31 @@ public open class KeyPair internal constructor(
         val mHash = digest(paddingAlg.digestAlg(), msg)
         // Use the output buffer as the scratch space for the signature to
         // reduce the required stack space.
-        when (val tryResult = encode(paddingAlg, mHash, signature, this
-            .public()
-            .inner()
-            .n()
-            .lenBits(), rng)) {
+        when (
+            val tryResult =
+                encode(
+                    paddingAlg,
+                    mHash,
+                    signature,
+                    this
+                        .public()
+                        .inner()
+                        .n()
+                        .lenBits(),
+                    rng,
+                )
+        ) {
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
         }
         // RFC 8017 Section 5.1.2: RSADP, using the Chinese Remainder Theorem
         // with Garner's algorithm.
         // Steps 1 and 2.
-        val m = when (val tryResult = this.privateExponentiate(signature, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+        val m =
+            when (val tryResult = this.privateExponentiate(signature, cpuFeatures)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+            }
         // Step 3.
         m.fillBeBytes(signature)
         return Result.Ok<Unit, Unspecified>(Unit)
@@ -145,34 +158,67 @@ public open class KeyPair internal constructor(
         check(base.size == this.public().modulusLen())
         // RFC 8017 Section 5.1.2: RSADP, using the Chinese Remainder Theorem
         // with Garner's algorithm.
-        val n = this.public.inner().n().value(cpuFeatures)
-        val nOne = this.public.inner().n().oneRR()
+        val n =
+            this.public
+                .inner()
+                .n()
+                .value(cpuFeatures)
+        val nOne =
+            this.public
+                .inner()
+                .n()
+                .oneRR()
         // Step 1. The value zero is also rejected.
-        val base1 = when (val tryResult = Elem.fromBeBytesPadded(Input.from(base), n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue()) }
+        val base1 =
+            when (val tryResult = Elem.fromBeBytesPadded(Input.from(base), n)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue())
+            }
         // Step 2
         val c = base1
         // Step 2.b.i.
         val qBits = this.q.modulus.lenBits()
-        val m1 = when (val tryResult = elemExpConsttime(c, this.p, qBits, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue()) }
-        val m2 = when (val tryResult = elemExpConsttime(c, this.q, this.p.modulus.lenBits(), cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue()) }
+        val m1 =
+            when (val tryResult = elemExpConsttime(c, this.p, qBits, cpuFeatures)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue())
+            }
+        val m2 =
+            when (val tryResult = elemExpConsttime(c, this.q, this.p.modulus.lenBits(), cpuFeatures)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue())
+            }
         // Step 2.b.ii isn't needed since there are only two primes.
         // Step 2.b.iii.
-        val h = run {
-            val p = this.p.modulus.modulus(cpuFeatures)
-            val m21 = elemReducedOnce(p.allocZero(), m2, p, qBits)
-            val m1MinusM2 = elemSub(m1, m21, p)
-            elemMul(this.qInv, m1MinusM2, p)
-        }
+        val h =
+            run {
+                val p = this.p.modulus.modulus(cpuFeatures)
+                val m21 = elemReducedOnce(p.allocZero(), m2, p, qBits)
+                val m1MinusM2 = elemSub(m1, m21, p)
+                elemMul(this.qInv, m1MinusM2, p)
+            }
         // Step 2.b.iv. The reduction in the modular multiplication isn't
         // necessary because `h<p` and `p * q == n` implies `h * q<n`.
         // Modular arithmetic is used simply to avoid implementing
         // non-modular arithmetic.
         val pBits = this.p.modulus.lenBits()
-        val h1 = when (val tryResult = elemWiden(n.allocZero(), h, n, pBits)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue()) }
-        val qModN = when (val tryResult = this.q.modulus.toElem(n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue()) }
+        val h1 =
+            when (val tryResult = elemWiden(n.allocZero(), h, n, pBits)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue())
+            }
+        val qModN =
+            when (val tryResult = this.q.modulus.toElem(n)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue())
+            }
         val qModN1 = elemMul(nOne, qModN, n)
         val qTimesH = elemMul(qModN1, h1, n)
-        val m22 = when (val tryResult = elemWiden(n.allocZero(), m2, n, qBits)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue()) }
+        val m22 =
+            when (val tryResult = elemWiden(n.allocZero(), m2, n, qBits)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue())
+            }
         val m = elemAdd(m22, qTimesH, n)
         // Step 2.b.v isn't needed since there are only two primes.
         // Verify the result to protect against fault attacks as described
@@ -203,12 +249,13 @@ public open class KeyPair internal constructor(
             q: PrivateCrtPrime<Q>,
             qInv: Elem<P, R>,
             public: PublicKey,
-        ): KeyPair = KeyPair(
-            pCtorArg = p,
-            qCtorArg = q,
-            qInvCtorArg = qInv,
-            public = public,
-        )
+        ): KeyPair =
+            KeyPair(
+                pCtorArg = p,
+                qCtorArg = q,
+                qInvCtorArg = qInv,
+                public = public,
+            )
 
         /**
          * Parses an unencrypted PKCS#8-encoded RSA private key.
@@ -267,7 +314,11 @@ public open class KeyPair internal constructor(
          */
         public fun fromPkcs8(pkcs8: List<UByte>): Result<KeyPair, KeyRejected> {
             val RSA_ENCRYPTION: List<UByte> = Base64.decode("BgkqhkiG9w0BAQEFAA==").map { it.toUByte() }
-            val (der, _) = when (val tryResult = unwrapKey(Input.from(RSA_ENCRYPTION), Version.V1Only, Input.from(pkcs8))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val (der, _) =
+                when (val tryResult = unwrapKey(Input.from(RSA_ENCRYPTION), Version.V1Only, Input.from(pkcs8))) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             return KeyPair.fromDer(der.asSliceLessSafe())
         }
 
@@ -297,19 +348,59 @@ public open class KeyPair internal constructor(
             })
 
         public fun fromDerReader(input: Reader): Result<KeyPair, KeyRejected> {
-            fun nonnegativeInteger(input1: Reader): Result<List<UByte>, KeyRejected> = io.github.kotlinmania.ring.io.der.nonnegativeInteger(input1).map({ input2 -> input2.asSliceLessSafe() }).mapErr({ param0 -> KeyRejected.invalidEncoding() })
-            val version = when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            fun nonnegativeInteger(input1: Reader): Result<List<UByte>, KeyRejected> =
+                io.github.kotlinmania.ring.io.der
+                    .nonnegativeInteger(input1)
+                    .map({ input2 -> input2.asSliceLessSafe() })
+                    .mapErr({ param0 -> KeyRejected.invalidEncoding() })
+            val version =
+                when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             if (version != 0u.toUByte()) {
                 return Result.Err<KeyPair, KeyRejected>(KeyRejected.versionNotSupported())
             }
-            val n = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val e = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val d = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val p = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val q = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val dP = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val dQ = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val qInv = when (val tryResult = nonnegativeInteger(input)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val n =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val e =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val d =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val p =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val q =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val dP =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val dQ =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val qInv =
+                when (val tryResult = nonnegativeInteger(input)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             val components = KeyPairComponents(publicKey = PublicKeyComponents(n = n, e = e), d = d, p = p, q = q, dP = dP, dQ = dQ, qInv = qInv)
             return KeyPair.fromComponents(components)
         }
@@ -396,7 +487,11 @@ public open class KeyPair internal constructor(
             // Step 1.c. We validate e >= 65537.
             val n = Input.from(publicKey.n)
             val e = Input.from(publicKey.e)
-            val publicKey1 = when (val tryResult = PublicKey.fromModulusAndExponent(n, e, BitLength.fromBits(2048), PRIVATE_KEY_PUBLIC_MODULUS_MAX_BITS, PublicExponent.v65537, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val publicKey1 =
+                when (val tryResult = PublicKey.fromModulusAndExponent(n, e, BitLength.fromBits(2048), PRIVATE_KEY_PUBLIC_MODULUS_MAX_BITS, PublicExponent.v65537, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             val nOne = publicKey1.inner().n().oneRR()
             val n1 = publicKey1.inner().n().value(cpuFeatures)
             // 6.4.1.4.3 says to skip 6.4.1.2.1 Step 2.
@@ -408,8 +503,16 @@ public open class KeyPair internal constructor(
             // 6.4.1.4.3 - Step 5.
             // Steps 5.a and 5.b are omitted, as explained above.
             val nBits = publicKey1.inner().n().lenBits()
-            val p2 = when (val tryResult = PrivatePrime.new(p1, nBits, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val q2 = when (val tryResult = PrivatePrime.new(q1, nBits, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val p2 =
+                when (val tryResult = PrivatePrime.new(p1, nBits, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val q2 =
+                when (val tryResult = PrivatePrime.new(q1, nBits, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             // Note: Step 5.i
             //
             // 3.b is unneeded since `nBits` is derived here from `n`.
@@ -420,8 +523,16 @@ public open class KeyPair internal constructor(
             // 0 < q < p < n. We check that q and p are close to sqrt(n) and then
             // assume that these preconditions are enough to let us assume that
             // checking p * q == 0 (mod n) is equivalent to checking p * q == n.
-            val qModN = when (val tryResult = q2.modulus.toElem(n1).mapErr({ param0 -> KeyRejected.inconsistentComponents() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val pModN = when (val tryResult = p2.modulus.toElem(n1).mapErr({ param0 -> KeyRejected.inconsistentComponents() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val qModN =
+                when (val tryResult = q2.modulus.toElem(n1).mapErr({ param0 -> KeyRejected.inconsistentComponents() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val pModN =
+                when (val tryResult = p2.modulus.toElem(n1).mapErr({ param0 -> KeyRejected.inconsistentComponents() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             val pModN1 = elemMul(nOne, pModN, n1)
             val pqModN = elemMul(qModN, pModN1, n1)
             if (!pqModN.isZero()) {
@@ -433,7 +544,11 @@ public open class KeyPair internal constructor(
             // First, validate `2 * * halfNBits<d`. Since 2**halfNBits has a bit
             // length of halfNBits + 1, this check gives us 2**halfNBits <= d,
             // and knowing d is odd makes the inequality strict.
-            val d2 = when (val tryResult = OwnedModulusValue.fromBeBytes<D>(d1).mapErr({ KeyRejected.invalidComponent() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val d2 =
+                when (val tryResult = OwnedModulusValue.fromBeBytes<D>(d1).mapErr({ KeyRejected.invalidComponent() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             if (!(nBits.halfRoundedUp() < d2.lenBits())) {
                 return Result.Err<KeyPair, KeyRejected>(KeyRejected.inconsistentComponents())
             }
@@ -447,7 +562,11 @@ public open class KeyPair internal constructor(
             val pm = p2.modulus.modulus(cpuFeatures)
             // 6.4.1.4.3 - Step 7.
             // Step 7.c.
-            val qInv2 = when (val tryResult = Elem.fromBeBytesPadded(qInv1, pm).mapErr({ param0 -> KeyRejected.invalidComponent() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val qInv2 =
+                when (val tryResult = Elem.fromBeBytesPadded(qInv1, pm).mapErr({ param0 -> KeyRejected.invalidComponent() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             // Steps 7.d and 7.e are omitted per the documentation above, and
             // because we don't (in the long term) have a good way to do modulo
             // with an even modulus.
@@ -460,8 +579,16 @@ public open class KeyPair internal constructor(
                 is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
             }
             // This should never fail since `n` and `e` were validated above.
-            val p3 = when (val tryResult = PrivateCrtPrime.new(p2, dP1, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
-            val q3 = when (val tryResult = PrivateCrtPrime.new(q2, dQ1, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue()) }
+            val p3 =
+                when (val tryResult = PrivateCrtPrime.new(p2, dP1, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
+            val q3 =
+                when (val tryResult = PrivateCrtPrime.new(q2, dQ1, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
+                }
             return Result.Ok<KeyPair, KeyRejected>(KeyPair(p = p3, q = q3, qInv = qInv3, public = publicKey1))
         }
     }
@@ -473,7 +600,11 @@ public open class PrivatePrime<M>(
 ) {
     public companion object {
         public fun <M> new(p: Input, nBits: BitLength<Int>, cpuFeatures: Features): Result<PrivatePrime<M>, KeyRejected> {
-            val p1 = when (val tryResult = OwnedModulusValue.fromBeBytes<M>(p)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PrivatePrime<M>, KeyRejected>(tryResult.errValue()) }
+            val p1 =
+                when (val tryResult = OwnedModulusValue.fromBeBytes<M>(p)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PrivatePrime<M>, KeyRejected>(tryResult.errValue())
+                }
             // 5.c / 5.g:
             //
             // Note: First, stop if `p < (√2) * 2**((nBits/2) - 1)`.
@@ -511,7 +642,11 @@ public open class PrivateCrtPrime<M>(
         public fun <M> new(p: PrivatePrime<M>, dP: Input, cpuFeatures: Features): Result<PrivateCrtPrime<M>, KeyRejected> {
             val m = p.modulus.modulus(cpuFeatures)
             // [NIST SP-800-56B rev. 1] 6.4.1.4.3 - Steps 7.a & 7.b.
-            val dP1 = when (val tryResult = PrivateExponent.fromBeBytesPadded(dP, m).mapErr({ param0 -> KeyRejected.inconsistentComponents() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PrivateCrtPrime<M>, KeyRejected>(tryResult.errValue()) }
+            val dP1 =
+                when (val tryResult = PrivateExponent.fromBeBytesPadded(dP, m).mapErr({ param0 -> KeyRejected.inconsistentComponents() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PrivateCrtPrime<M>, KeyRejected>(tryResult.errValue())
+                }
             // Note: Steps 7.d and 7.e are omitted. We don't check that
             // `dP == d %(p - 1)` because we don't (in the long term) have a good
             // way to do modulo with an even modulus. Instead we just check that
@@ -528,7 +663,9 @@ public open class PrivateCrtPrime<M>(
 
 internal fun <M> elemExpConsttime(c: Elem<N, Unencoded>, p: PrivateCrtPrime<M>, otherPrimeLenBits: BitLength<Int>, cpuFeatures: Features): Result<Elem<M, Unencoded>, Unspecified> {
     val m = p.modulus.modulus(cpuFeatures)
-    return io.github.kotlinmania.ring.arithmetic.bigint.elemExpConsttime(m.allocZero(), c, p.oneRRR, p.exponent, m, otherPrimeLenBits).mapErr({ erase<LimbSliceError>(it) })
+    return io.github.kotlinmania.ring.arithmetic.bigint
+        .elemExpConsttime(m.allocZero(), c, p.oneRRR, p.exponent, m, otherPrimeLenBits)
+        .mapErr({ erase<LimbSliceError>(it) })
 }
 
 // Type-level representations of the different moduli used in RSA signing, in

@@ -30,7 +30,11 @@ import io.github.kotlinmania.untrusted.input.Input
 // Verification of RSA signatures.
 
 public fun RsaParameters.kmVerificationAlgorithmVerify(publicKey: Input, msg: Input, signature: Input): Result<Unit, Unspecified> {
-    val (n, e) = when (val tryResult = parsePublicKey(publicKey)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val (n, e) =
+        when (val tryResult = parsePublicKey(publicKey)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     return verifyRsa(this, Pair(n.bigEndianWithoutLeadingZeroAsInput(), e.bigEndianWithoutLeadingZeroAsInput()), msg, signature, features())
 }
 
@@ -182,15 +186,27 @@ public fun PublicKeyComponents<List<UByte>>.verify(params: RsaParameters, messag
 
 public fun verifyRsa(params: RsaParameters, tupleArg1: Pair<Input, Input>, msg: Input, signature: Input, cpuFeatures: Features): Result<Unit, Unspecified> {
     val (n, e) = tupleArg1
-    val maxBits: BitLength<Int> = when (val tryResult = BitLength.fromByteLen(PUBLIC_KEY_PUBLIC_MODULUS_MAX_LEN).mapErr({ erase<InputTooLongError<Int>>(it) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val maxBits: BitLength<Int> =
+        when (val tryResult = BitLength.fromByteLen(PUBLIC_KEY_PUBLIC_MODULUS_MAX_LEN).mapErr({ erase<InputTooLongError<Int>>(it) })) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     // Note: FIPS 186-4 seems to indicate that the minimum
     // exponent value is 2**16 + 1, but it isn't clear if this is just for
     // signing or also for verification. We support exponents of 3 and larger
     // for compatibility with other commonly-used crypto libraries.
-    val key = when (val tryResult = Inner.fromModulusAndExponent(n, e, params.minBits, maxBits, PublicExponent.v3, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue())) }
+    val key =
+        when (val tryResult = Inner.fromModulusAndExponent(n, e, params.minBits, maxBits, PublicExponent.v3, cpuFeatures)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue()))
+        }
     // RFC 8017 Section 5.2.2: RSAVP1.
     val decoded = UByteArray(PUBLIC_KEY_PUBLIC_MODULUS_MAX_LEN) { 0u.toUByte() }
-    val decoded1 = when (val tryResult = key.exponentiate(signature, decoded, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue()) }
+    val decoded1 =
+        when (val tryResult = key.exponentiate(signature, decoded, cpuFeatures)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
+        }
     // Verify the padded message is correct.
     val mHash = digest(params.paddingAlg.digestAlg(), msg.asSliceLessSafe())
     return Input.from(decoded1).readAll(Unspecified(), { m ->

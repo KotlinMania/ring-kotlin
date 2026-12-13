@@ -36,14 +36,19 @@ public open class PublicKeyComponents<B>(
 
     public companion object {
         public fun <B> from(publicKey: PublicKey): PublicKeyComponents<B> =
-            PublicKeyComponents(n = publicKey
-                .inner()
-                .n()
-                .beBytes()
-                .collect(), e = publicKey
-                .inner()
-                .e()
-                .beBytes()
-                .collect())
+            PublicKeyComponents(
+                n =
+                    publicKey
+                        .inner()
+                        .n()
+                        .beBytes()
+                        .collect(),
+                e =
+                    publicKey
+                        .inner()
+                        .e()
+                        .beBytes()
+                        .collect(),
+            )
     }
 }

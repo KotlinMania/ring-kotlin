@@ -52,7 +52,11 @@ public open class PublicKey(
      * The modulus length is rounded up to a whole number of bytes if its
      * bit length isn't a multiple of 8.
      */
-    public open fun modulusLen(): Int = this.inner.n().lenBits().asUsizeBytesRoundedUp()
+    public open fun modulusLen(): Int =
+        this.inner
+            .n()
+            .lenBits()
+            .asUsizeBytesRoundedUp()
 
     public open fun inner(): Inner = this.inner
 
@@ -63,23 +67,44 @@ public open class PublicKey(
 
     public companion object {
         public fun fromModulusAndExponent(n: Input, e: Input, nMinBits: BitLength<Int>, nMaxBits: BitLength<Int>, eMinValue: PublicExponent, cpuFeatures: Features): Result<PublicKey, KeyRejected> {
-            val inner = when (val tryResult = Inner.fromModulusAndExponent(n, e, nMinBits, nMaxBits, eMinValue, cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue()) }
+            val inner =
+                when (val tryResult = Inner.fromModulusAndExponent(n, e, nMinBits, nMaxBits, eMinValue, cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue())
+                }
             val nBytes = n
             val eBytes = e
             // Note: Remove this re-parsing, and stop allocating this here.
             // Instead we should serialize on demand without allocation, from
             // `Modulus.beBytes()` and `Exponent.beBytes()`. Once this is
             // fixed, merge `Inner` back into `PublicKey`.
-            val nBytes1 = when (val tryResult = Positive.fromBeBytes(nBytes).mapErr({ KeyRejected.unexpectedError() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue()) }
-            val eBytes1 = when (val tryResult = Positive.fromBeBytes(eBytes).mapErr({ KeyRejected.unexpectedError() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue()) }
+            val nBytes1 =
+                when (val tryResult = Positive.fromBeBytes(nBytes).mapErr({ KeyRejected.unexpectedError() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue())
+                }
+            val eBytes1 =
+                when (val tryResult = Positive.fromBeBytes(eBytes).mapErr({ KeyRejected.unexpectedError() })) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue())
+                }
             val serialized =
-                when (val tryResult = writeAll(io.github.kotlinmania.ring.io.der.Tag.Sequence, closure1@{ output ->
-                    when (val tryResult = writePositiveInteger(output, nBytes1)) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
-                    }
-                    writePositiveInteger(output, eBytes1)
-                }).mapErr({ KeyRejected.unexpectedError() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue()) }
+                when (
+                    val tryResult =
+                        writeAll(
+                            io.github.kotlinmania.ring.io.der.Tag.Sequence,
+                            closure1@{ output ->
+                                when (val tryResult = writePositiveInteger(output, nBytes1)) {
+                                    is Result.Ok<*, *> -> tryResult.okValue()
+                                    is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
+                                }
+                                writePositiveInteger(output, eBytes1)
+                            },
+                        ).mapErr({ KeyRejected.unexpectedError() })
+                ) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PublicKey, KeyRejected>(tryResult.errValue())
+                }
             return Result.Ok<PublicKey, KeyRejected>(PublicKey(inner = inner, serialized = serialized.deref()))
         }
     }
@@ -123,7 +148,11 @@ public open class Inner(
         }
         // RFC 8017 Section 5.2.2: RSAVP1.
         // Step 1.
-        val s = when (val tryResult = Elem.fromBeBytesPadded(base, n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue()) }
+        val s =
+            when (val tryResult = Elem.fromBeBytesPadded(base, n)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue())
+            }
         if (s.isZero()) {
             return Result.Err<List<UByte>, Unspecified>(Unspecified())
         }
@@ -166,8 +195,16 @@ public open class Inner(
             // SP800-89, two different sets of steps are given, one set numbered,
             // and one set lettered. Note: Document this in the end-user
             // documentation for RSA keys.
-            val n1 = when (val tryResult = PublicModulus.fromBeBytes(n, RangeInclusive(nMinBits, nMaxBits, false), cpuFeatures)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Inner, KeyRejected>(tryResult.errValue()) }
-            val e1 = when (val tryResult = PublicExponent.fromBeBytes(e, eMinValue)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Inner, KeyRejected>(tryResult.errValue()) }
+            val n1 =
+                when (val tryResult = PublicModulus.fromBeBytes(n, RangeInclusive(nMinBits, nMaxBits, false), cpuFeatures)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Inner, KeyRejected>(tryResult.errValue())
+                }
+            val e1 =
+                when (val tryResult = PublicExponent.fromBeBytes(e, eMinValue)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Inner, KeyRejected>(tryResult.errValue())
+                }
             // If `n` is less than `e` then somebody has probably accidentally swapped
             // them. The largest acceptable `e` is smaller than the smallest acceptable
             // `n`, so no additional checks need to be done.

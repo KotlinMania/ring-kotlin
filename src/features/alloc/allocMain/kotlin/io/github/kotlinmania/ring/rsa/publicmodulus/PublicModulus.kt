@@ -77,7 +77,11 @@ public open class PublicModulus(
             val minBits = allowedBitLengths.start()
             val maxBits = allowedBitLengths.end()
             // Step 3 / Step c for `n` (out of order).
-            val value = when (val tryResult = OwnedModulusValue.fromBeBytes(n)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PublicModulus, KeyRejected>(tryResult.errValue()) }
+            val value =
+                when (val tryResult = OwnedModulusValue.fromBeBytes(n)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PublicModulus, KeyRejected>(tryResult.errValue())
+                }
             val bits = value.lenBits()
             // Step 1 / Step a. Note: SP800-56Br1 and SP800-89 require the length of
             // the public modulus to be exactly 2048 or 3072 bits, but we are more

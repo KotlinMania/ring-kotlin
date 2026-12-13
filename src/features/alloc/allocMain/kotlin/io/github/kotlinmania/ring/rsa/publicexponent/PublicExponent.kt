@@ -67,26 +67,44 @@ public open class PublicExponent(
                 return Result.Err<PublicExponent, KeyRejected>(KeyRejected.tooLarge())
             }
             val value =
-                kotlin.run { val tryResult = input.readAll(KeyRejected.invalidEncoding(), closure@{ input1 ->
-                    // The exponent can't be zero and it can't be prefixed with
-                    // zero-valued bytes.
-                    if (input1.peek(0)) {
-                        return@closure Result.Err(KeyRejected.invalidEncoding())
+                kotlin.run {
+                    val tryResult =
+                        input.readAll(
+                            KeyRejected.invalidEncoding(),
+                            closure@{ input1 ->
+                                // The exponent can't be zero and it can't be prefixed with
+                                // zero-valued bytes.
+                                if (input1.peek(0)) {
+                                    return@closure Result.Err(KeyRejected.invalidEncoding())
+                                }
+                                var value = 0uL
+                                while (true) {
+                                    val byte =
+                                        when (val tryResult = input1.readByte().mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
+                                            is Result.Ok<*, *> -> tryResult.okValue()
+                                            is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                        }
+                                    value = (value shl 8) or ULong.from(byte)
+                                    if (input1.atEnd()) {
+                                        return@closure Result.Ok<ULong, KeyRejected>(value)
+                                    }
+                                }
+                            },
+                        )
+                    ; when (tryResult) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return Result.Err<PublicExponent, KeyRejected>(tryResult.errValue())
                     }
-                    var value = 0uL
-                    while (true) {
-                        val byte = when (val tryResult = input1.readByte().mapErr({ param0 -> KeyRejected.invalidEncoding() })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue()) }
-                        value = (value shl 8) or ULong.from(byte)
-                        if (input1.atEnd()) {
-                            return@closure Result.Ok<ULong, KeyRejected>(value)
-                        }
-                    }
-                }); when (tryResult) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PublicExponent, KeyRejected>(tryResult.errValue()) } }
+                }
             // Step 2 / Step b. NIST SP800-89 defers to FIPS 186-3, which requires
             // `e >= 65537`. We enforce this when signing, but are more flexible in
             // verification, for compatibility. Only small public exponents are
             // supported.
-            val value1 = when (val tryResult = NonZeroU64.new(value).okOrElse(KeyRejected::tooSmall)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<PublicExponent, KeyRejected>(tryResult.errValue()) }
+            val value1 =
+                when (val tryResult = NonZeroU64.new(value).okOrElse(KeyRejected::tooSmall)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<PublicExponent, KeyRejected>(tryResult.errValue())
+                }
             if (value1 < minValue.value) {
                 return Result.Err<PublicExponent, KeyRejected>(KeyRejected.tooSmall())
             }

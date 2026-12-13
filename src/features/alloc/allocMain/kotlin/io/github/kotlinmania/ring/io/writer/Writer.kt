@@ -25,12 +25,20 @@ public open class LengthMeasurement(
     public var len: Int,
 ) : Accumulator {
     public override fun writeByte(value: UByte): Result<Unit, TooLongError> {
-        this.len = when (val tryResult = (this.len.checkedAdd(1)?.let { Result.Ok<Int, TooLongError>(it) } ?: Result.Err<Int, TooLongError>(TooLongError.new()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, TooLongError>(tryResult.errValue()) }
+        this.len =
+            when (val tryResult = (this.len.checkedAdd(1)?.let { Result.Ok<Int, TooLongError>(it) } ?: Result.Err<Int, TooLongError>(TooLongError.new()))) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, TooLongError>(tryResult.errValue())
+            }
         return Result.Ok<Unit, TooLongError>(Unit)
     }
 
     public override fun writeBytes(value: List<UByte>): Result<Unit, TooLongError> {
-        this.len = when (val tryResult = (this.len.checkedAdd(value.size)?.let { Result.Ok<Int, TooLongError>(it) } ?: Result.Err<Int, TooLongError>(TooLongError.new()))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, TooLongError>(tryResult.errValue()) }
+        this.len =
+            when (val tryResult = (this.len.checkedAdd(value.size)?.let { Result.Ok<Int, TooLongError>(it) } ?: Result.Err<Int, TooLongError>(TooLongError.new()))) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, TooLongError>(tryResult.errValue())
+            }
         return Result.Ok<Unit, TooLongError>(Unit)
     }
 
@@ -39,9 +47,10 @@ public open class LengthMeasurement(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "LengthMeasurement",
-                    fields = listOf(
-                        FieldSpec("len", 4L, 4L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("len", 4L, 4L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
@@ -83,10 +92,11 @@ public open class Writer internal constructor(
         public operator fun invoke(
             bytes: Vec<UByte, Global>,
             requestedCapacity: Int,
-        ): Writer = Writer(
-            bytesCtorArg = bytes,
-            requestedCapacity = requestedCapacity,
-        )
+        ): Writer =
+            Writer(
+                bytesCtorArg = bytes,
+                requestedCapacity = requestedCapacity,
+            )
 
         public fun withCapacity(capacity: LengthMeasurement): Writer = Writer(bytes = Vec.withCapacity<UByte>(capacity.len, PrimitiveLayouts.U8), requestedCapacity = capacity.len)
     }
@@ -113,9 +123,10 @@ public open class TooLongError(
             StructTypeLayout(
                 StructLayout.compute(
                     name = "TooLongError",
-                    fields = listOf(
-                        FieldSpec("value", 0L, 1L),
-                    ),
+                    fields =
+                        listOf(
+                            FieldSpec("value", 0L, 1L),
+                        ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->

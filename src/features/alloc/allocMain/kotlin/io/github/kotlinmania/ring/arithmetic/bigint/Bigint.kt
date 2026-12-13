@@ -135,7 +135,16 @@ internal fun <M> fromMontgomeryAmm(inOut: Storage<M>, m: Modulus<M>): Elem<M, Un
 public fun <M> Elem<M, R>.intoUnencoded(m: Modulus<M>): Elem<M, Unencoded> = fromMontgomeryAmm(Storage.from(this), m)
 
 public fun <M> Elem.Companion.fromBeBytesPadded(input: Input, m: Modulus<M>): Result<Elem<M, Unencoded>, Unspecified> {
-    return Result.Ok<Elem<M, Unencoded>, Unspecified>(Elem<M, Unencoded>(limbs = when (val tryResult = BoxedLimbs.fromBeBytesPaddedLessThan(input, m)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<M, Unencoded>, Unspecified>(tryResult.errValue()) }, encoding = PhantomData()))
+    return Result.Ok<Elem<M, Unencoded>, Unspecified>(
+        Elem<M, Unencoded>(
+            limbs =
+                when (val tryResult = BoxedLimbs.fromBeBytesPaddedLessThan(input, m)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err<Elem<M, Unencoded>, Unspecified>(tryResult.errValue())
+                },
+            encoding = PhantomData(),
+        ),
+    )
 }
 
 public fun <M> Elem<M, Unencoded>.fillBeBytes(out: MutableList<UByte>) {
@@ -193,7 +202,11 @@ public fun <Larger, Smaller> elemWiden(r: Storage<Larger>, a: Elem<Smaller, Unen
         return Result.Err<Elem<Larger, Unencoded>, Unspecified>(Unspecified())
     }
     val (toCopy, toZero) = r.limbs.deref().splitAtMut(a.limbs.deref().len())
-    run { val dstTmp0 = toCopy; val srcTmp0 = a.limbs; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+    run {
+        val dstTmp0 = toCopy
+        val srcTmp0 = a.limbs
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+    }
     toZero.fill(0)
     return Result.Ok<Elem<Larger, Unencoded>, Unspecified>(Elem<Larger, Unencoded>(limbs = r.limbs, encoding = PhantomData()))
 }
@@ -208,11 +221,13 @@ public fun <M, E> elemAdd(a: Elem<M, E>, b: Elem<M, E>, m: Modulus<M>): Elem<M, 
 public fun <M, E> elemSub(a: Elem<M, E>, b: Elem<M, E>, m: Modulus<M>): Elem<M, E> {
     fun limbsSubMod(r: MutPtr, a1: ConstPtr, b1: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) = elemSubExternLimbsSubMod(r, a1, b1, m1, numLimbs)
     val numLimbs = NonZeroUsize.new(m.limbs().size).unwrap()
-    Pair(a.limbs.asMut(), b.limbs.asRef()).withNonDanglingNonNullPointersRab(numLimbs, { r, a1, b1 ->
-        val m1 = m.limbs().asPtr()
-        // Also non-dangling because numLimbs is non-zero.
-        limbsSubMod(r, a1, b1, m1, numLimbs)
-    }).unwrapOrElse(::unwrapImpossibleLenMismatchError)
+    Pair(a.limbs.asMut(), b.limbs.asRef())
+        .withNonDanglingNonNullPointersRab(numLimbs, { r, a1, b1 ->
+            val m1 = m.limbs().asPtr()
+            // Also non-dangling because numLimbs is non-zero.
+            limbsSubMod(r, a1, b1, m1, numLimbs)
+        })
+        .unwrapOrElse(::unwrapImpossibleLenMismatchError)
     return a
 }
 
@@ -379,7 +394,18 @@ public val STORAGE_ENTRIES: Int =
 internal fun <N, M> elemExpConsttimeInner(out: Storage<M>, baseModN: Elem<N, Unencoded>, oneRRR: One<M>, exponent: PrivateExponent, m: Modulus<M>, otherPrimeLenBits: BitLength<Int>, storageLimbs: Int): Result<Elem<M, Unencoded>, LimbSliceError> {
     fun <M> gather(table: List<Limb>, acc: Elem<M, R>, i: Window) {
         fun limbsSelect51232(r: MutPtr, table1: ConstPtr, numLimbs: SizeT, i1: Window): io.github.kotlinmania.ring.bssl.Result = gatherExternLimbsSelect51232(r, table1, numLimbs, i1)
-        Result.from(limbsSelect51232(acc.limbs.deref().asMutPtr(), table.asPtr(), acc.limbs.deref().len().toULong(), i)).unwrap()
+        Result
+            .from(
+                limbsSelect51232(
+                    acc.limbs.deref().asMutPtr(),
+                    table.asPtr(),
+                    acc.limbs
+                        .deref()
+                        .len()
+                        .toULong(),
+                    i,
+                ),
+            ).unwrap()
     }
     fun <M> power(table: List<Limb>, acc: Elem<M, R>, m1: Modulus<M>, i: Window, tmp: Elem<M, R>): Pair<Elem<M, R>, Elem<M, R>> {
         var acc1 = acc
@@ -414,7 +440,11 @@ internal fun <N, M> elemExpConsttimeInner(out: Storage<M>, baseModN: Elem<N, Une
     check(storageLimbs % (STORAGE_ENTRIES * LIMBS_PER_CHUNK) == 0)
     // Note: `const`
     val table = AlignedStorage.zeroed()
-    val table1 = when (val tryResult = table.alignedChunksMut(TABLE_ENTRIES, cpe).mapErr(LimbSliceError::lenMismatch)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Elem<M, Unencoded>, LimbSliceError>(tryResult.errValue()) }
+    val table1 =
+        when (val tryResult = table.alignedChunksMut(TABLE_ENTRIES, cpe).mapErr(LimbSliceError::lenMismatch)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Elem<M, Unencoded>, LimbSliceError>(tryResult.errValue())
+        }
     // Note: Rewrite the below in terms of `AsChunks`.
     val table2 = table1.asFlattenedMut()
     // table[0] = base**0 (i.e. 1).

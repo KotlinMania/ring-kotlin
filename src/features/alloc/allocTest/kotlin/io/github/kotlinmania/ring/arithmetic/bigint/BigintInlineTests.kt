@@ -107,19 +107,25 @@ public class BigintInlineTests {
             val m1 = m.modulus(cpuFeatures)
             val expectedResult = consumeElem(testCase, "ModExp", m1)
             val base = consumeElem(testCase, "A", m1)
-            val e = run {
-                val bytes = testCase.consumeBytes("E")
-                PrivateExponent.fromBeBytesForTestOnly(Input.from(bytes.asSlice()), m1).expect("valid exponent")
-            }
+            val e =
+                run {
+                    val bytes = testCase.consumeBytes("E")
+                    PrivateExponent.fromBeBytesForTestOnly(Input.from(bytes.asSlice()), m1).expect("valid exponent")
+                }
             val oneRR = One.newRR(m1.allocZero(), m1)
             val oneRRR = One.newRRR(oneRR, m1)
             open class N
             val otherModulusLenBits = m1.lenBits()
-            val base1: Elem<N, Unencoded> = run {
-                var limbs = BoxedLimbs.zero(base.limbs.deref().len() * 2)
-                run { val dstTmp1 = limbs; val srcTmp1 = base.limbs; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
-                Elem(limbs = limbs, encoding = PhantomData())
-            }
+            val base1: Elem<N, Unencoded> =
+                run {
+                    var limbs = BoxedLimbs.zero(base.limbs.deref().len() * 2)
+                    run {
+                        val dstTmp1 = limbs
+                        val srcTmp1 = base.limbs
+                        for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+                    }
+                    Elem(limbs = limbs, encoding = PhantomData())
+                }
             val tooBig = m1.limbs().size > ELEM_EXP_CONSTTIME_MAX_MODULUS_LIMBS
             val actualResult1 =
                 if (!tooBig) {

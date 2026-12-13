@@ -34,7 +34,9 @@ public open class LeadingZerosStripped<I, Item> internal constructor(
 
     public var inner: Peekable<I>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        internal set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        internal set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(inner: Peekable<I>, fieldLayout: TypeLayout<Peekable<I>> = NativeHandleTypeLayout()) : this(allocateNativeCell(inner, fieldLayout), fieldLayout)
 
