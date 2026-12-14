@@ -1,73 +1,15 @@
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
 #include "digest_sha2_sha2_64_wrapper.h"
 #include <errno.h>
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#ifndef RTLD_DEFAULT
-#define RTLD_DEFAULT ((void*)0)
-#endif
-#endif
+
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern void ring_core_0_17_14__sha512_block_data_order_nohw(void*, void*, uint64_t);
+extern void ring_core_0_17_14__sha512_block_data_order_hw(void*, void*, uint64_t);
 
 void ringDigestSha2Sha264BlockDataOrder64ExternSha512BlockDataOrderNohw(void* state, void* data, uint64_t num) {
-    typedef void (*km_fn_t)(void*, void*, uint64_t);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-        if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-        if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__sha512_block_data_order_nohw");
-        if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__sha512_block_data_order_nohw");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-            if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-            if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__sha512_block_data_order_nohw");
-            if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__sha512_block_data_order_nohw");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__sha512_block_data_order_nohw");
-    }
-#endif
-    if (km_fn_ptr != NULL) {
-        km_fn_ptr(state, data, num);
-        return;
-    }
-    errno = ENOSYS;
+    ring_core_0_17_14__sha512_block_data_order_nohw(state, data, num);
 }
 
 void ringDigestSha2Sha264BlockDataOrder64ExternSha512BlockDataOrderHw(void* state, void* data, uint64_t num) {
-    typedef void (*km_fn_t)(void*, void*, uint64_t);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-        if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-        if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__sha512_block_data_order_hw");
-        if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__sha512_block_data_order_hw");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-            if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-            if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__sha512_block_data_order_hw");
-            if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__sha512_block_data_order_hw");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__sha512_block_data_order_hw");
-    }
-#endif
-    if (km_fn_ptr != NULL) {
-        km_fn_ptr(state, data, num);
-        return;
-    }
-    errno = ENOSYS;
+    ring_core_0_17_14__sha512_block_data_order_hw(state, data, num);
 }
 

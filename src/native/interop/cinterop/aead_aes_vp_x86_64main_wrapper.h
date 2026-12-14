@@ -1,5 +1,6 @@
 #ifndef RING_AEAD_AES_VP_X86_64MAIN_AEAD_AES_VP_X86_64MAIN_WRAPPER_H
 #define RING_AEAD_AES_VP_X86_64MAIN_AEAD_AES_VP_X86_64MAIN_WRAPPER_H
+#if defined(__x86_64__) || defined(_M_X64)
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -16,4 +17,5 @@ void ringAeadAesVpX8664mainCtr32EncryptWithinExternVpaesCtr32EncryptBlocks(void*
 }
 #endif
 
+#endif /* defined(__x86_64__) || defined(_M_X64) */
 #endif /* RING_AEAD_AES_VP_X86_64MAIN_AEAD_AES_VP_X86_64MAIN_WRAPPER_H */

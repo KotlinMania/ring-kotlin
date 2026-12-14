@@ -1,5 +1,6 @@
 #ifndef RING_CPU_INTEL_X86_64MAIN_CPU_INTEL_X86_64MAIN_WRAPPER_H
 #define RING_CPU_INTEL_X86_64MAIN_CPU_INTEL_X86_64MAIN_WRAPPER_H
+#if defined(__x86_64__) || defined(_M_X64)
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -17,4 +18,5 @@ void ringCpuIntelX8664mainGetOrInitExternOpensslCpuidSetup(void* out);
 }
 #endif
 
+#endif /* defined(__x86_64__) || defined(_M_X64) */
 #endif /* RING_CPU_INTEL_X86_64MAIN_CPU_INTEL_X86_64MAIN_WRAPPER_H */
