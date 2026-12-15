@@ -55,63 +55,19 @@ struct JNINativeInterface_ {
 #endif
 #endif
 
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern void ring_core_0_17_14__x25519_sc_reduce(void*);
+extern void ring_core_0_17_14__x25519_sc_mask(void*);
+
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_scalar_EcCurve25519ScalarJniBridge_ringEcCurve25519ScalarFromSha512DigestReducedExternX25519ScReduce(JNIEnv* km_env, jclass km_clazz, jlong s) {
     (void)km_env;
     (void)km_clazz;
-    typedef void (*km_fn_t)(void*);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__x25519_sc_reduce");
-        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__x25519_sc_reduce");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__x25519_sc_reduce");
-            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__x25519_sc_reduce");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__x25519_sc_reduce");
-    }
-#endif
-    if (km_fn_ptr != NULL) {
-        km_fn_ptr((void*)(uintptr_t)s);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__x25519_sc_reduce((void*)(uintptr_t)s);
 }
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_scalar_EcCurve25519ScalarJniBridge_ringEcCurve25519ScalarFromBytesMaskedExternX25519ScMask(JNIEnv* km_env, jclass km_clazz, jlong a) {
     (void)km_env;
     (void)km_clazz;
-    typedef void (*km_fn_t)(void*);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__x25519_sc_mask");
-        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__x25519_sc_mask");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__x25519_sc_mask");
-            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__x25519_sc_mask");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__x25519_sc_mask");
-    }
-#endif
-    if (km_fn_ptr != NULL) {
-        km_fn_ptr((void*)(uintptr_t)a);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__x25519_sc_mask((void*)(uintptr_t)a);
 }
 

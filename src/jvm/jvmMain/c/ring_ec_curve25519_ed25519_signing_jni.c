@@ -55,33 +55,12 @@ struct JNINativeInterface_ {
 #endif
 #endif
 
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern void ring_core_0_17_14__x25519_sc_muladd(void*, void*, void*, void*);
+
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_ed25519_signing_EcCurve25519Ed25519SigningJniBridge_ringEcCurve25519Ed25519SigningSignExternX25519ScMuladd(JNIEnv* km_env, jclass km_clazz, jlong s, jlong a, jlong b, jlong c) {
     (void)km_env;
     (void)km_clazz;
-    typedef void (*km_fn_t)(void*, void*, void*, void*);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__x25519_sc_muladd");
-        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__x25519_sc_muladd");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__x25519_sc_muladd");
-            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__x25519_sc_muladd");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__x25519_sc_muladd");
-    }
-#endif
-    if (km_fn_ptr != NULL) {
-        km_fn_ptr((void*)(uintptr_t)s, (void*)(uintptr_t)a, (void*)(uintptr_t)b, (void*)(uintptr_t)c);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__x25519_sc_muladd((void*)(uintptr_t)s, (void*)(uintptr_t)a, (void*)(uintptr_t)b, (void*)(uintptr_t)c);
 }
 

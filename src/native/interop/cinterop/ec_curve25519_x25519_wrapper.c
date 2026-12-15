@@ -15,6 +15,13 @@ void ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked(void* o
 }
 
 void ringEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx(void* out, void* scalar, void* point) {
+#if (defined(__x86_64__) || defined(_M_X64)) && !defined(_WIN32)
     ring_core_0_17_14__x25519_scalar_mult_adx(out, scalar, point);
+#else
+    (void)out;
+    (void)scalar;
+    (void)point;
+    errno = ENOSYS;
+#endif
 }
 
