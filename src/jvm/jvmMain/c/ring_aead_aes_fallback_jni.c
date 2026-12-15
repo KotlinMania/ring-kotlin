@@ -55,96 +55,27 @@ struct JNINativeInterface_ {
 #endif
 #endif
 
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern int32_t ring_core_0_17_14__aes_nohw_set_encrypt_key(void*, int, void*);
+extern void ring_core_0_17_14__aes_nohw_encrypt(void*, void*, void*);
+extern void ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks(void*, void*, uint64_t, void*, void*);
+
 JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_aead_aes_fallback_AeadAesFallbackJniBridge_ringAeadAesFallbackNewExternAesNohwSetEncryptKey(JNIEnv* km_env, jclass km_clazz, jlong userKey, jlong bits, jlong key) {
     (void)km_env;
     (void)km_clazz;
-    typedef int32_t (*km_fn_t)(void*, int, void*);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__aes_nohw_set_encrypt_key");
-        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__aes_nohw_set_encrypt_key");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__aes_nohw_set_encrypt_key");
-            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__aes_nohw_set_encrypt_key");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__aes_nohw_set_encrypt_key");
-    }
-#endif
-    int32_t km_res;
-    if (km_fn_ptr != NULL) {
-        km_res = km_fn_ptr((void*)(uintptr_t)userKey, *(int*)(void*)(uintptr_t)bits, (void*)(uintptr_t)key);
-    } else {
-        errno = ENOSYS;
-        km_res = -1;
-    }
+    int32_t km_res = ring_core_0_17_14__aes_nohw_set_encrypt_key((void*)(uintptr_t)userKey, *(int*)(void*)(uintptr_t)bits, (void*)(uintptr_t)key);
     return (jint)km_res;
 }
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_aead_aes_fallback_AeadAesFallbackJniBridge_ringAeadAesFallbackEncryptBlockExternAesNohwEncrypt(JNIEnv* km_env, jclass km_clazz, jlong a, jlong r, jlong key) {
     (void)km_env;
     (void)km_clazz;
-    typedef void (*km_fn_t)(void*, void*, void*);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__aes_nohw_encrypt");
-        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__aes_nohw_encrypt");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__aes_nohw_encrypt");
-            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__aes_nohw_encrypt");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__aes_nohw_encrypt");
-    }
-#endif
-    if (km_fn_ptr != NULL) {
-        km_fn_ptr((void*)(uintptr_t)a, (void*)(uintptr_t)r, (void*)(uintptr_t)key);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__aes_nohw_encrypt((void*)(uintptr_t)a, (void*)(uintptr_t)r, (void*)(uintptr_t)key);
 }
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_aead_aes_fallback_AeadAesFallbackJniBridge_ringAeadAesFallbackCtr32EncryptWithinExternAesNohwCtr32EncryptBlocks(JNIEnv* km_env, jclass km_clazz, jlong input, jlong output, jlong blocks, jlong key, jlong ivec) {
     (void)km_env;
     (void)km_clazz;
-    typedef void (*km_fn_t)(void*, void*, uint64_t, void*, void*);
-    static km_fn_t km_fn_ptr = NULL;
-#ifdef _WIN32
-    if (km_fn_ptr == NULL) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == NULL) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks");
-        if (km_fn_ptr == NULL && km_h_ucrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks");
-        if (km_fn_ptr == NULL) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == NULL) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks");
-            if (km_fn_ptr == NULL && km_h_msvcrt != NULL) km_fn_ptr = (km_fn_t)(void*)GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks");
-        }
-    }
-#else
-    if (km_fn_ptr == NULL) {
-        km_fn_ptr = (km_fn_t)dlsym(RTLD_DEFAULT, "ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks");
-    }
-#endif
-    if (km_fn_ptr != NULL) {
-        km_fn_ptr((void*)(uintptr_t)input, (void*)(uintptr_t)output, (uint64_t)blocks, (void*)(uintptr_t)key, (void*)(uintptr_t)ivec);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks((void*)(uintptr_t)input, (void*)(uintptr_t)output, (uint64_t)blocks, (void*)(uintptr_t)key, (void*)(uintptr_t)ivec);
 }
 

@@ -51,65 +51,23 @@ namespace {
     return 0;
 }
 
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern "C" {
+extern void ring_core_0_17_14__x25519_sc_reduce(void*);
+extern void ring_core_0_17_14__x25519_sc_mask(void*);
+}
+
 static Napi::Value ringEcCurve25519ScalarFromSha512DigestReducedExternX25519ScReduce_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* s = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
-    typedef void (*km_fn_t)(void*);
-    static km_fn_t km_fn_ptr = nullptr;
-#ifdef _WIN32
-    if (km_fn_ptr == nullptr) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__x25519_sc_reduce")));
-        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__x25519_sc_reduce")));
-        if (km_fn_ptr == nullptr) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__x25519_sc_reduce")));
-            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__x25519_sc_reduce")));
-        }
-    }
-#else
-    if (km_fn_ptr == nullptr) {
-        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__x25519_sc_reduce"));
-    }
-#endif
-    if (km_fn_ptr != nullptr) {
-        km_fn_ptr(s);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__x25519_sc_reduce(s);
     return km_env.Undefined();
 }
 
 static Napi::Value ringEcCurve25519ScalarFromBytesMaskedExternX25519ScMask_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
-    typedef void (*km_fn_t)(void*);
-    static km_fn_t km_fn_ptr = nullptr;
-#ifdef _WIN32
-    if (km_fn_ptr == nullptr) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__x25519_sc_mask")));
-        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__x25519_sc_mask")));
-        if (km_fn_ptr == nullptr) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__x25519_sc_mask")));
-            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__x25519_sc_mask")));
-        }
-    }
-#else
-    if (km_fn_ptr == nullptr) {
-        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__x25519_sc_mask"));
-    }
-#endif
-    if (km_fn_ptr != nullptr) {
-        km_fn_ptr(a);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__x25519_sc_mask(a);
     return km_env.Undefined();
 }
 

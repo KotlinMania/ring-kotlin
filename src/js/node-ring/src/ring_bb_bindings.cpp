@@ -51,38 +51,17 @@ namespace {
     return 0;
 }
 
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern "C" {
+extern int32_t ring_core_0_17_14__CRYPTO_memcmp(void*, void*, uint64_t);
+}
+
 static Napi::Value ringBbCryptoMemcmp_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* b = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
     uint64_t len = km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0;
-    typedef int32_t (*km_fn_t)(void*, void*, uint64_t);
-    static km_fn_t km_fn_ptr = nullptr;
-#ifdef _WIN32
-    if (km_fn_ptr == nullptr) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__CRYPTO_memcmp")));
-        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__CRYPTO_memcmp")));
-        if (km_fn_ptr == nullptr) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__CRYPTO_memcmp")));
-            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__CRYPTO_memcmp")));
-        }
-    }
-#else
-    if (km_fn_ptr == nullptr) {
-        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__CRYPTO_memcmp"));
-    }
-#endif
-    int32_t km_res;
-    if (km_fn_ptr != nullptr) {
-        km_res = km_fn_ptr(a, b, len);
-    } else {
-        errno = ENOSYS;
-        km_res = -1;
-    }
+    int32_t km_res = ring_core_0_17_14__CRYPTO_memcmp(a, b, len);
     return Napi::Number::New(km_env, static_cast<int32_t>(km_res));
 }
 

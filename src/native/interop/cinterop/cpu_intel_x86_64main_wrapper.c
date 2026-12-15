@@ -8,12 +8,20 @@ extern void* ring_core_0_17_14__avx2_available;
 extern void* ring_core_0_17_14__adx_bmi2_available;
 
 void* ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternAVX2AVAILABLE(void) {
+#if (defined(__x86_64__) || defined(_M_X64))
     void** km_sym_ptr = &ring_core_0_17_14__avx2_available;
+#else
+    void** km_sym_ptr = NULL;
+#endif
     return km_sym_ptr;
 }
 
 void* ringCpuIntelX8664mainGetCpuidToCapsAndSetCFlagsExternADXBMI2AVAILABLE(void) {
+#if (defined(__x86_64__) || defined(_M_X64))
     void** km_sym_ptr = &ring_core_0_17_14__adx_bmi2_available;
+#else
+    void** km_sym_ptr = NULL;
+#endif
     return km_sym_ptr;
 }
 

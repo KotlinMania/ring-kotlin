@@ -16,7 +16,13 @@ void ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(void* r, void
 }
 
 void ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(void* r, void* gScalar) {
+#if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__x86_64__) || defined(_M_X64))
     ring_core_0_17_14__p256_point_mul_base_vartime(r, gScalar);
+#else
+    (void)r;
+    (void)gScalar;
+    errno = ENOSYS;
+#endif
 }
 
 void ringEcSuitebOpsP256P256MulMont(void* r, void* a, void* b) {

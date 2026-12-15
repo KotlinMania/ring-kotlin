@@ -5,6 +5,12 @@
 extern void ring_core_0_17_14__ecp_nistz256_neg(void*, void*);
 
 void ringEcSuitebOpsAndroidNativeX64testP256ElemNegTestExternEcpNistz256Neg(void* r, void* a) {
+#if (defined(__x86_64__) || defined(_M_X64))
     ring_core_0_17_14__ecp_nistz256_neg(r, a);
+#else
+    (void)r;
+    (void)a;
+    errno = ENOSYS;
+#endif
 }
 

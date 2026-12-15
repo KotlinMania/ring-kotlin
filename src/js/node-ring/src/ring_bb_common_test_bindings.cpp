@@ -51,35 +51,16 @@ namespace {
     return 0;
 }
 
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern "C" {
+extern int32_t ring_core_0_17_14__bssl_constant_time_test_main(void);
+extern void ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy(void*, void*, uint64_t);
+extern void ring_core_0_17_14__bssl_constant_time_test_conditional_memxor(void*, void*, uint64_t);
+}
+
 static Napi::Value ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
-    typedef int32_t (*km_fn_t)(void);
-    static km_fn_t km_fn_ptr = nullptr;
-#ifdef _WIN32
-    if (km_fn_ptr == nullptr) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__bssl_constant_time_test_main")));
-        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__bssl_constant_time_test_main")));
-        if (km_fn_ptr == nullptr) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__bssl_constant_time_test_main")));
-            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__bssl_constant_time_test_main")));
-        }
-    }
-#else
-    if (km_fn_ptr == nullptr) {
-        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__bssl_constant_time_test_main"));
-    }
-#endif
-    int32_t km_res;
-    if (km_fn_ptr != nullptr) {
-        km_res = km_fn_ptr();
-    } else {
-        errno = ENOSYS;
-        km_res = -1;
-    }
+    int32_t km_res = ring_core_0_17_14__bssl_constant_time_test_main();
     return Napi::Number::New(km_env, static_cast<int32_t>(km_res));
 }
 
@@ -88,31 +69,7 @@ static Napi::Value ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConsta
     void* dst = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* src = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
     uint64_t b = km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0;
-    typedef void (*km_fn_t)(void*, void*, uint64_t);
-    static km_fn_t km_fn_ptr = nullptr;
-#ifdef _WIN32
-    if (km_fn_ptr == nullptr) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy")));
-        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy")));
-        if (km_fn_ptr == nullptr) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy")));
-            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy")));
-        }
-    }
-#else
-    if (km_fn_ptr == nullptr) {
-        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy"));
-    }
-#endif
-    if (km_fn_ptr != nullptr) {
-        km_fn_ptr(dst, src, b);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy(dst, src, b);
     return km_env.Undefined();
 }
 
@@ -121,31 +78,7 @@ static Napi::Value ringBbCommonTestConstantTimeConditionalMemxorExternBsslConsta
     void* dst = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* src = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
     uint64_t b = km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0;
-    typedef void (*km_fn_t)(void*, void*, uint64_t);
-    static km_fn_t km_fn_ptr = nullptr;
-#ifdef _WIN32
-    if (km_fn_ptr == nullptr) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__bssl_constant_time_test_conditional_memxor")));
-        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__bssl_constant_time_test_conditional_memxor")));
-        if (km_fn_ptr == nullptr) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__bssl_constant_time_test_conditional_memxor")));
-            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__bssl_constant_time_test_conditional_memxor")));
-        }
-    }
-#else
-    if (km_fn_ptr == nullptr) {
-        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__bssl_constant_time_test_conditional_memxor"));
-    }
-#endif
-    if (km_fn_ptr != nullptr) {
-        km_fn_ptr(dst, src, b);
-    } else {
-        errno = ENOSYS;
-    }
+    ring_core_0_17_14__bssl_constant_time_test_conditional_memxor(dst, src, b);
     return km_env.Undefined();
 }
 

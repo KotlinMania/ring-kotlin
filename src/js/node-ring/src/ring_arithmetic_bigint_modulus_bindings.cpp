@@ -51,41 +51,15 @@ namespace {
     return 0;
 }
 
+/* Defined by the crate's own C or assembly, which this port compiles and links. */
+extern "C" {
+extern uint64_t ring_core_0_17_14__bn_neg_inv_mod_r_u64(uint64_t);
+}
+
 static Napi::Value ringArithmeticBigintModulusFromExternBnNegInvModRU64_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     uint64_t n = km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0;
-    typedef uint64_t (*km_fn_t)(uint64_t);
-    static km_fn_t km_fn_ptr = nullptr;
-#ifdef _WIN32
-    if (km_fn_ptr == nullptr) {
-        HMODULE km_h_ucrt = GetModuleHandleA("ucrtbase.dll");
-        if (km_h_ucrt == nullptr) km_h_ucrt = LoadLibraryA("ucrtbase.dll");
-        if (km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "ring_core_0_17_14__bn_neg_inv_mod_r_u64")));
-        if (km_fn_ptr == nullptr && km_h_ucrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_ucrt, "_ring_core_0_17_14__bn_neg_inv_mod_r_u64")));
-        if (km_fn_ptr == nullptr) {
-            HMODULE km_h_msvcrt = GetModuleHandleA("msvcrt.dll");
-            if (km_h_msvcrt == nullptr) km_h_msvcrt = LoadLibraryA("msvcrt.dll");
-            if (km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "ring_core_0_17_14__bn_neg_inv_mod_r_u64")));
-            if (km_fn_ptr == nullptr && km_h_msvcrt != nullptr) km_fn_ptr = reinterpret_cast<km_fn_t>(reinterpret_cast<void*>(GetProcAddress(km_h_msvcrt, "_ring_core_0_17_14__bn_neg_inv_mod_r_u64")));
-        }
-    }
-#else
-    if (km_fn_ptr == nullptr) {
-        km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__bn_neg_inv_mod_r_u64"));
-#if defined(__ANDROID__) && defined(__LP64__)
-        if (km_fn_ptr == nullptr) {
-            km_fn_ptr = reinterpret_cast<km_fn_t>(dlsym(RTLD_DEFAULT, "ring_core_0_17_14__bn_neg_inv_mod_r_u"));
-        }
-#endif
-    }
-#endif
-    uint64_t km_res;
-    if (km_fn_ptr != nullptr) {
-        km_res = km_fn_ptr(n);
-    } else {
-        errno = ENOSYS;
-        km_res = 0;
-    }
+    uint64_t km_res = ring_core_0_17_14__bn_neg_inv_mod_r_u64(n);
     return Napi::String::New(km_env, std::to_string(static_cast<uint64_t>(km_res)));
 }
 
