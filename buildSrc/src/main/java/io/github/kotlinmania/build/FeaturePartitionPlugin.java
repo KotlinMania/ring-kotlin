@@ -538,8 +538,13 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         Object groupSs = sourceSets.maybeCreate(groupName);
         invokeOneArg(groupSs, "dependsOn", parentSourceSet);
         setSingleKotlinSrcDir(groupSs, kotlinDir);
+        // An `expect` there has its native actuals in the architecture's own ffi folder, as a feature has.
+        String actualDir = "src/targets/" + architecture.name() + "/ffi/" + groupName + "/native" + suffix + "/kotlin";
         for (Object leaf : leaves) {
             invokeOneArg(leaf, "dependsOn", groupSs);
+            if ("native".equals(architecture.parent()) && project.file(actualDir).isDirectory()) {
+                addKotlinSrcDirs(leaf, List.of(actualDir));
+            }
         }
     }
 
