@@ -220,6 +220,7 @@ public final class FfiBuildSupport {
             File outDir = project.getLayout().getBuildDirectory().dir("cinterop-targets/" + konanTargetName + "/" + variantLower).get().getAsFile();
             File outFile = new File(outDir, ffiWrapperBase + ".a");
             task.getInputs().files(project.fileTree(cinteropDir, spec -> spec.include("*.c", "*.cpp", "*.S", "*.s", "*.h", "*.hpp")));
+            task.getInputs().files(project.fileTree(cinteropDir, spec -> spec.include("targets/" + konanTargetName + "/*.o", "targets/" + konanTargetName + "/*.obj")));
             if (konanTargetName.startsWith("android")) {
                 task.getInputs().property("androidNativeApiLevel", KOTLIN_NATIVE_ANDROID_API);
                 task.getInputs().property("androidArm64BranchProtection", konanTargetName.contains("arm64") ? "standard" : "none");
@@ -241,6 +242,7 @@ public final class FfiBuildSupport {
                 boolean isArm64Target = konanTargetName.contains("arm64");
                 boolean isX64Target = konanTargetName.contains("x64") || konanTargetName.contains("x86_64");
                 List<File> asmSources = collectMatchingAsmSources(cinteropDir, isArm64Target, isX64Target);
+                List<File> prebuiltObjs = collectPrebuiltObjects(cinteropDir, konanTargetName);
                 List<File> wrapperSources = new ArrayList<>(
                     project.fileTree(cinteropDir, spec -> spec.include("*_wrapper.c", "*_wrapper.cpp")).getFiles()
                 );
@@ -254,7 +256,7 @@ public final class FfiBuildSupport {
                         wrapperSources.add(singleCpp);
                     }
                 }
-                if (wrapperSources.isEmpty() && asmSources.isEmpty()) {
+                if (wrapperSources.isEmpty() && asmSources.isEmpty() && prebuiltObjs.isEmpty()) {
                     throw new GradleException("No native wrapper C/C++/ASM sources found in " + cinteropDir);
                 }
                 File konanDeps = project.getLayout().getBuildDirectory().dir("native-wrapper-dependencies").get().getAsFile();
@@ -280,6 +282,11 @@ public final class FfiBuildSupport {
                     }
                 }
 
+                // What goes into the project's own archive beside a wrapper: the assembly just assembled,
+                // and the objects the crate ships already assembled for this target.
+                List<File> linkedObjFiles = new ArrayList<>(asmObjFiles);
+                linkedObjFiles.addAll(prebuiltObjs);
+
                 for (File srcFile : wrapperSources) {
                     String srcName = srcFile.getName();
                     int dotIdx = srcName.lastIndexOf('.');
@@ -298,7 +305,7 @@ public final class FfiBuildSupport {
                         List<File> archiveObjs = new ArrayList<>();
                         archiveObjs.add(tempObj);
                         if (stemBase.equals(ffiWrapperBase) || wrapperSources.size() == 1) {
-                            archiveObjs.addAll(asmObjFiles);
+                            archiveObjs.addAll(linkedObjFiles);
                         }
                         archiveNativeObjects(
                             project, konanTargetName, konanDataDir, konanDeps,
@@ -324,16 +331,16 @@ public final class FfiBuildSupport {
                 }
 
                 if (!outFile.exists()) {
-                    if (wrapperSources.isEmpty() && !asmObjFiles.isEmpty()) {
+                    if (wrapperSources.isEmpty() && !linkedObjFiles.isEmpty()) {
                         archiveNativeObjects(
                             project, konanTargetName, konanDataDir, konanDeps,
-                            isMac, isLinux, isWindows, execOps, outFile, asmObjFiles
+                            isMac, isLinux, isWindows, execOps, outFile, linkedObjFiles
                         );
                     } else if (!wrapperSources.isEmpty()) {
-                        if (wrapperSources.size() > 1 && !asmObjFiles.isEmpty() && !allObjFiles.isEmpty()) {
+                        if (wrapperSources.size() > 1 && !linkedObjFiles.isEmpty() && !allObjFiles.isEmpty()) {
                             List<File> combinedObjs = new ArrayList<>();
                             combinedObjs.add(allObjFiles.get(0));
-                            combinedObjs.addAll(asmObjFiles);
+                            combinedObjs.addAll(linkedObjFiles);
                             archiveNativeObjects(
                                 project, konanTargetName, konanDataDir, konanDeps,
                                 isMac, isLinux, isWindows, execOps, outFile, combinedObjs
@@ -552,6 +559,7 @@ public final class FfiBuildSupport {
             File outDir = project.getLayout().getBuildDirectory().dir("natives/" + variantLower).get().getAsFile();
             task.getInputs().files(project.fileTree(jvmMainCDir, spec -> spec.include("*.c", "*.S", "*.s", "*.h")));
             task.getInputs().files(project.fileTree("src/native/interop/cinterop", spec -> spec.include("*.h", "*.S", "*.s")));
+            task.getInputs().files(project.fileTree("src/native/interop/cinterop", spec -> spec.include("targets/*/*.o", "targets/*/*.obj")));
             task.getOutputs().dir(outDir);
 
             task.doLast(t -> {
@@ -641,6 +649,11 @@ public final class FfiBuildSupport {
                     }
                     for (File asmObj : asmObjs) {
                         cmd.add(asmObj.getAbsolutePath());
+                    }
+                    for (File prebuiltObj : collectPrebuiltObjects(
+                        cinteropDir, hostKonanTargetName(isWindowsHost, isMacHost, hostIsArm64, hostIsX64)
+                    )) {
+                        cmd.add(prebuiltObj.getAbsolutePath());
                     }
                     cmd.add("-o");
                     cmd.add(outFile.getAbsolutePath());
@@ -736,6 +749,7 @@ public final class FfiBuildSupport {
             task.getInputs().property("androidArm64BranchProtection", "standard");
             task.getInputs().files(project.fileTree(jvmMainCDir, spec -> spec.include("*.c", "*.S", "*.s", "*.h")));
             task.getInputs().files(project.fileTree("src/native/interop/cinterop", spec -> spec.include("*.h", "*.S", "*.s")));
+            task.getInputs().files(project.fileTree("src/native/interop/cinterop", spec -> spec.include("targets/*/*.o", "targets/*/*.obj")));
             task.getNativeDirectory().set(project.getLayout().getBuildDirectory().dir("android-jni-" + variantLower));
             task.doLast(t -> {
                 if (isWindowsHost) {
@@ -825,6 +839,9 @@ public final class FfiBuildSupport {
                         }
                         for (File asmObj : asmObjs) {
                             cmd.add(asmObj.getAbsolutePath());
+                        }
+                        for (File prebuiltObj : collectPrebuiltObjects(cinteropDir, abiIsArm64 ? "android_arm64" : "android_x64")) {
+                            cmd.add(prebuiltObj.getAbsolutePath());
                         }
                         cmd.addAll(List.of("-o", output.getAbsolutePath()));
                         task.getExecOperations().exec(s -> s.commandLine(cmd)).assertNormalExitValue();
@@ -1168,6 +1185,37 @@ public final class FfiBuildSupport {
         List<File> result = new ArrayList<>(List.of(files));
         result.sort((a, b) -> a.getName().compareTo(b.getName()));
         return result;
+    }
+
+    /// The objects a crate ships already assembled for one target: every `*.o` and `*.obj` at the top of
+    /// `targets/<konanTarget>/` under the cinterop folder, in name order. They are linked as they are,
+    /// in place of assembling: nothing here builds them.
+    ///
+    /// @param cinteropDir the port's `src/native/interop/cinterop` folder
+    /// @param konanTargetName the Kotlin/Native name of the target being built, or null for a host it has no name for
+    private static List<File> collectPrebuiltObjects(File cinteropDir, String konanTargetName) {
+        if (konanTargetName == null) {
+            return List.of();
+        }
+        File[] files = new File(cinteropDir, "targets/" + konanTargetName)
+            .listFiles((d, name) -> name.endsWith(".o") || name.endsWith(".obj"));
+        if (files == null || files.length == 0) {
+            return List.of();
+        }
+        List<File> result = new ArrayList<>(List.of(files));
+        result.sort((a, b) -> a.getName().compareTo(b.getName()));
+        return result;
+    }
+
+    /// The Kotlin/Native name of the host a JNI library is built for, which names its prebuilt objects' folder.
+    private static String hostKonanTargetName(boolean isWindowsHost, boolean isMacHost, boolean hostIsArm64, boolean hostIsX64) {
+        if (isWindowsHost) {
+            return hostIsX64 ? "mingw_x64" : null;
+        }
+        if (isMacHost) {
+            return hostIsArm64 ? "macos_arm64" : hostIsX64 ? "macos_x64" : null;
+        }
+        return hostIsArm64 ? "linux_arm64" : hostIsX64 ? "linux_x64" : null;
     }
 
     private static boolean compileSingleNativeObject(
