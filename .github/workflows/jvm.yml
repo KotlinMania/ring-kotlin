@@ -38,9 +38,8 @@ permissions:
   contents: read
 
 jobs:
-  macosArm64:
-    name: Build and Test (JVM - macosArm64)
-    if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'macosArm64' }}
+  libraries:
+    name: Build the JNI libraries for every platform
     runs-on: macos-latest
     permissions:
       contents: read
@@ -54,6 +53,39 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Build the JNI libraries by toolchain
+        run: ./gradlew jniLibraries --no-configuration-cache
+      - name: Upload the JNI libraries
+        uses: actions/upload-artifact@v7
+        with:
+          name: jni-libraries
+          path: build/natives/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  macosArm64:
+    name: Build and Test (JVM - macosArm64)
+    if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'macosArm64' }}
+    needs: [libraries]
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Get the JNI libraries built for every platform
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jni-libraries
+          merge-multiple: true
+          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (macosArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash
@@ -76,6 +108,7 @@ jobs:
   linuxX64:
     name: Build and Test (JVM - linuxX64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'linuxX64' }}
+    needs: [libraries]
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -89,6 +122,12 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Get the JNI libraries built for every platform
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jni-libraries
+          merge-multiple: true
+          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash
@@ -111,6 +150,7 @@ jobs:
   linuxArm64:
     name: Build and Test (JVM - linuxArm64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'linuxArm64' }}
+    needs: [libraries]
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
@@ -124,6 +164,12 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Get the JNI libraries built for every platform
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jni-libraries
+          merge-multiple: true
+          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (linuxArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash
@@ -146,6 +192,7 @@ jobs:
   mingwX64:
     name: Build and Test (JVM - mingwX64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'mingwX64' }}
+    needs: [libraries]
     runs-on: windows-latest
     permissions:
       contents: read
@@ -161,6 +208,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           cache-provider: basic
+      - name: Get the JNI libraries built for every platform
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jni-libraries
+          merge-multiple: true
+          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (mingwX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash

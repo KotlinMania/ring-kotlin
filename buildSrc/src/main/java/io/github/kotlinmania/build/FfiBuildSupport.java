@@ -367,70 +367,47 @@ public final class FfiBuildSupport {
         });
     }
 
+    /// Registers the tasks that make the JVM's JNI library for every desktop platform the port is for.
+    ///
+    /// Each platform's library is built by its toolchain (`FfiToolchain`), so one machine builds them all; a machine
+    /// of the platform is needed only to run the tests. A library already in `build/jni-distribution/<slug>/` is used
+    /// as it is, which is how a machine with no toolchain, such as Linux arm64, gets the one its tests load.
+    ///
+    /// @param konanDataDir Kotlin/Native's data folder, which holds the toolchains
     public static TaskProvider<Sync> registerJniTasks(
         Project project,
         String ffiName,
         String ffiNameLower,
-        String projectNamespace
+        String projectNamespace,
+        File konanDataDir
     ) {
         String projectNsPath = projectNamespace.replace('.', '/');
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        boolean isWindowsHost = os.contains("windows");
-        boolean isMacHost = os.contains("mac");
+        FfiToolchain.Platform current = FfiToolchain.Platform.current();
+        List<FfiToolchain.Platform> platforms = ffiPlatforms(project, "jni-distribution");
 
-        TaskProvider<ExecTask> compileFfiJniDebug = registerJniVariantTask(
-            project, ffiName, ffiNameLower, isWindowsHost, isMacHost, true
+        TaskProvider<DefaultTask> compileFfiJniDebug = registerJniVariantTasks(
+            project, ffiName, ffiNameLower, konanDataDir, platforms, true
         );
-        TaskProvider<ExecTask> compileFfiJniRelease = registerJniVariantTask(
-            project, ffiName, ffiNameLower, isWindowsHost, isMacHost, false
+        TaskProvider<DefaultTask> compileFfiJniRelease = registerJniVariantTasks(
+            project, ffiName, ffiNameLower, konanDataDir, platforms, false
         );
 
-        TaskProvider<ExecTask> compileFfiJni = project.getTasks().register("compile" + ffiName + "Jni", ExecTask.class, task -> {
+        TaskProvider<Copy> compileFfiJni = project.getTasks().register("compile" + ffiName + "Jni", Copy.class, task -> {
             task.setGroup("build");
-            task.setDescription("Stages compiled release JNI shared library for JVM JNI binding");
+            task.setDescription("Stages this machine's release JNI library where the JVM tests load it");
             task.dependsOn(compileFfiJniDebug, compileFfiJniRelease);
-            File releaseDir = project.getLayout().getBuildDirectory().dir("natives/release").get().getAsFile();
-            File outDir = project.getLayout().getBuildDirectory().dir("natives").get().getAsFile();
-            task.getInputs().dir(releaseDir);
-            task.getOutputs().dir(outDir);
-            task.doLast(t -> {
-                outDir.mkdirs();
-                String libName = isWindowsHost
-                    ? ffiNameLower + "_jni.dll"
-                    : (isMacHost ? "lib" + ffiNameLower + "_jni.dylib" : "lib" + ffiNameLower + "_jni.so");
-                File srcLib = new File(releaseDir, libName);
-                File dstLib = new File(outDir, libName);
-                if (!srcLib.isFile() || srcLib.length() == 0L) {
-                    throw new GradleException("Missing compiled release JNI artifact: " + srcLib);
-                }
-                try {
-                    Files.copy(srcLib.toPath(), dstLib.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException e) {
-                    throw new GradleException("Failed to stage release JNI artifact to " + dstLib, e);
-                }
-            });
+            if (current != null) {
+                task.from(jniLibrary(project, current, ffiNameLower, false));
+            }
+            task.into(project.getLayout().getBuildDirectory().dir("natives"));
         });
 
         TaskProvider<Sync> packageFfiJni = project.getTasks().register("package" + ffiName + "Jni", Sync.class, task -> {
             task.dependsOn(compileFfiJni);
-            String hostPlatform = isWindowsHost ? "windows" : (isMacHost ? "macos" : "linux");
-            String archRaw = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-            String hostArchitecture;
-            if ("aarch64".equals(archRaw) || "arm64".equals(archRaw)) {
-                hostArchitecture = "aarch64";
-            } else if ("amd64".equals(archRaw) || "x86_64".equals(archRaw)) {
-                hostArchitecture = "x86_64";
-            } else {
-                throw new GradleException("Unsupported JNI host architecture: " + archRaw);
+            for (FfiToolchain.Platform platform : platforms) {
+                task.from(jniLibrary(project, platform, ffiNameLower, false), spec ->
+                    spec.into(projectNsPath + "/native/" + platform.slug()));
             }
-            task.from(project.getLayout().getBuildDirectory().dir("natives"), spec -> {
-                spec.include("*.so", "*.dll", "*.dylib");
-                spec.into(projectNsPath + "/native/" + hostPlatform + "-" + hostArchitecture);
-            });
-            task.from(project.getLayout().getBuildDirectory().dir("jni-distribution"), spec -> {
-                spec.exclude(hostPlatform + "-" + hostArchitecture + "/**");
-                spec.into(projectNsPath + "/native");
-            });
             task.into(project.getLayout().getBuildDirectory().dir("generated/jniResources"));
         });
 
@@ -439,10 +416,10 @@ public final class FfiBuildSupport {
             task.doLast(t -> {
                 File root = project.getLayout().getBuildDirectory()
                     .dir("generated/jniResources/" + projectNsPath + "/native").get().getAsFile();
-                List<String> required = resolveRequiredJniPayloads(project, ffiNameLower, isWindowsHost, isMacHost);
-                for (String rel : required) {
-                    if (!new File(root, rel).isFile()) {
-                        throw new GradleException("Missing release JNI payload: " + rel);
+                for (FfiToolchain.Platform platform : requiredFfiPlatforms(project)) {
+                    String payload = platform.slug() + "/" + platform.jniLibraryName(ffiNameLower);
+                    if (!new File(root, payload).isFile()) {
+                        throw new GradleException("Missing release JNI payload: " + payload);
                     }
                 }
             });
@@ -459,63 +436,69 @@ public final class FfiBuildSupport {
         return !"false".equalsIgnoreCase(raw.toString().trim());
     }
 
-    private static String jniPayloadForHostSlug(String hostSlug, String ffiNameLower) {
-        return switch (hostSlug) {
-            case "macos-aarch64" -> "macos-aarch64/lib" + ffiNameLower + "_jni.dylib";
-            case "linux-x86_64" -> "linux-x86_64/lib" + ffiNameLower + "_jni.so";
-            case "linux-aarch64" -> "linux-aarch64/lib" + ffiNameLower + "_jni.so";
-            case "windows-x86_64" -> "windows-x86_64/" + ffiNameLower + "_jni.dll";
-            default -> throw new GradleException(
-                "Unsupported project.ffi.jvm.hosts entry '" + hostSlug
-                    + "' (expected macos-aarch64, linux-x86_64, linux-aarch64, or windows-x86_64)"
-            );
-        };
-    }
-
-    private static List<String> resolveRequiredJniPayloads(
-        Project project,
-        String ffiNameLower,
-        boolean isWindowsHost,
-        boolean isMacHost
-    ) {
-        Object explicitHostsObj = project.findProperty("project.ffi.jvm.hosts");
-        if (explicitHostsObj != null && !explicitHostsObj.toString().trim().isEmpty()) {
-            List<String> explicit = new ArrayList<>();
-            for (String token : explicitHostsObj.toString().split(",")) {
-                String slug = token.trim();
-                if (!slug.isEmpty()) {
-                    String payload = jniPayloadForHostSlug(slug, ffiNameLower);
-                    if (!explicit.contains(payload)) {
-                        explicit.add(payload);
-                    }
+    /// The desktop platforms a release of the port has a library for: `project.ffi.jvm.hosts` when it names any,
+    /// else those of its enabled desktop targets, else this machine's own.
+    private static List<FfiToolchain.Platform> requiredFfiPlatforms(Project project) {
+        java.util.LinkedHashSet<FfiToolchain.Platform> platforms = new java.util.LinkedHashSet<>();
+        Object hosts = project.findProperty("project.ffi.jvm.hosts");
+        if (hosts != null) {
+            for (String token : hosts.toString().split(",")) {
+                if (!token.isBlank()) {
+                    platforms.add(FfiToolchain.Platform.ofSlug(token.trim()));
                 }
             }
-            if (!explicit.isEmpty()) {
-                return explicit;
+        }
+        if (platforms.isEmpty()) {
+            for (FfiToolchain.Platform platform : FfiToolchain.Platform.values()) {
+                String suffix = platform.taskSuffix();
+                if (isProjectTargetEnabled(project, Character.toLowerCase(suffix.charAt(0)) + suffix.substring(1))) {
+                    platforms.add(platform);
+                }
             }
         }
+        if (platforms.isEmpty() && FfiToolchain.Platform.current() != null) {
+            platforms.add(FfiToolchain.Platform.current());
+        }
+        return new ArrayList<>(platforms);
+    }
 
-        List<String> derived = new ArrayList<>();
-        if (isProjectTargetEnabled(project, "macosArm64")) {
-            derived.add(jniPayloadForHostSlug("macos-aarch64", ffiNameLower));
+    /// The platforms this build makes libraries for: the required ones this machine has a toolchain for or was
+    /// handed a library for, and this machine's own, which the tests load.
+    ///
+    /// @param distribution the folder under `build/` that handed-over libraries are in, one folder to a slug
+    private static List<FfiToolchain.Platform> ffiPlatforms(Project project, String distribution) {
+        List<FfiToolchain.Platform> required = requiredFfiPlatforms(project);
+        List<FfiToolchain.Platform> platforms = new ArrayList<>();
+        for (FfiToolchain.Platform platform : FfiToolchain.Platform.values()) {
+            if (platform == FfiToolchain.Platform.current() || (required.contains(platform)
+                && (platform.isBuiltHere() || platformDirectory(project, distribution, platform, false).isDirectory()))) {
+                platforms.add(platform);
+            }
         }
-        if (isProjectTargetEnabled(project, "linuxX64")) {
-            derived.add(jniPayloadForHostSlug("linux-x86_64", ffiNameLower));
-        }
-        if (isProjectTargetEnabled(project, "linuxArm64")) {
-            derived.add(jniPayloadForHostSlug("linux-aarch64", ffiNameLower));
-        }
-        if (isProjectTargetEnabled(project, "mingwX64")) {
-            derived.add(jniPayloadForHostSlug("windows-x86_64", ffiNameLower));
-        }
-        if (!derived.isEmpty()) {
-            return derived;
-        }
+        return platforms;
+    }
 
-        String hostPlatform = isWindowsHost ? "windows" : (isMacHost ? "macos" : "linux");
-        String archRaw = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-        String hostArchitecture = ("aarch64".equals(archRaw) || "arm64".equals(archRaw)) ? "aarch64" : "x86_64";
-        return List.of(jniPayloadForHostSlug(hostPlatform + "-" + hostArchitecture, ffiNameLower));
+    /// A platform's folder in a folder under `build/` that holds one library to a platform: `<slug>/`, and
+    /// `<slug>/debug/` for the debug one. `natives` and `node-addons` hold what this build makes, `jni-distribution`
+    /// and `napi-distribution` what another machine built and handed over.
+    private static File platformDirectory(Project project, String folder, FfiToolchain.Platform platform, boolean isDebug) {
+        return project.getLayout().getBuildDirectory()
+            .dir(folder + "/" + platform.slug() + (isDebug ? "/debug" : "")).get().getAsFile();
+    }
+
+    private static File jniLibrary(Project project, FfiToolchain.Platform platform, String ffiNameLower, boolean isDebug) {
+        return new File(platformDirectory(project, "natives", platform, isDebug), platform.jniLibraryName(ffiNameLower));
+    }
+
+    private static FfiToolchain ffiToolchain(
+        Project project,
+        FfiToolchain.Platform platform,
+        File konanDataDir,
+        ExecOperations execOps
+    ) {
+        File konanDeps = project.getLayout().getBuildDirectory().dir("native-wrapper-dependencies").get().getAsFile();
+        return FfiToolchain.of(platform, dependency ->
+            ensureKonanDependency(project, dependency, konanDataDir, konanDeps, execOps));
     }
 
     private static List<String> resolveWindowsJniLinkFlags(Project project) {
@@ -540,125 +523,126 @@ public final class FfiBuildSupport {
         return new ArrayList<>(flags);
     }
 
-    private static TaskProvider<ExecTask> registerJniVariantTask(
+    private static TaskProvider<DefaultTask> registerJniVariantTasks(
         Project project,
         String ffiName,
         String ffiNameLower,
-        boolean isWindowsHost,
-        boolean isMacHost,
+        File konanDataDir,
+        List<FfiToolchain.Platform> platforms,
         boolean isDebug
     ) {
         String variantCap = isDebug ? "Debug" : "Release";
         String variantLower = isDebug ? "debug" : "release";
-        String jvmMainCDir = IdeSourceSetSupport.sourceSetDir("jvmMain") + "/c/";
-        return project.getTasks().register("compile" + ffiName + "Jni" + variantCap, ExecTask.class, task -> {
+        List<TaskProvider<ExecTask>> libraries = new ArrayList<>();
+        for (FfiToolchain.Platform platform : platforms) {
+            libraries.add(registerJniLibraryTask(project, ffiName, ffiNameLower, konanDataDir, platform, isDebug));
+        }
+        return project.getTasks().register("compile" + ffiName + "Jni" + variantCap, DefaultTask.class, task -> {
             task.setGroup("build");
-            task.setDescription("Compiles " + variantLower + " JNI C sources into a shared library for JVM JNI binding");
+            task.setDescription("Compiles the " + variantLower + " JNI library for every desktop platform");
+            task.dependsOn(libraries);
+        });
+    }
+
+    private static TaskProvider<ExecTask> registerJniLibraryTask(
+        Project project,
+        String ffiName,
+        String ffiNameLower,
+        File konanDataDir,
+        FfiToolchain.Platform platform,
+        boolean isDebug
+    ) {
+        String variantLower = isDebug ? "debug" : "release";
+        String taskName = "compile" + ffiName + "Jni" + (isDebug ? "Debug" : "Release") + "For" + platform.taskSuffix();
+        String jvmMainCDir = IdeSourceSetSupport.sourceSetDir("jvmMain") + "/c/";
+        return project.getTasks().register(taskName, ExecTask.class, task -> {
+            task.setGroup("build");
+            task.setDescription("Compiles JNI C sources into the " + variantLower + " library for " + platform.slug());
             File cDir = project.file(jvmMainCDir);
             File cinteropDir = project.file("src/native/interop/cinterop");
-            File outDir = project.getLayout().getBuildDirectory().dir("natives/" + variantLower).get().getAsFile();
-            task.getInputs().files(project.fileTree(jvmMainCDir, spec -> spec.include("*.c", "*.S", "*.s", "*.h")));
-            task.getInputs().files(project.fileTree("src/native/interop/cinterop", spec -> spec.include("*.h", "*.S", "*.s")));
-            task.getInputs().files(project.fileTree("src/native/interop/cinterop", spec -> spec.include("targets/*/*.o", "targets/*/*.obj")));
-            task.getOutputs().dir(outDir);
+            File outFile = jniLibrary(project, platform, ffiNameLower, isDebug);
+            File handedOver = new File(platformDirectory(project, "jni-distribution", platform, isDebug), outFile.getName());
+            task.getInputs().files(project.fileTree(cDir));
+            task.getInputs().files(project.fileTree(cinteropDir));
+            task.getInputs().files(handedOver);
+            task.getInputs().property("windowsLibraries", resolveWindowsJniLinkFlags(project));
+            task.getOutputs().file(outFile);
 
             task.doLast(t -> {
-                outDir.mkdirs();
-                String javaHome = System.getProperty("java.home");
-                if (javaHome == null || javaHome.isEmpty()) {
-                    javaHome = System.getenv("JAVA_HOME");
-                }
-                String libName;
-                String osInclude;
-                if (isWindowsHost) {
-                    libName = ffiNameLower + "_jni.dll";
-                    osInclude = "win32";
-                } else if (isMacHost) {
-                    libName = "lib" + ffiNameLower + "_jni.dylib";
-                    osInclude = "darwin";
-                } else {
-                    libName = "lib" + ffiNameLower + "_jni.so";
-                    osInclude = "linux";
-                }
-                File outFile = new File(outDir, libName);
-                File javaInclude = new File(javaHome != null ? javaHome : "", "include");
-                File javaOsInclude = new File(javaInclude, osInclude);
+                outFile.getParentFile().mkdirs();
                 if (outFile.exists() && !outFile.delete()) {
                     throw new GradleException("Cannot remove old JNI artifact: " + outFile);
                 }
-                if (!new File(javaInclude, "jni.h").isFile() || !new File(javaOsInclude, "jni_md.h").isFile()) {
-                    throw new GradleException("JNI headers are required at " + javaInclude + " and " + javaOsInclude);
+                if (handedOver.isFile()) {
+                    copyFile(handedOver, outFile);
+                    return;
                 }
+                FfiToolchain toolchain = ffiToolchain(project, platform, konanDataDir, task.getExecOperations());
                 File[] cSources = cDir.listFiles((d, name) -> name.endsWith(".c"));
                 if (cSources == null || cSources.length == 0) {
                     throw new GradleException("No JNI C sources found in " + cDir);
                 }
                 java.util.Arrays.sort(cSources, java.util.Comparator.comparing(File::getName));
-                String archRaw = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-                boolean hostIsArm64 = "aarch64".equals(archRaw) || "arm64".equals(archRaw);
-                boolean hostIsX64 = "amd64".equals(archRaw) || "x86_64".equals(archRaw);
+                List<String> includes = new ArrayList<>();
+                for (File directory : jniIncludeDirectories(platform, task.getTemporaryDir())) {
+                    includes.add("-I" + directory.getAbsolutePath());
+                }
+                includes.add("-I" + cDir.getAbsolutePath());
+                if (cinteropDir.isDirectory()) {
+                    includes.add("-I" + cinteropDir.getAbsolutePath());
+                }
+                List<String> platformFlags = new ArrayList<>();
+                if (platform.isMac()) {
+                    // Without it the library needs the macOS of the machine that built it. The addon's is the same.
+                    platformFlags.add("-mmacosx-version-min=11.0");
+                }
+                if (!platform.isWindows()) {
+                    platformFlags.add("-fPIC");
+                }
                 List<File> asmSources = new ArrayList<>();
-                asmSources.addAll(collectMatchingAsmSources(cDir, hostIsArm64, hostIsX64));
-                asmSources.addAll(collectMatchingAsmSources(cinteropDir, hostIsArm64, hostIsX64));
+                asmSources.addAll(collectMatchingAsmSources(cDir, platform.isArm64(), !platform.isArm64()));
+                asmSources.addAll(collectMatchingAsmSources(cinteropDir, platform.isArm64(), !platform.isArm64()));
                 List<File> asmObjs = new ArrayList<>();
                 try {
                     for (int i = 0; i < asmSources.size(); i++) {
-                        File asmSrc = asmSources.get(i);
-                        File asmObj = new File(outDir, "jni_asm_" + i + ".o");
-                        List<String> asmCmd = new ArrayList<>();
-                        asmCmd.add("clang");
-                        if (!isWindowsHost) {
-                            asmCmd.add("-fPIC");
-                        }
+                        File asmObj = new File(task.getTemporaryDir(), "jni_asm_" + i + ".o");
+                        List<String> asmCmd = new ArrayList<>(toolchain.cc());
+                        asmCmd.addAll(platformFlags);
                         if (isDebug) {
                             asmCmd.add("-g");
                         }
-                        asmCmd.add("-I" + cDir.getAbsolutePath());
-                        if (cinteropDir.isDirectory()) {
-                            asmCmd.add("-I" + cinteropDir.getAbsolutePath());
-                        }
-                        asmCmd.addAll(List.of("-c", asmSrc.getAbsolutePath(), "-o", asmObj.getAbsolutePath()));
+                        asmCmd.addAll(includes);
+                        asmCmd.addAll(List.of("-c", asmSources.get(i).getAbsolutePath(), "-o", asmObj.getAbsolutePath()));
                         task.getExecOperations().exec(s -> s.commandLine(asmCmd)).assertNormalExitValue();
                         asmObjs.add(asmObj);
                     }
-                    List<String> cmd = new ArrayList<>();
-                    cmd.add("clang");
+                    List<String> cmd = new ArrayList<>(toolchain.cc());
                     cmd.add("-shared");
-                    if (!isWindowsHost) {
-                        cmd.add("-fPIC");
+                    cmd.addAll(platformFlags);
+                    if (!platform.isWindows()) {
                         cmd.add("-fvisibility=hidden");
                     }
                     if (isDebug) {
-                        cmd.add("-O0");
-                        cmd.add("-g");
+                        cmd.addAll(List.of("-O0", "-g"));
                     } else {
-                        cmd.add("-O2");
-                        cmd.add("-DNDEBUG");
-                        if (!isWindowsHost) {
-                            cmd.add(isMacHost ? "-Wl,-x" : "-Wl,--strip-debug");
-                        }
+                        cmd.addAll(List.of("-O2", "-DNDEBUG", platform.isMac() ? "-Wl,-x" : "-Wl,--strip-debug"));
                     }
-                    cmd.add("-I" + javaInclude.getAbsolutePath());
-                    cmd.add("-I" + javaOsInclude.getAbsolutePath());
-                    cmd.add("-I" + cDir.getAbsolutePath());
-                    if (cinteropDir.isDirectory()) {
-                        cmd.add("-I" + cinteropDir.getAbsolutePath());
-                    }
+                    cmd.addAll(includes);
                     for (File cSrc : cSources) {
                         cmd.add(cSrc.getAbsolutePath());
                     }
                     for (File asmObj : asmObjs) {
                         cmd.add(asmObj.getAbsolutePath());
                     }
-                    for (File prebuiltObj : collectPrebuiltObjects(
-                        cinteropDir, hostKonanTargetName(isWindowsHost, isMacHost, hostIsArm64, hostIsX64)
-                    )) {
+                    for (File prebuiltObj : collectPrebuiltObjects(cinteropDir, platform.konanTarget())) {
                         cmd.add(prebuiltObj.getAbsolutePath());
                     }
-                    cmd.add("-o");
-                    cmd.add(outFile.getAbsolutePath());
-                    if (isWindowsHost) {
+                    cmd.addAll(List.of("-o", outFile.getAbsolutePath()));
+                    cmd.addAll(toolchain.linkFlags());
+                    if (platform.isWindows()) {
                         cmd.addAll(resolveWindowsJniLinkFlags(project));
+                    } else if (!platform.isMac()) {
+                        cmd.add("-lm");
                     }
                     task.getExecOperations().exec(s -> s.commandLine(cmd)).assertNormalExitValue();
                 } finally {
@@ -671,6 +655,57 @@ public final class FfiBuildSupport {
                 }
             });
         });
+    }
+
+    /// `jni_md.h` as a Windows JDK has it. `jni.h` is the same in every JDK and includes this one for the platform's
+    /// own part; a JDK carries only its own platform's, and macOS and Linux share theirs.
+    private static final String WINDOWS_JNI_MD = """
+        #ifndef _JAVASOFT_JNI_MD_H_
+        #define _JAVASOFT_JNI_MD_H_
+        #define JNIEXPORT __declspec(dllexport)
+        #define JNIIMPORT __declspec(dllimport)
+        #define JNICALL __stdcall
+        typedef int jint;
+        typedef long long jlong;
+        typedef signed char jbyte;
+        #endif
+        """;
+
+    /// The folders of `jni.h` and of the platform's `jni_md.h`, from the JDK the build runs on.
+    ///
+    /// @param scratch the task's own folder, where the Windows `jni_md.h` is written
+    private static List<File> jniIncludeDirectories(FfiToolchain.Platform platform, File scratch) {
+        String javaHome = System.getProperty("java.home");
+        if (javaHome == null || javaHome.isEmpty()) {
+            javaHome = System.getenv("JAVA_HOME");
+        }
+        File include = new File(javaHome != null ? javaHome : "", "include");
+        File platformInclude;
+        if (platform.isWindows()) {
+            platformInclude = new File(scratch, "windows");
+            platformInclude.mkdirs();
+            try {
+                Files.writeString(new File(platformInclude, "jni_md.h").toPath(), WINDOWS_JNI_MD);
+            } catch (IOException e) {
+                throw new GradleException("Cannot write the Windows jni_md.h to " + platformInclude, e);
+            }
+        } else {
+            File linux = new File(include, "linux");
+            platformInclude = linux.isDirectory() ? linux : new File(include, "darwin");
+        }
+        if (!new File(include, "jni.h").isFile() || !new File(platformInclude, "jni_md.h").isFile()) {
+            throw new GradleException("JNI headers are required at " + include + " and " + platformInclude);
+        }
+        return List.of(include, platformInclude);
+    }
+
+    private static void copyFile(File source, File destination) {
+        try {
+            destination.getParentFile().mkdirs();
+            Files.copy(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new GradleException("Failed to copy " + source + " to " + destination, e);
+        }
     }
 
     public static TaskProvider<AndroidJniCompileTask> registerAndroidJniTask(
@@ -855,6 +890,13 @@ public final class FfiBuildSupport {
         });
     }
 
+    /// Registers the tasks that make the Node addon for every desktop platform the port is for.
+    ///
+    /// Each platform's addon is built by its toolchain into `build/node-addons/<slug>/`, and the tests get that folder
+    /// as their package's `prebuilds/`, where its loader looks first. This machine's is also put in the addon folder's
+    /// `build/Release` and `build/Debug`. An addon already in `build/napi-distribution/<slug>/` is used as it is.
+    ///
+    /// @param konanDataDir Kotlin/Native's data folder, which holds the toolchains
     public static void registerNapiTasks(
         Project project,
         String ffiName,
@@ -862,7 +904,8 @@ public final class FfiBuildSupport {
         String ffiNapiDir,
         String ffiNpmPackage,
         String nodeVersion,
-        Provider<String> nodeExecutable
+        Provider<String> nodeExecutable,
+        File konanDataDir
     ) {
         Project rootProject = project.getRootProject();
         File addonDirectory = rootProject.file(ffiNapiDir);
@@ -900,59 +943,47 @@ public final class FfiBuildSupport {
             }
         );
 
-        TaskProvider<BuildToolTask> buildNodeFfiDebug = project.getTasks().register(
-            "buildNode" + ffiName + "Debug",
-            BuildToolTask.class,
-            task -> {
-                task.setGroup("build");
-                task.setDescription("Builds the debug native node-" + ffiNameLower + " N-API addon.");
-                task.dependsOn(installNodeFfiHeaders);
-                task.getToolClass().set(NodeFfiBuilder.class.getName());
-                task.getArguments().addAll(
-                    "--project-dir", rootProject.getProjectDir().getAbsolutePath(),
-                    "--addon-dir", addonDirectory.getAbsolutePath(),
-                    "--build-dir", project.getLayout().getBuildDirectory().get().getAsFile().getAbsolutePath(),
-                    "--node-version", nodeVersion,
-                    "--configuration", "Debug"
+        List<FfiToolchain.Platform> platforms = ffiPlatforms(project, "napi-distribution");
+        // The tests load only this machine's addons.
+        List<TaskProvider<ExecTask>> currentAddons = new ArrayList<>();
+        Map<Boolean, TaskProvider<DefaultTask>> variants = new HashMap<>();
+        for (boolean isDebug : new boolean[] {true, false}) {
+            String variantCap = isDebug ? "Debug" : "Release";
+            String variantLower = isDebug ? "debug" : "release";
+            List<TaskProvider<ExecTask>> addons = new ArrayList<>();
+            for (FfiToolchain.Platform platform : platforms) {
+                TaskProvider<ExecTask> addon = project.getTasks().register(
+                    "buildNode" + ffiName + variantCap + "For" + platform.taskSuffix(),
+                    ExecTask.class,
+                    task -> {
+                        task.setGroup("build");
+                        task.setDescription("Builds the " + variantLower + " native node-" + ffiNameLower
+                            + " N-API addon for " + platform.slug() + ".");
+                        task.dependsOn(installNodeFfiHeaders);
+                        task.doLast(t -> buildNodeAddon(
+                            project, addonDirectory, platform, isDebug, nodeVersion, nodeExecutable.get(), konanDataDir,
+                            task.getExecOperations()
+                        ));
+                    }
                 );
-                task.getArguments().addAll(nodeExecutable.map(it -> List.of("--node", it)));
-                if (project.getGradle().getStartParameter().isOffline()) {
-                    task.getArguments().add("--offline");
+                addons.add(addon);
+                if (platform == FfiToolchain.Platform.current()) {
+                    currentAddons.add(addon);
                 }
             }
-        );
-
-        TaskProvider<BuildToolTask> buildNodeFfiRelease = project.getTasks().register(
-            "buildNode" + ffiName + "Release",
-            BuildToolTask.class,
-            task -> {
+            variants.put(isDebug, project.getTasks().register("buildNode" + ffiName + variantCap, DefaultTask.class, task -> {
                 task.setGroup("build");
-                task.setDescription("Builds the release native node-" + ffiNameLower + " N-API addon.");
-                task.dependsOn(installNodeFfiHeaders);
-                task.getToolClass().set(NodeFfiBuilder.class.getName());
-                task.getArguments().addAll(
-                    "--project-dir", rootProject.getProjectDir().getAbsolutePath(),
-                    "--addon-dir", addonDirectory.getAbsolutePath(),
-                    "--build-dir", project.getLayout().getBuildDirectory().get().getAsFile().getAbsolutePath(),
-                    "--node-version", nodeVersion,
-                    "--configuration", "Release"
-                );
-                task.getArguments().addAll(nodeExecutable.map(it -> List.of("--node", it)));
-                if (project.getGradle().getStartParameter().isOffline()) {
-                    task.getArguments().add("--offline");
-                }
-            }
-        );
+                task.setDescription("Builds the " + variantLower + " native node-" + ffiNameLower
+                    + " N-API addon for every desktop platform.");
+                task.dependsOn(addons);
+            }));
+        }
 
-        TaskProvider<DefaultTask> buildNodeFfi = project.getTasks().register(
-            "buildNode" + ffiName,
-            DefaultTask.class,
-            task -> {
-                task.setGroup("build");
-                task.setDescription("Builds the debug and release native node-" + ffiNameLower + " N-API addons.");
-                task.dependsOn(buildNodeFfiDebug, buildNodeFfiRelease);
-            }
-        );
+        project.getTasks().register("buildNode" + ffiName, DefaultTask.class, task -> {
+            task.setGroup("build");
+            task.setDescription("Builds the debug and release native node-" + ffiNameLower + " N-API addons.");
+            task.dependsOn(variants.values());
+        });
 
         if (hasJsTarget(project)) {
             TaskProvider<Copy> copyNodeFfi = project.getTasks().register(
@@ -960,12 +991,13 @@ public final class FfiBuildSupport {
                 Copy.class,
                 task -> {
                     task.dependsOn(
-                        buildNodeFfi,
+                        currentAddons,
                         rootProject.getTasks().named("kotlinNpmInstall"),
                         rootProject.getTasks().named("kotlinUpgradeYarnLock")
                     );
                     task.getOutputs().upToDateWhen(t -> false);
                     task.from(addonDirectory);
+                    task.from(project.getLayout().getBuildDirectory().dir("node-addons"), spec -> spec.into("prebuilds"));
                     task.into(rootProject.getLayout().getBuildDirectory().dir("js/node_modules/" + ffiNpmPackage));
                 }
             );
@@ -978,17 +1010,63 @@ public final class FfiBuildSupport {
                 Copy.class,
                 task -> {
                     task.dependsOn(
-                        buildNodeFfi,
+                        currentAddons,
                         rootProject.getTasks().named("kotlinWasmNpmInstall"),
                         rootProject.getTasks().named("kotlinWasmUpgradeYarnLock")
                     );
                     task.getOutputs().upToDateWhen(t -> false);
                     task.from(addonDirectory);
+                    task.from(project.getLayout().getBuildDirectory().dir("node-addons"), spec -> spec.into("prebuilds"));
                     task.into(rootProject.getLayout().getBuildDirectory().dir("wasm/node_modules/" + ffiNpmPackage));
                 }
             );
             configureNodeTestCopy(project, copyWasmNodeFfi, List.of("wasmJsNode", "wasmWasiNode"));
         }
+    }
+
+    private static void buildNodeAddon(
+        Project project,
+        File addonDirectory,
+        FfiToolchain.Platform platform,
+        boolean isDebug,
+        String nodeVersion,
+        String nodeExecutable,
+        File konanDataDir,
+        ExecOperations execOps
+    ) {
+        File outDir = platformDirectory(project, "node-addons", platform, isDebug);
+        List<File> handedOver = nodeAddons(platformDirectory(project, "napi-distribution", platform, isDebug));
+        if (handedOver.isEmpty()) {
+            FfiToolchain toolchain = ffiToolchain(project, platform, konanDataDir, execOps);
+            List<String> arguments = new ArrayList<>(List.of(
+                "--project-dir", project.getRootProject().getProjectDir().getAbsolutePath(),
+                "--addon-dir", addonDirectory.getAbsolutePath(),
+                "--build-dir", project.getLayout().getBuildDirectory().get().getAsFile().getAbsolutePath(),
+                "--output-dir", outDir.getAbsolutePath(),
+                "--node", nodeExecutable,
+                "--node-version", nodeVersion,
+                "--platform", platform.slug(),
+                "--configuration", isDebug ? "Debug" : "Release"
+            ));
+            toolchain.cc().forEach(argument -> arguments.addAll(List.of("--cc", argument)));
+            toolchain.cxx().forEach(argument -> arguments.addAll(List.of("--cxx", argument)));
+            toolchain.linkFlags().forEach(argument -> arguments.addAll(List.of("--link-flag", argument)));
+            if (project.getGradle().getStartParameter().isOffline()) {
+                arguments.add("--offline");
+            }
+            BuildToolTask.invoke(NodeFfiBuilder.class.getName(), arguments.toArray(String[]::new));
+        } else {
+            handedOver.forEach(addon -> copyFile(addon, new File(outDir, addon.getName())));
+        }
+        if (platform == FfiToolchain.Platform.current()) {
+            File hostDir = new File(addonDirectory, "build/" + (isDebug ? "Debug" : "Release"));
+            nodeAddons(outDir).forEach(addon -> copyFile(addon, new File(hostDir, addon.getName())));
+        }
+    }
+
+    private static List<File> nodeAddons(File directory) {
+        File[] addons = directory.listFiles((d, name) -> name.endsWith(".node"));
+        return addons == null ? List.of() : List.of(addons);
     }
 
     private static void configureNodeTestCopy(Project project, TaskProvider<Copy> copyTask, List<String> runnerPrefixes) {
@@ -1099,6 +1177,17 @@ public final class FfiBuildSupport {
         File konanDeps,
         ExecOperations execOps
     ) {
+        return ensureKonanDependency(project, FfiToolchain.Dependency.archive(name), konanDataDir, konanDeps, execOps);
+    }
+
+    private static File ensureKonanDependency(
+        Project project,
+        FfiToolchain.Dependency dependency,
+        File konanDataDir,
+        File konanDeps,
+        ExecOperations execOps
+    ) {
+        String name = dependency.name();
         File compilerDeps = new File(konanDataDir, "dependencies");
         File compilerDir = new File(compilerDeps, name);
         File compilerReceipt = new File(compilerDeps, ".extracted");
@@ -1113,17 +1202,17 @@ public final class FfiBuildSupport {
         konanDeps.mkdirs();
         File cacheDir = new File(konanDeps, "cache");
         cacheDir.mkdirs();
-        File archive = new File(cacheDir, name + ".tar.gz");
-        String url = "https://download.jetbrains.com/kotlin/native/" + name + ".tar.gz";
+        File archive = new File(cacheDir, new File(dependency.path()).getName());
+        String url = "https://download.jetbrains.com/kotlin/native/" + dependency.path();
         if (!archive.exists() || archive.length() == 0L) {
             if (project.getGradle().getStartParameter().isOffline()) {
                 throw new GradleException("Missing Kotlin/Native dependency " + name + " in " + konanDeps + "; offline mode forbids downloading " + url);
             }
             System.out.println("Downloading Kotlin/Native dependency " + name + " from " + url + " ...");
-            execOps.exec(s -> s.commandLine("curl", "-sSL", url, "-o", archive.getAbsolutePath())).assertNormalExitValue();
+            execOps.exec(s -> s.commandLine("curl", "-sSfL", url, "-o", archive.getAbsolutePath())).assertNormalExitValue();
         }
         System.out.println("Extracting " + archive + " into " + konanDeps + " ...");
-        execOps.exec(s -> s.commandLine("tar", "-xzf", archive.getAbsolutePath(), "-C", konanDeps.getAbsolutePath())).assertNormalExitValue();
+        execOps.exec(s -> s.commandLine("tar", "-xf", archive.getAbsolutePath(), "-C", konanDeps.getAbsolutePath())).assertNormalExitValue();
         String[] extracted = targetDir.list();
         if (!targetDir.isDirectory() || extracted == null || extracted.length == 0) {
             throw new GradleException("Native wrapper dependency extraction produced no directory: " + targetDir);
@@ -1192,11 +1281,8 @@ public final class FfiBuildSupport {
     /// in place of assembling: nothing here builds them.
     ///
     /// @param cinteropDir the port's `src/native/interop/cinterop` folder
-    /// @param konanTargetName the Kotlin/Native name of the target being built, or null for a host it has no name for
+    /// @param konanTargetName the Kotlin/Native name of the target being built
     private static List<File> collectPrebuiltObjects(File cinteropDir, String konanTargetName) {
-        if (konanTargetName == null) {
-            return List.of();
-        }
         File[] files = new File(cinteropDir, "targets/" + konanTargetName)
             .listFiles((d, name) -> name.endsWith(".o") || name.endsWith(".obj"));
         if (files == null || files.length == 0) {
@@ -1205,17 +1291,6 @@ public final class FfiBuildSupport {
         List<File> result = new ArrayList<>(List.of(files));
         result.sort((a, b) -> a.getName().compareTo(b.getName()));
         return result;
-    }
-
-    /// The Kotlin/Native name of the host a JNI library is built for, which names its prebuilt objects' folder.
-    private static String hostKonanTargetName(boolean isWindowsHost, boolean isMacHost, boolean hostIsArm64, boolean hostIsX64) {
-        if (isWindowsHost) {
-            return hostIsX64 ? "mingw_x64" : null;
-        }
-        if (isMacHost) {
-            return hostIsArm64 ? "macos_arm64" : hostIsX64 ? "macos_x64" : null;
-        }
-        return hostIsArm64 ? "linux_arm64" : hostIsX64 ? "linux_x64" : null;
     }
 
     private static boolean compileSingleNativeObject(

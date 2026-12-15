@@ -28,7 +28,8 @@ libc-kotlin does (`stdio_bindings.cpp`, `unistd_bindings.cpp`, etc.).
 
 The Gradle `buildNodeFfi` task reads `binding.gyp` through the Java
 `NodeFfiBuilder` helper. It installs the declared N-API headers with package
-scripts disabled, then compiles the C/C++ sources with the native compiler.
+scripts disabled, then compiles the C/C++ sources for every desktop platform with that
+platform's toolchain, so one Mac builds them all.
 
 From the project root:
 
@@ -36,7 +37,8 @@ From the project root:
 ./gradlew buildNodeFfi -Pproject.ffi.napi=true
 ```
 
-This produces `src/js/node-ffi/dist/build/Release/ffi_native.node`. The helper uses
+This produces `build/node-addons/<platform>/ffi_native.node` for each platform, and the running
+machine's in `src/js/node-ffi/dist/build/Release/`. The helper uses
 Gradle's pinned Node executable and matching, checksum-verified release headers.
 Downloaded headers and compilation scratch files stay under this project's
 `build/` directory. Offline mode uses already verified headers and fails when
