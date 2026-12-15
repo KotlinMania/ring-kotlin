@@ -1368,7 +1368,8 @@ listOf("js", "wasmJs", "wasmWasi").filter(::targetEnabled).forEach { targetPrefi
 FfiBuildSupport.configureHostTestDependencyNatives(project, jvmFfiEnabled, ffiName)
 
 if (jvmFfiEnabled && jvmTargetEnabled) {
-    val packageFfiJni = FfiBuildSupport.registerJniTasks(project, ffiName, ffiNameLower, projectNamespace)
+    val packageFfiJni =
+        FfiBuildSupport.registerJniTasks(project, ffiName, ffiNameLower, projectNamespace, projectKonanDataDirectory.get())
     kotlin.sourceSets.named("jvmMain") { resources.srcDir(packageFfiJni) }
 
     val packagedJniTest =
@@ -1421,10 +1422,23 @@ if (napiFfiEnabled && jsTargetEnabled) {
         ffiNpmPackage,
         nodeVersion,
         nodeExecutable,
+        projectKonanDataDirectory.get(),
     )
 }
 
 FfiBuildSupport.configureIncludedBuildsFfi(project, jvmFfiEnabled)
+
+tasks.register("jniLibraries") {
+    group = "build"
+    description = "Builds the JNI library for every desktop platform by its toolchain, under build/natives/<platform>/."
+    if (jvmFfiEnabled && jvmTargetEnabled) dependsOn("compile${ffiName}Jni")
+}
+
+tasks.register("nodeAddons") {
+    group = "build"
+    description = "Builds the Node addon for every desktop platform by its toolchain, under build/node-addons/<platform>/."
+    if (napiFfiEnabled && jsTargetEnabled) dependsOn("buildNode$ffiName")
+}
 
 // ============================================================================
 // Swift Export & Maven Central Portal Support
