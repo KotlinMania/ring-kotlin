@@ -38,35 +38,9 @@ permissions:
   contents: read
 
 jobs:
-  libraries:
-    name: Build the Node addons for every platform
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6.3.0
-        with:
-          distribution: zulu
-          java-version: '21'
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Build the Node addons by toolchain
-        run: ./gradlew nodeAddons --no-configuration-cache
-      - name: Upload the Node addons
-        uses: actions/upload-artifact@v7
-        with:
-          name: node-addons-js
-          path: build/node-addons/
-          retention-days: 1
-          if-no-files-found: ignore
-
   macosArm64:
     name: Build and Test (JS - macosArm64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'macosArm64' }}
-    needs: [libraries]
     runs-on: macos-latest
     permissions:
       contents: read
@@ -80,12 +54,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-js
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
@@ -122,7 +90,6 @@ jobs:
   linuxX64:
     name: Build and Test (JS - linuxX64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'linuxX64' }}
-    needs: [libraries]
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -136,12 +103,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-js
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
@@ -178,7 +139,6 @@ jobs:
   linuxArm64:
     name: Build and Test (JS - linuxArm64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'linuxArm64' }}
-    needs: [libraries]
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
@@ -192,12 +152,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-js
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
@@ -234,7 +188,6 @@ jobs:
   mingwX64:
     name: Build and Test (JS - mingwX64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'mingwX64' }}
-    needs: [libraries]
     runs-on: windows-latest
     permissions:
       contents: read
@@ -250,12 +203,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           cache-provider: basic
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-js
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:

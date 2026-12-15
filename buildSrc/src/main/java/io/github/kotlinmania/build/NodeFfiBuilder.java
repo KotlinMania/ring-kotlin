@@ -1,5 +1,6 @@
 package io.github.kotlinmania.build;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -29,14 +30,12 @@ import java.util.zip.GZIPInputStream;
 
 /// Builds N-API addons with installed Node and C/C++ tools from a limited binding specification.
 ///
-/// The template's `buildNode…` tasks invoke `run` after the npm header-install task. Inputs are
+/// The template's `buildNode…` task invokes `run` after its npm header-install task. Inputs are
 /// explicit project/addon/build directories, JSON-compatible `binding.gyp`, installed
-/// `node-addon-api`, and a Node executable of the version to build for. `--platform` names the
-/// platform to build for, with the compiler commands of its toolchain; without it the platform is
-/// that Node's own. This command is not a general GYP implementation.
+/// `node-addon-api`, and the actual Node executable. The runtime selects the host platform and
+/// architecture; this command is not a general cross-compilation or GYP implementation.
 ///
-/// Each target produces `<addon>/build/Release/<name>.node`, or `<name>.node` in `--output-dir`.
-/// The supplied build directory holds
+/// Each target produces `<addon>/build/Release/<name>.node`. The supplied build directory holds
 /// release-header/import-library caches, temporary objects and a JSON build receipt. Unless
 /// offline mode can use existing inputs, missing release files are downloaded from nodejs.org
 /// and checked against its SHA-256 manifest. No npm package or compiler is installed here.
@@ -64,9 +63,8 @@ public final class NodeFfiBuilder {
     ///
     /// Paths are normalized during parsing; existence, real-path containment and runtime version
     /// checks happen later. A null compiler/header/version override selects the documented default.
-    private record Options(Path project, Path addon, Path build, Path output, String node, String version, Path headers,
-                           FfiToolchain.Platform platform, List<String> cc, List<String> cxx, List<String> linkFlags,
-                           String linker, String configuration, boolean offline) {}
+    private record Options(Path project, Path addon, Path build, String node, String version,
+                           Path headers, String cc, String cxx, String linker, String configuration, boolean offline) {}
 
     /// Resolves target defaults and matching conditions in the supported binding settings.
     ///
@@ -263,17 +261,14 @@ public final class NodeFfiBuilder {
     /// Builds every declared addon target and records the result beneath the owning project.
     ///
     /// Required options are `--project-dir`, `--addon-dir` and `--build-dir`. Optional overrides
-    /// select the platform to build for, the output directory, Node, its expected version, existing
-    /// headers, C/C++ compilers and linker. `--cc`, `--cxx` and `--link-flag` are given once for each
-    /// argument of the command they start or end. `--offline` requires needed release inputs to be
-    /// cached; `--help` prints usage without building.
+    /// select Node, its expected version, existing headers, C/C++ compilers and linker. `--offline`
+    /// requires needed release inputs to be cached; `--help` prints usage without building.
     /// Directory options resolve from the caller's working directory, not from `--project-dir`.
     ///
     /// Real addon and scratch paths must remain inside the project. Node reports its own version,
     /// platform and architecture, and resolves the installed node-addon-api package. The command
     /// then obtains matching headers, compiles and links, replaces target binaries and records
-    /// output hashes in `reports/node-ffi/<addon-directory-name>.json` under the build directory,
-    /// with the platform after the name when `--platform` gave one.
+    /// output hashes in `reports/node-ffi/<addon-directory-name>.json` under the build directory.
     ///
     /// Build exceptions normally become status 1 and an error receipt. Failures before the report
     /// path is established produce only a diagnostic. Interrupt status is restored. Temporary
@@ -285,9 +280,8 @@ public final class NodeFfiBuilder {
     public static int run(String... arguments) {
         if (List.of(arguments).contains("--help")) {
             System.out.println("NodeFfiBuilder --project-dir DIR --addon-dir DIR --build-dir DIR"
-                    + " [--output-dir DIR] [--platform SLUG]"
                     + " [--node EXECUTABLE] [--node-version VERSION] [--headers-dir DIR]"
-                    + " [--cc ARGUMENT]... [--cxx ARGUMENT]... [--link-flag ARGUMENT]... [--linker EXECUTABLE]"
+                    + " [--cc EXECUTABLE] [--cxx EXECUTABLE] [--linker EXECUTABLE]"
                     + " [--configuration Debug|Release] [--debug] [--offline]");
             return 0;
         }
@@ -307,8 +301,7 @@ public final class NodeFfiBuilder {
                 throw new IllegalArgumentException("Build storage resolves outside the owning project");
             }
             temporary = Files.createTempDirectory(scratch, "compile-");
-            String reportSuffix = (options.platform() == null ? "" : "-" + options.platform().slug())
-                    + ("Debug".equals(options.configuration()) ? "-debug.json" : ".json");
+            String reportSuffix = "Debug".equals(options.configuration()) ? "-debug.json" : ".json";
             report = options.build().resolve("reports/node-ffi/" + addon.getFileName() + reportSuffix);
             receipt.put("configuration", options.configuration());
             Map<String, Object> runtime = object(Json.parse(execute(List.of(options.node(), "-p",
@@ -318,15 +311,12 @@ public final class NodeFfiBuilder {
             if (options.version() != null && !exactVersion(options.version()).equals(version)) {
                 throw new IllegalArgumentException("Node " + version + " does not match the required version " + options.version());
             }
-            String platform = options.platform() == null
-                    ? string(runtime.get("platform"), "Node platform") : options.platform().nodePlatform();
-            String arch = options.platform() == null
-                    ? string(runtime.get("arch"), "Node architecture") : options.platform().nodeArchitecture();
+            String platform = string(runtime.get("platform"), "Node platform");
+            String arch = string(runtime.get("arch"), "Node architecture");
             if (!Set.of("arm64", "x64").contains(arch)) {
                 throw new IllegalArgumentException("Unsupported Node architecture: " + arch);
             }
             receipt.put("node", runtime);
-            receipt.put("platform", platform + "/" + arch);
             receipt.put("addon", addon.toString());
             List<Map<String, Object>> targets = resolveTargets(Json.read(addon.resolve("binding.gyp")), platform, arch);
             String apiPath = execute(List.of(options.node(), "-p", "require.resolve('node-addon-api/package.json')"), addon, temporary).strip();
@@ -390,8 +380,8 @@ public final class NodeFfiBuilder {
 
     /// Compiles and links one resolved target, replacing its previous addon binary.
     ///
-    /// C and C++ sources become temporary object files. Every platform is built by a compiler that takes
-    /// clang's arguments; Windows also links the Node import library and the system libraries node-gyp links.
+    /// C and C++ sources become temporary object files. Unix uses shared-library/bundle flags;
+    /// Windows uses MSVC-compatible compiler/linker arguments and the Node import library.
     /// Only native source files and the output directory are constrained to the owning project;
     /// explicitly supplied include and library paths are not a complete hermetic dependency set.
     ///
@@ -399,8 +389,8 @@ public final class NodeFfiBuilder {
     /// @param project the real owning-project root
     /// @param addon the real addon source root
     /// @param target the resolved binding target
-    /// @param platform the platform built for, as Node names it
-    /// @param arch the architecture built for, as Node names it
+    /// @param platform the actual Node platform
+    /// @param arch the actual Node architecture
     /// @param headers matching Node development headers
     /// @param api installed node-addon-api headers
     /// @param nodeLibrary the Windows Node import library, or null on other platforms
@@ -420,8 +410,7 @@ public final class NodeFfiBuilder {
         if (product.isEmpty()) {
             throw new IllegalArgumentException("Native target produces an empty output name: " + name);
         }
-        Path outputDirectory = options.output() != null ? options.output() : addon.resolve("build/" + options.configuration());
-        Path output = outputDirectory.resolve(product + ".node");
+        Path output = addon.resolve("build/" + options.configuration() + "/" + product + ".node");
         Files.createDirectories(output.getParent());
         if (!output.getParent().toRealPath().startsWith(project)) {
             throw new IllegalArgumentException("Native output resolves outside the owning project");
@@ -440,8 +429,19 @@ public final class NodeFfiBuilder {
         if (isDebug && !windows) defines.add("_DEBUG");
         defines.addAll(option(target, "defines"));
         defines.removeAll(strings(target.getOrDefault("defines!", List.of()), "defines!"));
-        List<String> cc = options.cc().isEmpty() ? List.of(environmentCompiler("CC", "cc")) : options.cc();
-        List<String> cxx = options.cxx().isEmpty() ? List.of(environmentCompiler("CXX", "c++")) : options.cxx();
+        String toolset = String.valueOf(target.getOrDefault("msbuild_toolset", ""));
+        if (!toolset.isEmpty() && !toolset.equals("ClangCL")) {
+            throw new IllegalArgumentException("Unsupported Windows toolset: " + toolset);
+        }
+        Map<String, String> msvcEnv = windows && toolset.isEmpty()
+                ? resolveWindowsMsvcEnvironment(arch, addon, temporary)
+                : Map.of();
+        String cc = options.cc() != null ? options.cc() : environmentCompiler("CC", windows ? (toolset.isEmpty() ? "cl.exe" : "clang-cl.exe") : "cc");
+        String cxx = options.cxx() != null ? options.cxx() : environmentCompiler("CXX", windows ? (toolset.isEmpty() ? "cl.exe" : "clang-cl.exe") : "c++");
+        if (windows) {
+            cc = resolveWindowsExecutable(cc, msvcEnv);
+            cxx = resolveWindowsExecutable(cxx, msvcEnv);
+        }
         List<Path> objects = new ArrayList<>();
         List<Path> resolvedSources = new ArrayList<>();
         for (String source : option(target, "sources")) {
@@ -468,11 +468,6 @@ public final class NodeFfiBuilder {
                 }
             }
         }
-        // A source is compiled once. A `binding.gyp` that names each `*_bindings.cpp` reaches every one of them
-        // again as the siblings of each, and one object per reach makes a link command Windows refuses to start.
-        List<Path> distinctSources = new ArrayList<>(new java.util.LinkedHashSet<>(resolvedSources));
-        resolvedSources.clear();
-        resolvedSources.addAll(distinctSources);
         boolean usesRegistrarHead = false;
         boolean definesAddonEntry = false;
         for (Path input : resolvedSources) {
@@ -517,11 +512,38 @@ public final class NodeFfiBuilder {
             if (!cpp && !asm && !source.endsWith(".c")) {
                 throw new IllegalArgumentException("Unsupported native source language: " + source);
             }
-            Path object = temporary.resolve(name + "-" + objects.size() + ".o");
-            List<String> command = new ArrayList<>(cpp ? cxx : cc);
-            if (asm) {
-                List<String> flags = new ArrayList<>(isDebug ? List.of("-g") : List.of());
-                if (!windows) flags.add("-fPIC");
+            Path object = temporary.resolve(name + "-" + objects.size() + (windows ? ".obj" : ".o"));
+            List<String> command = new ArrayList<>(List.of(cpp ? cxx : cc));
+            if (windows) {
+                if (asm && !toolset.equals("ClangCL")) {
+                    throw new IllegalArgumentException("Assembly source on Windows requires ClangCL toolset: " + source);
+                }
+                if (asm) {
+                    command.addAll(List.of("/nologo", "/c"));
+                } else {
+                    command.addAll(List.of("/nologo", "/c", "/utf-8", isDebug ? "/Od" : "/O2", "/MD", "/W3", cpp ? "/TP" : "/TC"));
+                }
+                if (isDebug) command.add("/Z7");
+                if (cpp) {
+                    command.add("/std:c++20");
+                    String exceptions = "1";
+                    if (target.containsKey("msvs_settings")) {
+                        exceptions = String.valueOf(object(object(target.get("msvs_settings"), "msvs_settings")
+                                .get("VCCLCompilerTool"), "VCCLCompilerTool").get("ExceptionHandling"));
+                    }
+                    command.add(exceptions.equals("2") ? "/EHa" : exceptions.equals("1") ? "/EHsc" : "/EHs-c-");
+                } else if (!asm) {
+                    command.add("/std:c11");
+                }
+                for (String include : includes) command.add("/I" + include);
+                for (String define : defines) command.add("/D" + literal(define));
+                if (!asm) {
+                    addWindowsFlags(command, option(target, "cflags"));
+                    addWindowsFlags(command, option(target, cpp ? "cflags_cc" : "cflags_c"));
+                }
+                command.addAll(List.of(input.toString(), "/Fo" + object));
+            } else if (asm) {
+                List<String> flags = new ArrayList<>(isDebug ? List.of("-g", "-fPIC") : List.of("-fPIC"));
                 if (mac) {
                     flags.addAll(List.of("-arch", arch.equals("arm64") ? "arm64" : "x86_64"));
                     if (xcode.containsKey("MACOSX_DEPLOYMENT_TARGET")) {
@@ -533,15 +555,14 @@ public final class NodeFfiBuilder {
                 for (String define : defines) command.add("-D" + literal(define));
                 command.addAll(List.of("-c", input.toString(), "-o", object.toString()));
             } else {
-                List<String> flags = new ArrayList<>(isDebug ? List.of("-O0", "-g") : List.of("-O3"));
-                if (!windows) flags.add("-fPIC");
-                flags.addAll(List.of("-fvisibility=hidden", "-pthread"));
+                List<String> flags = new ArrayList<>(isDebug
+                        ? List.of("-O0", "-g", "-fPIC", "-fvisibility=hidden", "-pthread")
+                        : List.of("-O3", "-fPIC", "-fvisibility=hidden", "-pthread"));
                 if (cpp) flags.addAll(List.of("-std=gnu++20", "-fvisibility-inlines-hidden", "-fno-rtti", "-fno-exceptions"));
                 flags.addAll(option(target, "cflags"));
                 flags.addAll(option(target, cpp ? "cflags_cc" : "cflags_c"));
                 flags.removeAll(strings(target.getOrDefault("cflags!", List.of()), "cflags!"));
                 flags.removeAll(strings(target.getOrDefault(cpp ? "cflags_cc!" : "cflags_c!", List.of()), "language flags!"));
-                if (windows) flags.replaceAll(NodeFfiBuilder::clangFlag);
                 if (mac) {
                     flags.addAll(List.of("-arch", arch.equals("arm64") ? "arm64" : "x86_64"));
                     addMacFlags(flags, xcode, cpp, false);
@@ -551,23 +572,29 @@ public final class NodeFfiBuilder {
                 for (String define : defines) command.add("-D" + literal(define));
                 command.addAll(List.of("-c", input.toString(), "-o", object.toString()));
             }
-            execute(command, addon, temporary);
+            execute(command, addon, temporary, msvcEnv);
             objects.add(object);
         }
-        List<String> link = new ArrayList<>(options.linker() == null ? cxx : List.of(options.linker()));
-        link.addAll(mac ? List.of("-bundle", "-undefined", "dynamic_lookup", "-arch", arch.equals("arm64") ? "arm64" : "x86_64")
-                : List.of("-shared", "-pthread"));
-        link.addAll(options.linkFlags());
-        if (!isDebug) {
-            link.add(mac ? "-Wl,-x" : "-Wl,--strip-debug");
-        }
-        if (mac) addMacFlags(link, xcode, true, true);
-        objects.forEach(object -> link.add(object.toString()));
-        link.addAll(List.of("-o", output.toString()));
+        List<String> link = new ArrayList<>();
         if (windows) {
+            String linkerExe = options.linker() == null ? (toolset.isEmpty() ? "link.exe" : "lld-link.exe") : options.linker();
+            link.add(resolveWindowsExecutable(linkerExe, msvcEnv));
+            link.addAll(List.of("/NOLOGO", "/DLL", "/MACHINE:" + (arch.equals("arm64") ? "ARM64" : "X64"), "/OUT:" + output));
+            if (isDebug) link.add("/DEBUG");
+            objects.forEach(object -> link.add(object.toString()));
             link.add(nodeLibrary.toString());
-            link.addAll(List.of("-lkernel32", "-luser32", "-lgdi32", "-lwinspool", "-lcomdlg32", "-ladvapi32",
-                    "-lshell32", "-lole32", "-loleaut32", "-luuid", "-lodbc32"));
+            link.addAll(List.of("kernel32.lib", "user32.lib", "gdi32.lib", "winspool.lib", "comdlg32.lib", "advapi32.lib",
+                    "shell32.lib", "ole32.lib", "oleaut32.lib", "uuid.lib", "odbc32.lib", "DelayImp.lib"));
+        } else {
+            link.add(options.linker() == null ? cxx : options.linker());
+            link.addAll(mac ? List.of("-bundle", "-undefined", "dynamic_lookup", "-arch", arch.equals("arm64") ? "arm64" : "x86_64")
+                    : List.of("-shared", "-pthread"));
+            if (!isDebug) {
+                link.add(mac ? "-Wl,-x" : "-Wl,--strip-debug");
+            }
+            if (mac) addMacFlags(link, xcode, true, true);
+            objects.forEach(object -> link.add(object.toString()));
+            link.addAll(List.of("-o", output.toString()));
         }
         for (String flag : option(target, "ldflags")) link.add(literal(flag));
         for (String library : option(target, "libraries")) {
@@ -580,13 +607,11 @@ public final class NodeFfiBuilder {
                 link.add(literal(library));
             } else if (library.contains("/") || library.contains("\\")) {
                 link.add(resolveInput(addon, library).toString());
-            } else if (windows && library.toLowerCase(Locale.ROOT).endsWith(".lib")) {
-                link.add("-l" + literal(library.substring(0, library.length() - 4)));
             } else {
                 link.add(literal(library));
             }
         }
-        execute(link, addon, temporary);
+        execute(link, addon, temporary, msvcEnv);
         if (!Files.isRegularFile(output) || Files.size(output) == 0) {
             throw new IOException("Native compiler did not produce " + output);
         }
@@ -618,16 +643,23 @@ public final class NodeFfiBuilder {
         if (cpp && !link) flags.addAll(strings(xcode.getOrDefault("OTHER_CPLUSPLUSFLAGS", List.of()), "C++ flags"));
     }
 
-    /// The clang flag a Windows branch of a `binding.gyp` writes for Microsoft's command line: `/clang:-std=c11`
-    /// is `-std=c11`. Another slash option has no clang form here and fails instead of being guessed.
-    private static String clangFlag(String flag) {
-        if (flag.startsWith("/clang:")) {
-            return flag.substring("/clang:".length());
+    /// Translates supported GNU-style C++ flags to MSVC form and retains literal slash options.
+    ///
+    /// Unknown dash options fail instead of being silently dropped or guessed.
+    private static void addWindowsFlags(List<String> command, List<String> flags) {
+        for (String flag : flags) {
+            if (flag.startsWith("-std=c++") || flag.startsWith("-std=gnu++")) {
+                command.add("/std:c++" + flag.substring(flag.indexOf("++") + 2));
+            } else if (flag.equals("-fno-exceptions")) {
+                command.add("/EHs-c-");
+            } else if (flag.equals("-fexceptions")) {
+                command.add("/EHsc");
+            } else if (flag.startsWith("/")) {
+                command.add(literal(flag));
+            } else {
+                throw new IllegalArgumentException("Unsupported Windows compiler flag: " + flag);
+            }
         }
-        if (flag.startsWith("/")) {
-            throw new IllegalArgumentException("Unsupported Windows compiler flag: " + flag);
-        }
-        return flag;
     }
 
     /// Selects explicit, matching installed, or verified release headers in that order.
@@ -898,14 +930,23 @@ public final class NodeFfiBuilder {
     ///   nonzero
     /// @throws InterruptedException if waiting is interrupted
     private static String execute(List<String> command, Path directory, Path temporary) throws IOException, InterruptedException {
+        return execute(command, directory, temporary, Map.of());
+    }
+
+    private static String execute(List<String> command, Path directory, Path temporary, Map<String, String> extraEnv)
+            throws IOException, InterruptedException {
         Path log = Files.createTempFile(temporary, "native-command-", ".log");
         Process process = null;
         try {
             ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+            if (!extraEnv.isEmpty()) {
+                builder.environment().putAll(extraEnv);
+            }
             builder.environment().putAll(Map.of(
                     "TMPDIR", temporary.toString(),
                     "TMP", temporary.toString(),
-                    "TEMP", temporary.toString()));
+                    "TEMP", temporary.toString(),
+                    "VSCMD_SKIP_SENDTELEMETRY", "1"));
             process = builder.start();
             process.getOutputStream().close();
             boolean finished = process.waitFor(5, TimeUnit.MINUTES);
@@ -933,18 +974,112 @@ public final class NodeFfiBuilder {
         }
     }
 
+    private static Map<String, String> resolveWindowsMsvcEnvironment(String arch, Path directory, Path temporary)
+            throws IOException, InterruptedException {
+        String existingInclude = System.getenv("INCLUDE");
+        if (findOnPath("cl.exe", System.getenv("PATH")) != null && existingInclude != null && !existingInclude.isBlank()) {
+            return Map.of();
+        }
+        Path vswhere = null;
+        List<String> roots = new ArrayList<>();
+        String pf86 = System.getenv("ProgramFiles(x86)");
+        String pf = System.getenv("ProgramFiles");
+        if (pf86 != null && !pf86.isBlank()) roots.add(pf86);
+        if (pf != null && !pf.isBlank()) roots.add(pf);
+        roots.add("C:\\Program Files (x86)");
+        roots.add("C:\\Program Files");
+        for (String root : roots) {
+            Path candidate = Path.of(root, "Microsoft Visual Studio", "Installer", "vswhere.exe");
+            if (Files.isRegularFile(candidate)) {
+                vswhere = candidate;
+                break;
+            }
+        }
+        if (vswhere == null) {
+            return Map.of();
+        }
+        String installPath = execute(
+                List.of(vswhere.toString(), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"),
+                directory, temporary, Map.of()).strip();
+        if (installPath.isEmpty()) {
+            return Map.of();
+        }
+        Path vcvarsall = Path.of(installPath, "VC", "Auxiliary", "Build", "vcvarsall.bat");
+        if (!Files.isRegularFile(vcvarsall)) {
+            return Map.of();
+        }
+        Path script = Files.createTempFile(temporary, "msvc-env-", ".bat");
+        try {
+            Files.writeString(script,
+                    "@echo off\r\nset \"VSCMD_SKIP_SENDTELEMETRY=1\"\r\ncall \"%~1\" %~2 >nul 2>&1\r\nif errorlevel 1 exit /b %errorlevel%\r\nset\r\n",
+                    StandardCharsets.UTF_8);
+            String envDump = execute(
+                    List.of("cmd.exe", "/d", "/c", script.toString(), vcvarsall.toString(), arch.equals("arm64") ? "arm64" : "x64"),
+                    directory, temporary, Map.of());
+            Map<String, String> env = new LinkedHashMap<>();
+            for (String line : envDump.split("\\R")) {
+                int eq = line.indexOf('=');
+                if (eq > 0) {
+                    env.put(line.substring(0, eq), line.substring(eq + 1));
+                }
+            }
+            return env;
+        } finally {
+            try {
+                deleteScratchPath(script);
+            } catch (IOException ignored) {
+                script.toFile().deleteOnExit();
+            }
+        }
+    }
+
+    private static String resolveWindowsExecutable(String command, Map<String, String> extraEnv) {
+        if (command.contains("/") || command.contains("\\")) {
+            return command;
+        }
+        String pathValue = null;
+        for (Map.Entry<String, String> entry : extraEnv.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase("PATH")) {
+                pathValue = entry.getValue();
+                break;
+            }
+        }
+        if (pathValue == null || pathValue.isBlank()) {
+            pathValue = System.getenv("PATH");
+        }
+        Path found = findOnPath(command, pathValue);
+        return found != null ? found.toAbsolutePath().toString() : command;
+    }
+
+    private static Path findOnPath(String exeName, String pathValue) {
+        if (pathValue == null || pathValue.isBlank()) {
+            return null;
+        }
+        for (String rawDir : pathValue.split(Pattern.quote(File.pathSeparator))) {
+            String dir = rawDir.replace("\"", "").trim();
+            if (dir.isEmpty()) {
+                continue;
+            }
+            try {
+                Path candidate = Path.of(dir, exeName);
+                if (Files.isRegularFile(candidate)) {
+                    return candidate;
+                }
+            } catch (RuntimeException ignored) {
+                // Skip malformed PATH entries on host environment.
+            }
+        }
+        return null;
+    }
+
     /// Parses named options without touching paths or launching tools.
     ///
     /// Directory values become absolute relative to the invoking process. Valued options cannot
-    /// repeat, except `--cc`, `--cxx` and `--link-flag`, whose values are one argument each and keep
-    /// their order; `--offline` is a flag. No value is a shell command line. Later stages check path
-    /// ownership and installed tool versions.
+    /// repeat; `--offline` is a flag. Executable overrides are single argument values, not shell
+    /// command lines. Later stages check path ownership and installed tool versions.
     private static Options parse(String[] arguments) {
         Map<String, String> values = new LinkedHashMap<>();
-        Map<String, List<String>> lists = Map.of(
-                "--cc", new ArrayList<>(), "--cxx", new ArrayList<>(), "--link-flag", new ArrayList<>());
-        Set<String> allowed = Set.of("--project-dir", "--addon-dir", "--build-dir", "--output-dir", "--platform",
-                "--node", "--node-version", "--headers-dir", "--linker", "--configuration");
+        Set<String> allowed = Set.of("--project-dir", "--addon-dir", "--build-dir", "--node", "--node-version", "--headers-dir", "--cc", "--cxx", "--linker", "--configuration");
         boolean offline = false;
         boolean debugFlag = false;
         for (int index = 0; index < arguments.length; index++) {
@@ -955,10 +1090,6 @@ public final class NodeFfiBuilder {
             }
             if (argument.equals("--debug")) {
                 debugFlag = true;
-                continue;
-            }
-            if (lists.containsKey(argument) && index + 1 < arguments.length) {
-                lists.get(argument).add(arguments[++index]);
                 continue;
             }
             if (!allowed.contains(argument) || index + 1 == arguments.length || values.put(argument, arguments[++index]) != null) {
@@ -976,12 +1107,9 @@ public final class NodeFfiBuilder {
         };
         Path project = Path.of(values.get("--project-dir")).toAbsolutePath().normalize();
         return new Options(project, Path.of(values.get("--addon-dir")).toAbsolutePath().normalize(),
-                Path.of(values.get("--build-dir")).toAbsolutePath().normalize(),
-                values.containsKey("--output-dir") ? Path.of(values.get("--output-dir")).toAbsolutePath().normalize() : null,
-                values.getOrDefault("--node", "node"),
+                Path.of(values.get("--build-dir")).toAbsolutePath().normalize(), values.getOrDefault("--node", "node"),
                 values.get("--node-version"), values.containsKey("--headers-dir") ? Path.of(values.get("--headers-dir")).toAbsolutePath().normalize() : null,
-                values.containsKey("--platform") ? FfiToolchain.Platform.ofSlug(values.get("--platform")) : null,
-                lists.get("--cc"), lists.get("--cxx"), lists.get("--link-flag"), values.get("--linker"), configuration, offline);
+                values.get("--cc"), values.get("--cxx"), values.get("--linker"), configuration, offline);
     }
 
     private static String exactVersion(String version) {
