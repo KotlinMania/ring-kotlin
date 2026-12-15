@@ -43,3 +43,7 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitVpclmulqdqAvx2(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlockExternGcmGhashVpclmulqdqAvx21(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)

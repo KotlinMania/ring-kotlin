@@ -63,3 +63,7 @@ public fun openWholeVaesClmulAvx2(aesKey: Key, auth: Context<io.github.kotlinman
         }
     }
 }
+
+internal expect fun sealWholeVaesClmulAvx2ExternAesGcmEncUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi)
+
+internal expect fun openWholeVaesClmulAvx2ExternAesGcmDecUpdateVaesAvx2(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi)

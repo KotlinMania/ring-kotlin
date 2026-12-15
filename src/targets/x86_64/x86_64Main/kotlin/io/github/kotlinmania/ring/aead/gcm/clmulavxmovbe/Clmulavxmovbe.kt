@@ -49,3 +49,7 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitAvx(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlocksExternGcmGhashAvx(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)

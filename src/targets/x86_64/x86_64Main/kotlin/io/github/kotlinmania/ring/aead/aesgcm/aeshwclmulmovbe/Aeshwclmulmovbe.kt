@@ -132,3 +132,7 @@ public fun open(aesKey: Key, gcmKey: io.github.kotlinmania.ring.aead.gcm.clmulav
     val inOut3 = PartialBlock.new(inOut2).unwrapOrElse({ param0: InputTooLongError<Int> -> error("unreachable") })
     return openFinish(aesKey, auth, inOut3, ctr, tagIv)
 }
+
+internal expect fun sealExternAesniGcmEncrypt(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi): SizeT
+
+internal expect fun openExternAesniGcmDecrypt(input: ConstPtr, output: MutPtr, len: SizeT, key: AesKey, ivec: Counter, htable: HTable, xi: Xi): SizeT

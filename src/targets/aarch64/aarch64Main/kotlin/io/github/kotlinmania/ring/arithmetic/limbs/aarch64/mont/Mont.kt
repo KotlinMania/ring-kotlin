@@ -35,3 +35,5 @@ public fun sqrMont5(inOut: AsChunksMut<Limb>, n: AsChunks<Limb>, n0: N0): Result
         })
         .mapErr(LimbSliceError::lenMismatch)
 }
+
+internal expect fun sqrMont5ExternBnSqr8xMont(rp: MutPtr, ap: ConstPtr, apAgain: ConstPtr, np: ConstPtr, n01: N0, num: NonZeroSizeT)

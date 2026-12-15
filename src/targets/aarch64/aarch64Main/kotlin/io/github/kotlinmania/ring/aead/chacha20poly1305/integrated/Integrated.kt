@@ -232,3 +232,7 @@ public open class Out internal constructor(
         public fun typeLayout(): TypeLayout<Out> = TransparentTypeLayout(AlignedTypeLayout(PrimitiveArrayLayouts.uByteArray(TAG_LEN), 16L), { ptr, layout -> Out(ptr, layout) }, { it.tag })
     }
 }
+
+internal expect fun <SealDataIn> sealExternChacha20Poly1305Seal(outCiphertext: MutPtr, plaintext: ConstPtr, plaintextLen: ULong, ad: ConstPtr, adLen: ULong, data: InOut<SealDataIn>, typeLayoutSealDataIn: TypeLayout<SealDataIn>)
+
+internal expect fun <OpenDataIn> openExternChacha20Poly1305Open(outPlaintext: MutPtr, ciphertext: ConstPtr, plaintextLen: ULong, ad1: ConstPtr, adLen1: ULong, data1: InOut<OpenDataIn>, typeLayoutOpenDataIn: TypeLayout<OpenDataIn>)

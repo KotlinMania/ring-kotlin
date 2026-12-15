@@ -49,3 +49,9 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitNeon(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlockExternGcmGmultNeon(xi1: Xi, htable: HTable)
+
+internal expect fun updateBlocksExternGcmGhashNeon(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)

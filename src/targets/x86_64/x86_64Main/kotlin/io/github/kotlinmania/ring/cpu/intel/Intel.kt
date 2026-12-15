@@ -975,3 +975,9 @@ public fun Values.getFeatureIntelCpu(): IntelCpu? {
         null
     }
 }
+
+internal expect fun getOrInitExternOpensslCpuidSetup(out: UIntArray)
+
+internal expect val cpuidToCapsAndSetCFlagsExternAVX2_AVAILABLE: AtomicU32
+
+internal expect val cpuidToCapsAndSetCFlagsExternADX_BMI2_AVAILABLE: AtomicU32

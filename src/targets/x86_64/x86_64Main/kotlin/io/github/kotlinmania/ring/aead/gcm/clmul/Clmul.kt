@@ -48,3 +48,7 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitClmul(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlocksExternGcmGhashClmul(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)

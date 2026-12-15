@@ -55,3 +55,7 @@ public fun openWhole(aesKey: Key, auth: Context<io.github.kotlinmania.ring.aead.
         }
     })
 }
+
+internal expect fun sealWholeExternAesGcmEncKernel(input: ConstPtr, inBits: BitLength<NonZeroU64>, output: MutPtr, xi: Xi, ivec: Counter, key: AesKey, htable: HTable)
+
+internal expect fun openWholeExternAesGcmDecKernel(input1: ConstPtr, inBits: BitLength<NonZeroU64>, output1: MutPtr, xi: Xi, ivec: Counter, key: AesKey, htable: HTable)

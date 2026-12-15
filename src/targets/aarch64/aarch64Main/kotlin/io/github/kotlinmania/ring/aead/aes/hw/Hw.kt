@@ -92,3 +92,7 @@ public open class Key(
         }
     }
 }
+
+internal expect fun newExternAesHwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt
+
+internal expect fun ctr32EncryptWithinExternAesHwCtr32EncryptBlocks(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: AesKey, ivec: Counter)
