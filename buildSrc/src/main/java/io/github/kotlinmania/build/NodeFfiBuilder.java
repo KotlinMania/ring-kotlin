@@ -468,6 +468,11 @@ public final class NodeFfiBuilder {
                 }
             }
         }
+        // A source is compiled once. A `binding.gyp` that names each `*_bindings.cpp` reaches every one of them
+        // again as the siblings of each, and one object per reach makes a link command Windows refuses to start.
+        List<Path> distinctSources = new ArrayList<>(new java.util.LinkedHashSet<>(resolvedSources));
+        resolvedSources.clear();
+        resolvedSources.addAll(distinctSources);
         boolean usesRegistrarHead = false;
         boolean definesAddonEntry = false;
         for (Path input : resolvedSources) {
