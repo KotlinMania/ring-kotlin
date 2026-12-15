@@ -10,6 +10,11 @@ on:
         type: boolean
         required: false
         default: false
+      test_payloads:
+        description: "Build and test the JNI, N-API and native payloads on every platform, without publishing"
+        type: boolean
+        required: false
+        default: false
 
 # Publishing targets Maven Central via the Sonatype Central Portal using external secrets;
 # no GitHub-side write permissions are needed. Checkout only requires read.
@@ -135,7 +140,7 @@ jobs:
 
   ffi:
     needs: [plan]
-    if: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && needs.plan.outputs.needs_ffi_matrix == 'true' }}
+    if: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && (inputs.publish || inputs.test_payloads))) && needs.plan.outputs.needs_ffi_matrix == 'true' }}
     uses: ./.github/workflows/ffi-payloads.yml
     with:
       matrix_json: ${{ needs.plan.outputs.ffi_matrix }}

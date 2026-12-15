@@ -8,12 +8,12 @@ on:
         type: string
         required: true
       ffi_jvm:
-        description: "Build and upload host debug+release JNI payloads"
+        description: "Build debug+release JNI payloads for every platform by toolchain"
         type: boolean
         required: false
         default: false
       ffi_napi:
-        description: "Build and upload host debug+release N-API .node payloads"
+        description: "Build debug+release N-API .node payloads for every platform by toolchain"
         type: boolean
         required: false
         default: false
@@ -37,8 +37,17 @@ permissions:
   contents: read
 
 jobs:
+  libraries:
+    if: ${{ inputs.ffi_jvm || inputs.ffi_napi }}
+    uses: ./.github/workflows/ffi-libraries.yml
+    with:
+      jvm: ${{ inputs.ffi_jvm }}
+      napi: ${{ inputs.ffi_napi }}
+
   ffi:
     name: FFI ${{ matrix.platform }}
+    needs: [libraries]
+    if: ${{ !cancelled() && needs.libraries.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -73,35 +82,31 @@ jobs:
           corepack enable
           corepack prepare yarn@1.22.22 --activate
 
-      - name: Build and verify host JNI payload (Debug + Release)
-        if: ${{ inputs.ffi_jvm }}
-        shell: bash
-        run: ./gradlew ${{ inputs.run_tests && 'testHostJniPayload' || 'buildHostJniPayload' }} --no-daemon --max-workers=2 --no-configuration-cache
-
-      - name: Upload host JNI payload (Debug + Release)
-        if: ${{ inputs.ffi_jvm }}
-        uses: actions/upload-artifact@v7
+      - name: Download JNI payloads (Debug + Release)
+        if: ${{ inputs.ffi_jvm && inputs.run_tests }}
+        uses: actions/download-artifact@v8
         with:
-          name: ffi-jni-${{ matrix.platform }}
-          path: build/generated/ffi-payloads/jni/
-          if-no-files-found: error
-          retention-days: 7
+          name: ffi-jni-payloads
+          path: build/jni-distribution/
 
-      - name: Build and verify host N-API payload (Debug + Release)
-        if: ${{ inputs.ffi_napi }}
+      - name: Test host JNI payload (Debug + Release)
+        if: ${{ inputs.ffi_jvm && inputs.run_tests }}
+        shell: bash
+        run: ./gradlew testHostJniPayload --no-daemon --max-workers=2 --no-configuration-cache
+
+      - name: Download N-API payloads (Debug + Release)
+        if: ${{ inputs.ffi_napi && inputs.run_tests }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ffi-napi-payloads
+          path: build/napi-distribution/
+
+      - name: Test host N-API payload (Debug + Release)
+        if: ${{ inputs.ffi_napi && inputs.run_tests }}
         shell: bash
         env:
           ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
-        run: ./gradlew ${{ inputs.run_tests && 'testHostNapiPayload' || 'buildHostNapiPayload' }} --no-daemon --max-workers=2 --no-configuration-cache
-
-      - name: Upload host N-API payload (Debug + Release)
-        if: ${{ inputs.ffi_napi }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ffi-napi-${{ matrix.platform }}
-          path: build/generated/ffi-payloads/napi/
-          if-no-files-found: error
-          retention-days: 7
+        run: ./gradlew testHostNapiPayload --no-daemon --max-workers=2 --no-configuration-cache
 
       - name: Build and verify host Native C bindings (Debug + Release)
         if: ${{ inputs.ffi_native && matrix.platform != 'linux-aarch64' }}
