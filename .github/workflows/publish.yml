@@ -32,7 +32,6 @@ jobs:
       ffi_jvm: ${{ steps.detect.outputs.ffi_jvm }}
       ffi_napi: ${{ steps.detect.outputs.ffi_napi }}
       ffi_native: ${{ steps.detect.outputs.ffi_native }}
-      linux_arm64_native: ${{ steps.detect.outputs.linux_arm64_native }}
       needs_ffi_matrix: ${{ steps.detect.outputs.needs_ffi_matrix }}
       ffi_matrix: ${{ steps.detect.outputs.ffi_matrix }}
       publish_runner: ${{ steps.detect.outputs.publish_runner }}
@@ -94,13 +93,13 @@ jobs:
                   slugs = [s for s in slugs if slug_meta[s]["native_target"] in native_targets]
 
           matrix = [slug_meta[s] for s in slugs if s in slug_meta]
-          linux_arm64_native = (
-              ffi_native
-              and target_enabled("linuxArm64")
-              and (not native_targets or "linuxArm64" in native_targets)
-              and ("linux-x86_64" in slugs)
-              and ("linux-aarch64" in slugs)
-          )
+          for row in matrix:
+              target = row["native_target"]
+              row["native"] = (
+                  ffi_native
+                  and target_enabled(target)
+                  and (not native_targets or target in native_targets)
+              )
           needs_ffi = (ffi_jvm or ffi_napi or ffi_native) and len(matrix) > 0
           apple_enabled = any(
               target_enabled(t)
@@ -132,7 +131,6 @@ jobs:
               out.write(f"ffi_jvm={'true' if ffi_jvm else 'false'}\n")
               out.write(f"ffi_napi={'true' if ffi_napi else 'false'}\n")
               out.write(f"ffi_native={'true' if ffi_native else 'false'}\n")
-              out.write(f"linux_arm64_native={'true' if linux_arm64_native else 'false'}\n")
               out.write(f"needs_ffi_matrix={'true' if needs_ffi else 'false'}\n")
               out.write(f"ffi_matrix={json.dumps(matrix)}\n")
               out.write(f"publish_runner={publish_runner}\n")
@@ -147,7 +145,6 @@ jobs:
       ffi_jvm: ${{ needs.plan.outputs.ffi_jvm == 'true' }}
       ffi_napi: ${{ needs.plan.outputs.ffi_napi == 'true' }}
       ffi_native: ${{ needs.plan.outputs.ffi_native == 'true' }}
-      linux_arm64_native: ${{ needs.plan.outputs.linux_arm64_native == 'true' }}
       run_tests: true
     permissions:
       contents: read
@@ -188,7 +185,7 @@ jobs:
   publish:
     name: Publish to Maven Central
     needs: [plan, android-device-test, ffi]
-    if: ${{ always() && needs.plan.result == 'success' && (needs.android-device-test.result == 'success' || needs.android-device-test.result == 'skipped') && (needs.ffi.result == 'success' || needs.ffi.result == 'skipped') }}
+    if: ${{ always() && needs.plan.result == 'success' && (needs.android-device-test.result == 'success' || needs.android-device-test.result == 'skipped') && (needs.ffi.result == 'success' || needs.ffi.result == 'skipped') && (inputs.publish || !inputs.test_payloads) }}
     runs-on: ${{ needs.plan.outputs.publish_runner }}
 
     permissions:

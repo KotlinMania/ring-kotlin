@@ -1490,23 +1490,22 @@ tasks.register("verifyHostNativeFfi") {
     }
 }
 
-val linuxArm64NativeFfiApplicable =
-    nativeFfiEnabled &&
-        "linuxArm64" in enabledNativeTargets &&
-        (nativeFfiTargetNames.isEmpty() || "linuxArm64" in nativeFfiTargetNames)
-
-tasks.register("buildLinuxArm64NativeTestFfi") {
+tasks.register("buildForeignNativeTestFfi") {
     group = "verification"
-    description = "Cross-compiles debug+release linuxArm64 C/ASM wrappers and links the linuxArm64 test executable"
-    if (linuxArm64NativeFfiApplicable) {
-        if (nativeFfiCompileWrapper) {
-            dependsOn(
-                "compile${ffiName}WrapperDebugForLinuxArm64",
-                "compile${ffiName}WrapperReleaseForLinuxArm64",
-                "compile${ffiName}WrapperForLinuxArm64",
-            )
+    description = "Cross-compiles debug+release Linux and Windows C/ASM wrappers and links those targets' test executables"
+    if (nativeFfiEnabled) {
+        for (target in enabledForeignNativeTargets) {
+            if (nativeFfiTargetNames.isNotEmpty() && target !in nativeFfiTargetNames) continue
+            val targetCap = target.replaceFirstChar { it.uppercase() }
+            if (nativeFfiCompileWrapper) {
+                dependsOn(
+                    "compile${ffiName}WrapperDebugFor$targetCap",
+                    "compile${ffiName}WrapperReleaseFor$targetCap",
+                    "compile${ffiName}WrapperFor$targetCap",
+                )
+            }
+            dependsOn("compileKotlin$targetCap", "${target}TestBinaries")
         }
-        dependsOn("compileKotlinLinuxArm64", "linuxArm64TestBinaries")
     }
 }
 

@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       matrix_json:
-        description: "JSON array of host runners ({runner, platform, native_target})"
+        description: "JSON array of host runners ({runner, platform, native_target, native})"
         type: string
         required: true
       ffi_jvm:
@@ -18,12 +18,7 @@ on:
         required: false
         default: false
       ffi_native:
-        description: "Compile debug+release host native C/ASM wrappers and run host Kotlin/Native tests"
-        type: boolean
-        required: false
-        default: false
-      linux_arm64_native:
-        description: "Cross-compile linuxArm64 debug+release C/ASM wrappers + test binary on linux-x86_64 and execute on linux-aarch64"
+        description: "Compile debug+release native C/ASM wrappers by toolchain and run the Kotlin/Native tests on each host"
         type: boolean
         required: false
         default: false
@@ -38,11 +33,12 @@ permissions:
 
 jobs:
   libraries:
-    if: ${{ inputs.ffi_jvm || inputs.ffi_napi }}
+    if: ${{ inputs.ffi_jvm || inputs.ffi_napi || inputs.ffi_native }}
     uses: ./.github/workflows/ffi-libraries.yml
     with:
       jvm: ${{ inputs.ffi_jvm }}
       napi: ${{ inputs.ffi_napi }}
+      native: ${{ inputs.ffi_native }}
 
   ffi:
     name: FFI ${{ matrix.platform }}
@@ -109,23 +105,24 @@ jobs:
         run: ./gradlew testHostNapiPayload --no-daemon --max-workers=2 --no-configuration-cache
 
       - name: Build and verify host Native C bindings (Debug + Release)
-        if: ${{ inputs.ffi_native && matrix.platform != 'linux-aarch64' }}
+        if: ${{ inputs.ffi_native && matrix.platform == 'macos-aarch64' }}
         shell: bash
         run: ./gradlew verifyHostNativeFfi --no-daemon --max-workers=2 --no-configuration-cache
 
-      - name: Cross-compile linuxArm64 Native C bindings and test binary (Debug + Release)
-        if: ${{ inputs.ffi_native && matrix.platform == 'linux-x86_64' && inputs.linux_arm64_native }}
-        shell: bash
-        run: ./gradlew buildLinuxArm64NativeTestFfi --no-daemon --max-workers=2 --no-configuration-cache
-
-      - name: Upload linuxArm64 native test binary
-        if: ${{ inputs.ffi_native && matrix.platform == 'linux-x86_64' && inputs.linux_arm64_native }}
-        uses: actions/upload-artifact@v7
+      - name: Download native test programs
+        if: ${{ matrix.native && inputs.run_tests && matrix.platform != 'macos-aarch64' }}
+        uses: actions/download-artifact@v8
         with:
-          name: ffi-linux-arm64-test-binary
-          path: build/bin/linuxArm64/debugTest/test.kexe
-          if-no-files-found: error
-          retention-days: 1
+          name: ffi-native-test-programs
+          path: build/bin/
+
+      - name: Run host native tests
+        if: ${{ matrix.native && inputs.run_tests && matrix.platform != 'macos-aarch64' }}
+        shell: bash
+        run: |
+          test_binary=$(echo build/bin/${{ matrix.native_target }}/debugTest/test.*exe)
+          chmod +x "$test_binary"
+          "./$test_binary"
 
       - name: Upload FFI host test reports
         if: always() && inputs.run_tests
@@ -136,20 +133,3 @@ jobs:
             build/test-results/
           retention-days: 7
           if-no-files-found: warn
-
-  linux-arm64-native-test:
-    name: FFI linux-aarch64 native tests
-    needs: [ffi]
-    if: ${{ inputs.ffi_native && inputs.linux_arm64_native && inputs.run_tests }}
-    runs-on: ubuntu-26.04-arm
-    steps:
-      - name: Download linuxArm64 native test binary
-        uses: actions/download-artifact@v8
-        with:
-          name: ffi-linux-arm64-test-binary
-          path: build/bin/linuxArm64/debugTest
-      - name: Execute linuxArm64 native tests
-        shell: bash
-        run: |
-          chmod +x build/bin/linuxArm64/debugTest/test.kexe
-          ./build/bin/linuxArm64/debugTest/test.kexe
