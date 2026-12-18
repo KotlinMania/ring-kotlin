@@ -9,12 +9,13 @@ import io.github.kotlinmania.ring.digest.SHA384
 import io.github.kotlinmania.ring.digest.SHA512
 import io.github.kotlinmania.ring.digest.SHA512_256
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
-import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
@@ -23,15 +24,13 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
-import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixInt
+import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixUsize
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.chunks
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Testing framework.
 //
@@ -187,7 +186,7 @@ public open class TestCase internal constructor(
     public var attributes: Vec<Triple<RustAllocString, RustAllocString, Boolean>, Global> = attributesCtorArg
         internal set
 
-    override fun toString(): String = "TestCase(attributes=$attributes)"
+    override fun toString(): String = "TestCase { attributes: $attributes }"
 
     /**
      * Maps the string "true" to true and the string "false" to false.
@@ -243,7 +242,7 @@ public open class TestCase internal constructor(
                     val s2 = matchVal1.subList(1, matchVal1.size)
                     // The value is a quoted UTF-8 string.
                     val s3 = ArrayDeque(s2)
-                    val bytes = Vec.withCapacity<UByte>(s3.size - 1, PrimitiveLayouts.U8)
+                    val bytes = Vec.withCapacity<UByte>(s3.size.toUsize() - 1u, PrimitiveLayouts.U8)
                     while (true) {
                         val b1 =
                             run {
@@ -264,7 +263,7 @@ public open class TestCase internal constructor(
                                                     if (matchVal4.first is Result.Ok && matchVal4.second is Result.Ok) {
                                                         val hi1 = matchVal4.first.okValue()
                                                         val lo1 = matchVal4.second.okValue()
-                                                        ((hi1.toUInt() shl 4).toUByte()) or lo1
+                                                        (hi1.toUInt() shl 4).toUByte() or lo1
                                                     } else {
                                                         error("Invalid hex escape sequence in string.")
                                                     }
@@ -315,18 +314,18 @@ public open class TestCase internal constructor(
      * Returns the value of an attribute that is an integer, in decimal
      * notation.
      */
-    public open fun consumeUsize(key: String): Int {
+    public open fun consumeUsize(key: String): Usize {
         val s = this.consumeString(key)
-        return rustFromStrRadixInt(s.asStr(), 10u).unwrap()
+        return rustFromStrRadixUsize(s.asStr(), 10u).unwrap()
     }
 
     /**
      * Returns the value of an attribute that is an integer, in decimal
      * notation, as a bit length.
      */
-    public open fun consumeUsizeBits(key: String): BitLength<Int> {
+    public open fun consumeUsizeBits(key: String): BitLength<Usize> {
         val s = this.consumeString(key)
-        val bits = rustFromStrRadixInt(s.asStr(), 10u).unwrap()
+        val bits = rustFromStrRadixUsize(s.asStr(), 10u).unwrap()
         return BitLength.fromBits(bits)
     }
 
@@ -341,12 +340,13 @@ public open class TestCase internal constructor(
      * doesn't have the attribute.
      */
     public open fun consumeOptionalString(key: String): RustAllocString? {
-        for ((name, value, consumed) in this.attributes) {
+        for (writtenAt in 0u.toUsize() until this.attributes.len()) {
+            val (name, value, _) = this.attributes.get(writtenAt)
             if (key == name.asStr()) {
-                if (consumed) {
+                if (this.attributes.get(writtenAt).third) {
                     error("Attribute $key was already consumed")
                 }
-                consumed = true
+                this.attributes.set(writtenAt, this.attributes.get(writtenAt).copy(third = true))
                 return value.clone()
             }
         }
@@ -385,7 +385,7 @@ public open class File(
  * failure either by returning `Err()` or by panicking.
  */
 public fun run(testFile: File, f: (String, TestCase) -> Result<Unit, Unspecified>) {
-    val lines = testFile.contents.lines()
+    val lines = testFile.contents.lines().iterator()
     val currentSection = RustAllocString.from("")
     var failed = false
     while (true) {
@@ -435,11 +435,11 @@ public fun run(testFile: File, f: (String, TestCase) -> Result<Unit, Unspecified
  * have an even number of digits.
  */
 public fun fromHex(hexStr: String): Result<Vec<UByte, Global>, RustAllocString> {
-    if (hexStr.length % 2 != 0) {
+    if (hexStr.length.toUsize() % 2u != 0u.toUsize()) {
         return Result.Err<Vec<UByte, Global>, RustAllocString>(RustAllocString.from("Hex string does not have an even number of digits"))
     }
-    val result = Vec.withCapacity<UByte>(hexStr.length / 2, PrimitiveLayouts.U8)
-    for (digits in hexStr.encodeToByteArray().map { it.toUByte() }.chunks(2)) {
+    val result = Vec.withCapacity<UByte>(hexStr.length.toUsize() / 2u, PrimitiveLayouts.U8)
+    for (digits in hexStr.encodeToByteArray().map { it.toUByte() }.chunks(2u.toUsize())) {
         val hi =
             when (val tryResult = fromHexDigit(digits[0])) {
                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -450,7 +450,7 @@ public fun fromHex(hexStr: String): Result<Vec<UByte, Global>, RustAllocString> 
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Vec<UByte, Global>, RustAllocString>(tryResult.errValue())
             }
-        result.push((hi * 0x10u.toUByte()) or lo)
+        result.push((hi * 0x10u.toUByte()).toUByte() or lo)
     }
     return Result.Ok<Vec<UByte, Global>, RustAllocString>(result)
 }
@@ -487,35 +487,35 @@ internal fun parseTestCase(currentSection: RustAllocString, lines: Iterator<Stri
                 return TestCase(attributes = attributes)
             }
             // A blank line ends a test case if the test case isn't empty.
-            line != null && line == "" -> {
+            line == "" -> {
                 if (!isFirstLine) {
                     return TestCase(attributes = attributes)
                 }
                 // Ignore leading blank lines.
             }
             // Comments start with '#'; ignore them.
-            line != null && line.startsWith('#') -> Unit
-            line != null && line.startsWith('[') -> {
+            line.startsWith('#') -> Unit
+            line.startsWith('[') -> {
                 val line1 = line
                 check(isFirstLine)
                 check(line1.endsWith(']'))
-                currentSection.truncate(0)
+                currentSection.truncate(0u.toUsize())
                 currentSection.pushStr(line1)
                 currentSection.pop()
-                currentSection.remove(0)
+                currentSection.remove(0u.toUsize())
             }
             else -> {
                 val line2 = line
                 isFirstLine = false
-                val parts: Vec<String, Global> = Vec.from(line2.splitn(2, " = ").toList(), NativeHandleTypeLayout<String>())
-                if (parts.len() != 2) {
+                val parts: Vec<String, Global> = Vec.from(line2.split(" = ", limit = 2).toList(), NativeHandleTypeLayout<String>())
+                if (parts.len() != 2u.toUsize()) {
                     error("Syntax error: Expected Key = Value.")
                 }
-                val key = parts.get(0).trim()
-                val value = parts.get(1).trim()
+                val key = parts.get(0u.toUsize()).trim()
+                val value = parts.get(1u.toUsize()).trim()
                 // Don't allow the value to be omitted. An empty value can be
                 // represented as an empty quoted string.
-                check(value.length != 0)
+                check(value.length.toUsize() != 0u.toUsize())
                 // Checking isNone() ensures we don't accept duplicate keys.
                 attributes.push(Triple(RustAllocString.from(key), RustAllocString.from(value), false))
             }
@@ -530,9 +530,9 @@ internal fun parseTestCase(currentSection: RustAllocString, lines: Iterator<Stri
 public open class FixedByteRandom(
     public var byte: UByte,
 ) : SecureRandom {
-    override fun toString(): String = "FixedByteRandom(byte=$byte)"
+    override fun toString(): String = "FixedByteRandom { byte: $byte }"
 
-    public open fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
+    public override fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
         dest.fill(this.byte)
         return Result.Ok<Unit, Unspecified>(Unit)
     }
@@ -570,13 +570,13 @@ public open class FixedByteRandom(
 public open class FixedSliceRandom(
     public var bytes: List<UByte>,
 ) : SecureRandom {
-    override fun toString(): String = "FixedSliceRandom(bytes=$bytes)"
+    override fun toString(): String = "FixedSliceRandom { bytes: $bytes }"
 
-    public open fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
+    public override fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
         run {
-            val dstTmp0 = dest
             val srcTmp0 = this.bytes
-            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+            check(srcTmp0.size == dest.size) { "source slice length (${srcTmp0.size}) does not match destination slice length (${dest.size})" }
+            for (idxTmp0 in srcTmp0.indices) dest[idxTmp0] = srcTmp0[idxTmp0]
         }
         return Result.Ok<Unit, Unspecified>(Unit)
     }
@@ -600,32 +600,32 @@ public open class FixedSliceSequenceRandom internal constructor(
      * The value.
      */
     public var bytes: List<List<UByte>>,
-    currentCtorArg: AddressableLocal<Int>,
+    currentCtorArg: AddressableLocal<Usize>,
 ) : SecureRandom,
     AutoCloseable {
-    public var current: AddressableLocal<Int> = currentCtorArg
+    public var current: AddressableLocal<Usize> = currentCtorArg
         internal set
 
-    override fun toString(): String = "FixedSliceSequenceRandom(bytes=$bytes, current=$current)"
+    override fun toString(): String = "FixedSliceSequenceRandom { bytes: $bytes, current: $current }"
 
     override fun close() {
         this.drop()
     }
 
-    public open fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
-        val current = (PrimitiveLayouts.I32).readNative((this.current.asMutPtr()).rawAddress)
+    public override fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
+        val current = (PrimitiveLayouts.USIZE).readNative((this.current.asMutPtr()).rawAddress)
         val bytes = this.bytes[current]
         run {
-            val dstTmp1 = dest
             val srcTmp1 = bytes
-            for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+            check(srcTmp1.size == dest.size) { "source slice length (${srcTmp1.size}) does not match destination slice length (${dest.size})" }
+            for (idxTmp1 in srcTmp1.indices) dest[idxTmp1] = srcTmp1[idxTmp1]
         }
         // Remember that we returned this slice and prepare to return
         // the next one, if any.
         (this.current.asMutPtr()).let { targetPtr ->
-            val targetLayout = PrimitiveLayouts.I32
+            val targetLayout = PrimitiveLayouts.USIZE
             var currentValue = targetLayout.readNative(targetPtr.rawAddress)
-            currentValue += (1)
+            currentValue += (1u.toUsize())
             targetLayout.writeNative(targetPtr.rawAddress, currentValue)
         }
         return Result.Ok<Unit, Unspecified>(Unit)
@@ -634,13 +634,13 @@ public open class FixedSliceSequenceRandom internal constructor(
     public open fun drop() {
         // Ensure that `fill()` was called exactly the right number of
         // times.
-        check((PrimitiveLayouts.I32).readNative((this.current.asMutPtr()).rawAddress) == this.bytes.size)
+        check((PrimitiveLayouts.USIZE).readNative((this.current.asMutPtr()).rawAddress) == this.bytes.size.toUsize())
     }
 
     public companion object {
         public operator fun invoke(
             bytes: List<List<UByte>>,
-            current: AddressableLocal<Int>,
+            current: AddressableLocal<Usize>,
         ): FixedSliceSequenceRandom =
             FixedSliceSequenceRandom(
                 bytes = bytes,

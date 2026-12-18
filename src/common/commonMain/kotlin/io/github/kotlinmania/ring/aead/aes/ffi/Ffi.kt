@@ -11,10 +11,13 @@ import io.github.kotlinmania.ring.aead.aes.incrementByLessSafe
 import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CUint
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUint
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
-import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
@@ -27,12 +30,14 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU32
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroUInt
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // SAFETY:
 //   * The caller must ensure that `$ key` was initialized with the
@@ -57,7 +62,7 @@ public fun interface Ctr32EncryptBlocksFCallback {
  */
 public open class Counter internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout(),
+    public val fieldLayout: TypeLayout<UByteArray> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex()),
 ) {
     public var field0: UByteArray
         get() = value
@@ -71,16 +76,16 @@ public open class Counter internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    internal constructor(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<Counter> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Counter(ptr, layout) }, { it.value })
 
     public companion object {
-        public operator fun invoke(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Counter = Counter(value, fieldLayout)
+        public operator fun invoke(value: UByteArray, fieldLayout: TypeLayout<UByteArray> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())): Counter = Counter(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = NativeHandleTypeLayout()): Counter = Counter(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UByteArray> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())): Counter = Counter(fieldStorage, fieldLayout)
 
-        public fun typeLayout(): TypeLayout<Counter> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN), { ptr, layout -> Counter(ptr, layout) }, { it.value })
+        public fun typeLayout(): TypeLayout<Counter> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex()), { ptr, layout -> Counter(ptr, layout) }, { it.value })
     }
 }
 
@@ -89,10 +94,10 @@ public open class AesKey(
     public var rdKey: UIntArray,
     public var rounds: CUint,
 ) {
-    public open fun clone(): AesKey = AesKey(rdKey, rounds)
+    public open fun clone(): AesKey = AesKey(rdKey.copyOf(), rounds)
 
     public open fun encryptBlock(f: EncryptBlockFCallback, a: Block): Block {
-        val result = MaybeUninit.uninit(NativeHandleTypeLayout<Block>())
+        val result = MaybeUninit.uninit(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex()))
         return run {
             f(a, result.asMutPtr(), this)
             result.assumeInit()
@@ -114,8 +119,8 @@ public open class AesKey(
      */
     public open fun ctr32EncryptBlocks(f: Ctr32EncryptBlocksFCallback, inOut: Overlapping, ctr: Counter) {
         inOut.withInputOutputLen(
-            closure@{ input, output, len ->
-                check(len % BLOCK_LEN == 0)
+            closure@{ input: ConstPtr, output: MutPtr, len: Usize ->
+                check(len % BLOCK_LEN == 0u.toUsize())
                 val blocks1 =
                     when (val matchVal = NonZeroUsize.new(len / BLOCK_LEN)) {
                         null -> {
@@ -128,7 +133,12 @@ public open class AesKey(
                     }
                 val input1: ConstPtr = input.cast()
                 val output1: MutPtr = output.cast()
-                val blocksU32: NonZeroU32 = blocks1.tryInto().unwrap()
+                val blocksU32: NonZeroU32 =
+                    UInt
+                        .tryFrom(blocks1.get())
+                        .andThen(::tryFromNonZeroUInt)
+                        .map { NonZeroU32.newUnchecked(it.get()) }
+                        .unwrap()
                 // SAFETY:
                 // * `input` points to `blocks` blocks.
                 // * `output` points to space for `blocks` blocks to be written.
@@ -152,51 +162,50 @@ public open class AesKey(
                     name = "AesKey",
                     fields =
                         listOf(
-                            FieldSpec("rdKey", ((4 * (MAX_ROUNDS + 1)).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
+                            FieldSpec("rdKey", ((4u.toUsize() * (MAX_ROUNDS + 1u)).toLong() * (PrimitiveLayouts.U32).strideBytes), 4L),
                             FieldSpec("rounds", 4L, 4L),
                         ),
                     repr = ReprKind.C,
                 ),
                 { addr ->
                     AesKey(
-                        (PrimitiveArrayLayouts.uIntArray(4 * (MAX_ROUNDS + 1))).readNative(addr),
-                        (PrimitiveLayouts.U32).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("rounds")),
+                        (PrimitiveArrayLayouts.uIntArray((4u.toUsize() * (MAX_ROUNDS + 1u)).toIndex())).readNative(addr),
+                        (PrimitiveLayouts.C_UINT).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("rounds")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uIntArray(4 * (MAX_ROUNDS + 1))).writeNative(addr, value.rdKey)
-                    (PrimitiveLayouts.U32).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("rounds"), value.rounds)
+                    (PrimitiveArrayLayouts.uIntArray((4u.toUsize() * (MAX_ROUNDS + 1u)).toIndex())).writeNative(addr, value.rdKey)
+                    (PrimitiveLayouts.C_UINT).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("rounds"), value.rounds)
                 },
             )
 
         public fun typeLayout(): StructTypeLayout<AesKey> = TYPE_LAYOUT
 
-        public fun new(f: NewFCallback, bytes: KeyBytes): Result<AesKey, Unspecified> {
-            return withStackFrame { stackFrame ->
-                val localStorageL43C8 = stackFrame.alloc(NativeHandleTypeLayout<AesKey>(), AesKey(rdKey = UIntArray(4 * (MAX_ROUNDS + 1)) { 0u }, rounds = 0u))
+        public fun new(f: NewFCallback, bytes: KeyBytes): Result<AesKey, Unspecified> =
+            withStackFrame { stackFrame ->
+                val localStorageL43C8 = stackFrame.alloc(AesKey.TYPE_LAYOUT, AesKey(rdKey = UIntArray((4u.toUsize() * (MAX_ROUNDS + 1u)).toIndex()) { 0u }, rounds = 0u.toCUint()))
                 val (bytes3, keyBits) =
                     when (bytes) {
                         is KeyBytes.Aes128 -> {
                             val (bytes1) = bytes
-                            Pair(bytes1, BitLength.fromBits(128))
+                            Pair(bytes1.asList(), BitLength.fromBits(128.toCInt()))
                         }
                         is KeyBytes.Aes256 -> {
                             val (bytes2) = bytes
-                            Pair(bytes2, BitLength.fromBits(256))
+                            Pair(bytes2.asList(), BitLength.fromBits(256.toCInt()))
                         }
                     }
                 // Unusually, in this case zero means success and non-zero means failure.
-                return if (0 == f(bytes3.asPtr(), keyBits, localStorageL43C8.asMutPtr())) {
-                    check(localStorageL43C8.read().rounds != 0u)
+                if (0.toCInt() == f(bytes3.asPtr(), keyBits, localStorageL43C8.asMutPtr())) {
+                    check(localStorageL43C8.read().rounds != 0u.toCUint())
                     // Sanity check initialization.
                     Result.Ok<AesKey, Unspecified>(localStorageL43C8.read())
                 } else {
                     Result.Err<AesKey, Unspecified>(Unspecified())
                 }
             }
-        }
     }
 }
 
 // Keep this in sync with `AES_MAXNR` in aes.h.
-public val MAX_ROUNDS: Int = 14
+public val MAX_ROUNDS: Usize = 14u.toUsize()

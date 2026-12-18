@@ -3,7 +3,6 @@
 
 package io.github.kotlinmania.ring.rsa.padding.pss
 
-import io.github.kotlinmania.ring.Sealed
 import io.github.kotlinmania.ring.bb.xorAssignAtStart
 import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.bits.asUsizeBytesRoundedUp
@@ -22,6 +21,7 @@ import io.github.kotlinmania.ring.rsa.padding.Padding
 import io.github.kotlinmania.ring.rsa.padding.RsaEncoding
 import io.github.kotlinmania.ring.rsa.padding.Verification
 import io.github.kotlinmania.ring.rsa.padding.mgf1
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
@@ -29,7 +29,11 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.reader.Reader
 
 // Note: Until we implement cargo-semver-checks
@@ -44,17 +48,16 @@ import io.github.kotlinmania.untrusted.reader.Reader
  */
 public open class Pss(
     internal var digestAlg: Algorithm,
-) : Sealed,
-    Padding,
+) : Padding,
     RsaEncoding,
     Verification {
-    override fun toString(): String = "Pss(digestAlg=$digestAlg)"
+    override fun toString(): String = "PSS { digest_alg: $digestAlg }"
 
     public override fun digestAlg(): Algorithm = this.digestAlg
 
     // Implement padding procedure per EMSA-PSS,
     // https://tools.ietf.org/html/rfc3447#section-9.1.
-    public override fun encode(mHash: Digest, mOut: MutableList<UByte>, modBits: BitLength<Int>, rng: SecureRandom): Result<Unit, Unspecified> {
+    public override fun encode(mHash: Digest, mOut: MutableList<UByte>, modBits: BitLength<Usize>, rng: SecureRandom): Result<Unit, Unspecified> {
         val metrics =
             when (val tryResult = PSSMetrics.new(this.digestAlg, modBits)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -73,15 +76,15 @@ public open class Pss(
             } else {
                 mOut
             }
-        check(em.size == metrics.emLen)
+        check(em.size.toUsize() == metrics.emLen)
         // Steps 1 and 2 are done by the caller to produce `mHash`.
         // Step 3 is done by `PSSMetrics.new()` above.
         val (db, digestTerminator) = em.splitAtMut(metrics.dbLen)
-        val separatorPos = db.size - 1 - metrics.sLen
+        val separatorPos = db.size.toUsize() - 1u - metrics.sLen
         // Step 4.
         val salt1: List<UByte> =
             run {
-                val salt = db.subList((separatorPos + 1), db.size)
+                val salt = db.subList((separatorPos + 1u).toIndex(), db.size)
                 when (val tryResult = rng.fill(salt)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
@@ -92,7 +95,7 @@ public open class Pss(
         // Steps 5 and 6.
         val h = pssDigest(this.digestAlg, mHash, salt1)
         // Step 7.
-        ((db).subList(0, separatorPos)).fill(0)
+        ((db).subList(0, separatorPos.toIndex())).fill(0u.toUByte())
         // ps
         // Step 8.
         db[separatorPos] = 0x01u.toUByte()
@@ -102,9 +105,11 @@ public open class Pss(
         db[0] = db[0] and metrics.topByteMask
         // Step 12.
         run {
-            val dstTmp0 = digestTerminator
+            val copyLen0 = digestTerminator.size
+            val copyEnd0 = metrics.hLen.toIndex()
             val srcTmp0 = h.asRef()
-            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+            check(0 in 0..copyEnd0 && copyEnd0 <= copyLen0 && srcTmp0.size == copyEnd0 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${copyEnd0 - 0})" }
+            for (idxTmp0 in srcTmp0.indices) digestTerminator[idxTmp0] = srcTmp0[idxTmp0]
         }
         digestTerminator[metrics.hLen] = 0xbcu.toUByte()
         return Result.Ok<Unit, Unspecified>(Unit)
@@ -112,7 +117,7 @@ public open class Pss(
 
     // RSASSA-PSS-VERIFY from https://tools.ietf.org/html/rfc3447#section-8.1.2
     // where steps 1, 2(a), and 2(b) have been done for us.
-    public override fun verify(mHash: Digest, m: Reader, modBits: BitLength<Int>): Result<Unit, Unspecified> {
+    public override fun verify(mHash: Digest, m: Reader, modBits: BitLength<Usize>): Result<Unit, Unspecified> {
         val metrics =
             when (val tryResult = PSSMetrics.new(this.digestAlg, modBits)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -161,9 +166,9 @@ public open class Pss(
             return Result.Err<Unit, Unspecified>(Unspecified())
         }
         // Step 7.
-        val db = UByteArray(PUBLIC_KEY_PUBLIC_MODULUS_MAX_LEN) { 0u.toUByte() }
-        val db1 = ((db).sliceArray(0 until metrics.dbLen))
-        mgf1(this.digestAlg, hHash.asSliceLessSafe(), db1.asList())
+        val db = UByteArray(PUBLIC_KEY_PUBLIC_MODULUS_MAX_LEN.toIndex()) { 0u.toUByte() }
+        val db1 = db.chunksExactMut((db.size + 1).toUsize()).intoRemainder().subList(0, metrics.dbLen.toIndex())
+        mgf1(this.digestAlg, hHash.asSliceLessSafe(), db1)
         when (
             val tryResult =
                 maskedDb.readAll(
@@ -173,18 +178,18 @@ public open class Pss(
                         val b =
                             when (val tryResult = maskedBytes.readByte()) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
+                                is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue()))
                             }
                         if (b and metrics.topByteMask.inv() != 0u.toUByte()) {
-                            return@closure1 Result.Err(Unspecified())
+                            return@closure1 Result.Err<Unit, Unspecified>(Unspecified())
                         }
                         db1[0] = db1[0] xor b
                         // Step 8.
-                        val dbRest = ((db1).sliceArray(1 until db1.size))
+                        val dbRest = db1.subList(1, db1.size)
                         val maskedBytes1 =
-                            when (val tryResult = maskedBytes.readBytes(dbRest.size)) {
+                            when (val tryResult = maskedBytes.readBytes(dbRest.size.toUsize())) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
+                                is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(fromUnspecified(tryResult.errValue()))
                             }
                         xorAssignAtStart(dbRest, maskedBytes1.asSliceLessSafe())
                         Result.Ok<Unit, Unspecified>(Unit)
@@ -198,16 +203,16 @@ public open class Pss(
         db1[0] = db1[0] and metrics.topByteMask
         // Step 10.
         val psLen = metrics.psLen
-        if (((db1).sliceArray(0 until psLen)).any({ db2 -> db2 != 0u.toUByte() })) {
+        if (((db1).subList(0, psLen.toIndex())).any({ db2 -> db2 != 0u.toUByte() })) {
             return Result.Err<Unit, Unspecified>(Unspecified())
         }
         if (db1[metrics.psLen] != 1u.toUByte()) {
             return Result.Err<Unit, Unspecified>(Unspecified())
         }
         // Step 11.
-        val salt = ((db1).sliceArray((db1.size - metrics.sLen) until db1.size))
+        val salt = ((db1).subList((db1.size.toUsize() - metrics.sLen).toIndex(), (db1).size))
         // Step 12 and 13.
-        val hPrime = pssDigest(this.digestAlg, mHash, salt.asList())
+        val hPrime = pssDigest(this.digestAlg, mHash, salt)
         // Step 14.
         if (hHash.asSliceLessSafe() != hPrime.asRef()) {
             return Result.Err<Unit, Unspecified>(Unspecified())
@@ -219,11 +224,11 @@ public open class Pss(
 }
 
 public open class PSSMetrics(
-    public var emLen: Int,
-    public var dbLen: Int,
-    public var psLen: Int,
-    public var sLen: Int,
-    public var hLen: Int,
+    public var emLen: Usize,
+    public var dbLen: Usize,
+    public var psLen: Usize,
+    public var sLen: Usize,
+    public var hLen: Usize,
     public var topByteMask: UByte,
 ) {
     public companion object {
@@ -233,47 +238,47 @@ public open class PSSMetrics(
                     name = "PSSMetrics",
                     fields =
                         listOf(
-                            FieldSpec("emLen", 4L, 4L),
-                            FieldSpec("dbLen", 4L, 4L),
-                            FieldSpec("psLen", 4L, 4L),
-                            FieldSpec("sLen", 4L, 4L),
-                            FieldSpec("hLen", 4L, 4L),
+                            FieldSpec("emLen", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
+                            FieldSpec("dbLen", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
+                            FieldSpec("psLen", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
+                            FieldSpec("sLen", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
+                            FieldSpec("hLen", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
                             FieldSpec("topByteMask", 1L, 1L),
                         ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
                     PSSMetrics(
-                        (PrimitiveLayouts.USIZE32).readNative(addr),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 4L),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 8L),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 12L),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 16L),
-                        (PrimitiveLayouts.U8).readNative(addr + 20L),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("emLen")),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("dbLen")),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("psLen")),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("sLen")),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("hLen")),
+                        (PrimitiveLayouts.U8).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("topByteMask")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveLayouts.USIZE32).writeNative(addr, value.emLen)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 4L, value.dbLen)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 8L, value.psLen)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 12L, value.sLen)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 16L, value.hLen)
-                    (PrimitiveLayouts.U8).writeNative(addr + 20L, value.topByteMask)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("emLen"), value.emLen)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("dbLen"), value.dbLen)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("psLen"), value.psLen)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("sLen"), value.sLen)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("hLen"), value.hLen)
+                    (PrimitiveLayouts.U8).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("topByteMask"), value.topByteMask)
                 },
             )
 
         public fun typeLayout(): StructTypeLayout<PSSMetrics> = TYPE_LAYOUT
 
-        public fun new(digestAlg: Algorithm, modBits: BitLength<Int>): Result<PSSMetrics, Unspecified> {
+        public fun new(digestAlg: Algorithm, modBits: BitLength<Usize>): Result<PSSMetrics, Unspecified> {
             val emBits =
                 when (val tryResult = modBits.trySub1()) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<PSSMetrics, Unspecified>(tryResult.errValue())
                 }
             val emLen = emBits.asUsizeBytesRoundedUp()
-            val leadingZeroBits = (8 * emLen) - emBits.asBits()
-            check(leadingZeroBits < 8)
-            val topByteMask = ((0xffu.toUByte()).toUInt() shr leadingZeroBits).toUByte()
+            val leadingZeroBits = (8u.toUsize() * emLen) - emBits.asBits()
+            check(leadingZeroBits < 8u)
+            val topByteMask = ((0xffu.toUByte()).toUInt() shr (leadingZeroBits.toInt())).toUByte()
             val hLen = digestAlg.outputLen()
             // We require the salt length to be equal to the digest length.
             val sLen = hLen
@@ -285,16 +290,16 @@ public open class PSSMetrics(
             // before the salt requires 1 bit and the 0xbc after the digest
             // requires 8 bits.
             val dbLen =
-                when (val tryResult = (emLen.checkedSub(1 + sLen)?.let { Result.Ok<Int, Unspecified>(it) } ?: Result.Err<Int, Unspecified>(Unspecified()))) {
+                when (val tryResult = (emLen.checkedSub(1u.toUsize() + sLen)?.let { Result.Ok<Usize, Unspecified>(it) } ?: Result.Err<Usize, Unspecified>(Unspecified()))) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<PSSMetrics, Unspecified>(tryResult.errValue())
                 }
             val psLen =
-                when (val tryResult = (dbLen.checkedSub(hLen + 1)?.let { Result.Ok<Int, Unspecified>(it) } ?: Result.Err<Int, Unspecified>(Unspecified()))) {
+                when (val tryResult = (dbLen.checkedSub(hLen + 1u)?.let { Result.Ok<Usize, Unspecified>(it) } ?: Result.Err<Usize, Unspecified>(Unspecified()))) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<PSSMetrics, Unspecified>(tryResult.errValue())
                 }
-            check(emBits.asBits() >= (8 * hLen) + (8 * sLen) + 9)
+            check(emBits.asBits() >= (8u.toUsize() * hLen) + (8u.toUsize() * sLen) + 9u)
             return Result.Ok<PSSMetrics, Unspecified>(PSSMetrics(emLen = emLen, dbLen = dbLen, psLen = psLen, sLen = sLen, hLen = hLen, topByteMask = topByteMask))
         }
     }

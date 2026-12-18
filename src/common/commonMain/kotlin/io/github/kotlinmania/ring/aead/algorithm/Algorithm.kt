@@ -22,12 +22,17 @@ import io.github.kotlinmania.ring.bb.verifySlicesAreEqual
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.error.erase
 import io.github.kotlinmania.ring.error.inputtoolong.InputTooLongError
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.hkdf.KeyType
-import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.array.TryFromSliceError
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun interface AlgorithmInitCallback {
     public operator fun invoke(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified>
@@ -38,7 +43,7 @@ public fun interface AlgorithmSealCallback {
 }
 
 public fun interface AlgorithmOpenCallback {
-    public operator fun invoke(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, src: RangeFrom<Int>, cpuFeatures: Features): Result<Tag, Unspecified>
+    public operator fun invoke(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, src: RangeFrom<Usize>, cpuFeatures: Features): Result<Tag, Unspecified>
 }
 
 /**
@@ -48,31 +53,31 @@ public open class Algorithm(
     public var init: AlgorithmInitCallback,
     internal var seal: AlgorithmSealCallback,
     public var open: AlgorithmOpenCallback,
-    internal var keyLen: Int,
+    internal var keyLen: Usize,
     public var id: AlgorithmID,
 ) : KeyType {
-    public override fun len(): Int = this.keyLen()
+    public override fun len(): Usize = this.keyLen()
 
     /**
      * The length of the key.
      */
-    public open fun keyLen(): Int = this.keyLen
+    public open fun keyLen(): Usize = this.keyLen
 
     /**
      * The length of a tag.
      *
      * See also `MAX_TAG_LEN`.
      */
-    public open fun tagLen(): Int = TAG_LEN
+    public open fun tagLen(): Usize = TAG_LEN
 
     /**
      * The length of the nonces.
      */
-    public open fun nonceLen(): Int = NONCE_LEN
+    public open fun nonceLen(): Usize = NONCE_LEN
 
     public open fun newKey(keyBytes: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> = (this.init)(keyBytes, cpuFeatures)
 
-    public open fun openWithin(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, receivedTag: Tag, inOut: MutableList<UByte>, src: RangeFrom<Int>, cpuFeatures: Features): Result<MutableList<UByte>, Unspecified> {
+    public open fun openWithin(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, receivedTag: Tag, inOut: MutableList<UByte>, src: RangeFrom<Usize>, cpuFeatures: Features): Result<MutableList<UByte>, Unspecified> {
         val ciphertextLen =
             (
                 when (
@@ -80,32 +85,32 @@ public open class Algorithm(
                         run {
                             val rRecv = inOut
                             val rStart = src.clone().start
-                            if (rStart in 0..rRecv.size) rRecv.subList(rStart, rRecv.size) else null
+                            if (rStart <= rRecv.size.toUsize()) rRecv.subList(rStart.toIndex(), rRecv.size) else null
                         }?.let { Result.Ok<List<UByte>, Unspecified>(it) } ?: Result.Err<List<UByte>, Unspecified>(Unspecified())
                     )
                 ) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
                 }
-            ).size
+            ).size.toUsize()
         val tupleStructVal =
             when (val tryResult = (this.open)(key, nonce, aad, inOut, src, cpuFeatures)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
             }
         val calculatedTag = tupleStructVal.value
-        if (verifySlicesAreEqual(calculatedTag.asRef(), receivedTag.asRef()).isErr()) {
+        if (verifySlicesAreEqual(calculatedTag.asList(), receivedTag.asRef()).isErr()) {
             // Zero out the plaintext so that it isn't accidentally leaked or used
             // after verification fails. It would be safest if we could check the
             // tag before decrypting, but some `open` implementations interleave
             // authentication with decryption for performance.
-            for (idx in ((inOut).subList(0, ciphertextLen)).indices) {
-                ((inOut).subList(0, ciphertextLen))[idx] = 0u.toUByte()
+            for (idx in ((inOut).subList(0, ciphertextLen.toIndex())).indices) {
+                ((inOut).subList(0, ciphertextLen.toIndex()))[idx] = 0u.toUByte()
             }
             return Result.Err<MutableList<UByte>, Unspecified>(Unspecified())
         }
         // `ciphertextLen` is also the plaintext length.
-        return Result.Ok<MutableList<UByte>, Unspecified>(inOut.subList(0, ciphertextLen))
+        return Result.Ok<MutableList<UByte>, Unspecified>(inOut.subList(0, ciphertextLen.toIndex()))
     }
 
     public open fun seal(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, cpuFeatures: Features): Result<Tag, Unspecified> = (this.seal)(key, nonce, aad, inOut, cpuFeatures)
@@ -158,6 +163,17 @@ public sealed class AlgorithmID {
     public fun toLong(): Long = kmDiscriminant().toLong()
 
     public fun toULong(): ULong = kmDiscriminant().toULong()
+
+    public fun toIsize(): Isize = kmDiscriminant().toIsize()
+
+    public fun toUsize(): Usize = kmDiscriminant().toUsize()
+
+    final override fun toString(): String =
+        when (this) {
+            Aes128Gcm -> "AES_128_GCM"
+            Aes256Gcm -> "AES_256_GCM"
+            Chacha20Poly1305 -> "CHACHA20_POLY1305"
+        }
 }
 
 /**
@@ -172,7 +188,13 @@ public val AES_256_GCM: Algorithm = Algorithm(keyLen = AES_256_KEY_LEN, init = :
 
 internal fun aesGcmInit128(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
     val key1 =
-        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+        when (
+            val tryResult =
+                run {
+                    val slice = key
+                    if (slice.size == 16) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                }.mapErr({ Unspecified() })
+        ) {
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
         }
@@ -188,7 +210,13 @@ internal fun aesGcmInit128(key: List<UByte>, cpuFeatures: Features): Result<KeyI
 
 internal fun aesGcmInit256(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
     val key1 =
-        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+        when (
+            val tryResult =
+                run {
+                    val slice = key
+                    if (slice.size == 32) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                }.mapErr({ Unspecified() })
+        ) {
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
         }
@@ -214,7 +242,7 @@ internal fun aesGcmSeal(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOu
     return seal(key2, nonce, aad, inOut)
 }
 
-public fun aesGcmOpen(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, src: RangeFrom<Int>, cpuFeatures: Features): Result<Tag, Unspecified> {
+public fun aesGcmOpen(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, src: RangeFrom<Usize>, cpuFeatures: Features): Result<Tag, Unspecified> {
     val key2 =
         when (key) {
             is KeyInner.AesGcm -> {
@@ -240,9 +268,15 @@ public val CHACHA20_POLY1305: Algorithm = Algorithm(keyLen = KEY_LEN, init = ::c
  */
 internal fun chacha20Poly1305Init(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
     val key1: UByteArray =
-        when (val tryResult = key.tryInto()) {
+        when (
+            val tryResult =
+                run {
+                    val slice = key
+                    if (slice.size == KEY_LEN.toIndex()) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                }
+        ) {
             is Result.Ok<*, *> -> tryResult.okValue()
-            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(fromUnspecified(tryResult.errValue()))
         }
     return Result.Ok<KeyInner, Unspecified>(
         KeyInner.ChaCha20Poly1305(
@@ -263,10 +297,10 @@ internal fun chacha20Poly1305Seal(key: KeyInner, nonce: Nonce, aad: Aad<List<UBy
         }
     return io.github.kotlinmania.ring.aead.chacha20poly1305
         .seal(key2, nonce, aad, inOut, cpuFeatures)
-        .mapErr({ erase<InputTooLongError<Int>>(it) })
+        .mapErr({ erase<InputTooLongError<Usize>>(it) })
 }
 
-internal fun chacha20Poly1305Open(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, src: RangeFrom<Int>, cpuFeatures: Features): Result<Tag, Unspecified> {
+internal fun chacha20Poly1305Open(key: KeyInner, nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, src: RangeFrom<Usize>, cpuFeatures: Features): Result<Tag, Unspecified> {
     val key2 =
         when (key) {
             is KeyInner.ChaCha20Poly1305 -> {
@@ -282,5 +316,5 @@ internal fun chacha20Poly1305Open(key: KeyInner, nonce: Nonce, aad: Aad<List<UBy
         }
     return io.github.kotlinmania.ring.aead.chacha20poly1305
         .open(key2, nonce, aad, inOut1, cpuFeatures)
-        .mapErr({ erase<InputTooLongError<Int>>(it) })
+        .mapErr({ erase<InputTooLongError<Usize>>(it) })
 }

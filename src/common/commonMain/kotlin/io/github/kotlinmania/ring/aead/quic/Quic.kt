@@ -10,13 +10,18 @@ import io.github.kotlinmania.ring.aead.aes.KeyBytes
 import io.github.kotlinmania.ring.aead.chacha.KEY_LEN
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.hkdf.KeyType
 import io.github.kotlinmania.ring.hkdf.Okm
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.array.TryFromSliceError
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // QUIC Header Protection.
 //
@@ -44,9 +49,15 @@ public open class HeaderProtectionKey(
      */
     public open fun newMask(sample: List<UByte>): Result<UByteArray, Unspecified> {
         val sample1 =
-            when (val tryResult = UByteArray.tryFrom(sample)) {
+            when (
+                val tryResult =
+                    run {
+                        val slice = sample
+                        if (slice.size == SAMPLE_LEN.toIndex()) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                    }
+            ) {
                 is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<UByteArray, Unspecified>(tryResult.errValue())
+                is Result.Err<*, *> -> return Result.Err<UByteArray, Unspecified>(fromUnspecified(tryResult.errValue()))
             }
         val out = (this.algorithm.newMask)(this.inner, sample1)
         return Result.Ok<UByteArray, Unspecified>(out)
@@ -59,9 +70,9 @@ public open class HeaderProtectionKey(
 
     public companion object {
         public fun from(okm: Okm<Algorithm>): HeaderProtectionKey {
-            val keyBytes = MutableList(MAX_KEY_LEN) { 0u.toUByte() }
+            val keyBytes = UByteArray(MAX_KEY_LEN.toIndex()) { 0u.toUByte() }
             val algorithm = okm.len()
-            val keyBytes1 = keyBytes.subList(0, algorithm.keyLen())
+            val keyBytes1 = keyBytes.chunksExactMut((keyBytes.size + 1).toUsize()).intoRemainder().subList(0, algorithm.keyLen().toIndex())
             okm.fill(keyBytes1).unwrap()
             return HeaderProtectionKey.new(algorithm, keyBytes1).unwrap()
         }
@@ -95,7 +106,7 @@ public sealed class KeyInner {
     ) : KeyInner()
 }
 
-public val SAMPLE_LEN: Int = TAG_LEN
+public val SAMPLE_LEN: Usize = TAG_LEN
 
 /**
  * QUIC sample for new key masks
@@ -108,20 +119,20 @@ public typealias Sample = UByteArray
 public open class Algorithm(
     public var init: FnCallback,
     public var newMask: FnCallback1,
-    internal var keyLen: Int,
+    internal var keyLen: Usize,
     public var id: AlgorithmID,
 ) : KeyType {
-    public override fun len(): Int = this.keyLen()
+    public override fun len(): Usize = this.keyLen()
 
     /**
      * The length of the key.
      */
-    public open fun keyLen(): Int = this.keyLen
+    public open fun keyLen(): Usize = this.keyLen
 
     /**
      * The required sample length.
      */
-    public open fun sampleLen(): Int = SAMPLE_LEN
+    public open fun sampleLen(): Usize = SAMPLE_LEN
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
@@ -171,21 +182,38 @@ public sealed class AlgorithmID {
     public fun toLong(): Long = kmDiscriminant().toLong()
 
     public fun toULong(): ULong = kmDiscriminant().toULong()
+
+    public fun toIsize(): Isize = kmDiscriminant().toIsize()
+
+    public fun toUsize(): Usize = kmDiscriminant().toUsize()
+
+    final override fun toString(): String =
+        when (this) {
+            Aes128 -> "AES_128"
+            Aes256 -> "AES_256"
+            Chacha20 -> "CHACHA20"
+        }
 }
 
 /**
  * AES-128.
  */
-public val AES_128: Algorithm = Algorithm(keyLen = 16, init = ::aesInit128, newMask = ::aesNewMask, id = AlgorithmID.Aes128)
+public val AES_128: Algorithm = Algorithm(keyLen = 16u.toUsize(), init = ::aesInit128, newMask = ::aesNewMask, id = AlgorithmID.Aes128)
 
 /**
  * AES-256.
  */
-public val AES_256: Algorithm = Algorithm(keyLen = 32, init = ::aesInit256, newMask = ::aesNewMask, id = AlgorithmID.Aes256)
+public val AES_256: Algorithm = Algorithm(keyLen = 32u.toUsize(), init = ::aesInit256, newMask = ::aesNewMask, id = AlgorithmID.Aes256)
 
 internal fun aesInit128(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
     val key1 =
-        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+        when (
+            val tryResult =
+                run {
+                    val slice = key
+                    if (slice.size == 16) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                }.mapErr({ Unspecified() })
+        ) {
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
         }
@@ -199,7 +227,13 @@ internal fun aesInit128(key: List<UByte>, cpuFeatures: Features): Result<KeyInne
 
 internal fun aesInit256(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
     val key1 =
-        when (val tryResult = key.tryInto().mapErr({ Unspecified() })) {
+        when (
+            val tryResult =
+                run {
+                    val slice = key
+                    if (slice.size == 32) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                }.mapErr({ Unspecified() })
+        ) {
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
         }
@@ -230,9 +264,15 @@ public val CHACHA20: Algorithm = Algorithm(keyLen = KEY_LEN, init = ::chacha20In
 
 internal fun chacha20Init(key: List<UByte>, cpuFeatures: Features): Result<KeyInner, Unspecified> {
     val chacha20Key: UByteArray =
-        when (val tryResult = key.tryInto()) {
+        when (
+            val tryResult =
+                run {
+                    val slice = key
+                    if (slice.size == KEY_LEN.toIndex()) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                }
+        ) {
             is Result.Ok<*, *> -> tryResult.okValue()
-            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(tryResult.errValue())
+            is Result.Err<*, *> -> return Result.Err<KeyInner, Unspecified>(fromUnspecified(tryResult.errValue()))
         }
     return Result.Ok<KeyInner, Unspecified>(
         KeyInner.ChaCha20(

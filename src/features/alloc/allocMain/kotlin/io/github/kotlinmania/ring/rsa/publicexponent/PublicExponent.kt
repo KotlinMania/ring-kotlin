@@ -1,15 +1,21 @@
 // port-lint: source rsa/public_exponent.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.ring.rsa.publicexponent
 
 import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
+import io.github.kotlinmania.ring.error.keyrejected.tooLarge
+import io.github.kotlinmania.ring.error.keyrejected.tooSmall
 import io.github.kotlinmania.ring.polyfill.arrayflatmap.ArrayFlatMap
 import io.github.kotlinmania.ring.polyfill.leadingzerosskipped.LeadingZerosStripped
+import io.github.kotlinmania.ring.polyfill.leadingzerosskipped.new
 import io.github.kotlinmania.ring.polyfill.unwrapconst.unwrapConst
-import io.github.kotlinmania.rustlang.core.convert.num.from
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU64
+import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.slice.iter
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 
 /**
@@ -31,9 +37,9 @@ public open class PublicExponent(
      *
      * There are no leading zeros.
      */
-    public open fun beBytes(): Iterator<UByte> {
+    public open fun beBytes(): ExactSizeIterator<*, UByte> {
         // The `unwrap()` won't fail as `self.0` is only a few bytes long.
-        val bytes = ArrayFlatMap.new(listOf(this.value.get()), ULong::toBeBytes)!!
+        val bytes = (ArrayFlatMap.new<UByte, _, _>(listOf(this.value.get()).iter(), { value: ULong -> ubyteArrayOf((value shr 56).toUByte(), (value shr 48).toUByte(), (value shr 40).toUByte(), (value shr 32).toUByte(), (value shr 24).toUByte(), (value shr 16).toUByte(), (value shr 8).toUByte(), value.toUByte()).asList() }, 8u.toUsize()))!!
         return LeadingZerosStripped.new(bytes)
     }
 
@@ -63,7 +69,7 @@ public open class PublicExponent(
         public fun fromBeBytes(input: Input, minValue: PublicExponent): Result<PublicExponent, KeyRejected> {
             // See `PublicKey.fromModulusAndExponent` for background on the step
             // numbering.
-            if (input.len() > 5) {
+            if (input.len() > 5u) {
                 return Result.Err<PublicExponent, KeyRejected>(KeyRejected.tooLarge())
             }
             val value =
@@ -71,20 +77,20 @@ public open class PublicExponent(
                     val tryResult =
                         input.readAll(
                             KeyRejected.invalidEncoding(),
-                            closure@{ input1 ->
+                            closure@fun(input1): Result<ULong, KeyRejected> {
                                 // The exponent can't be zero and it can't be prefixed with
                                 // zero-valued bytes.
-                                if (input1.peek(0)) {
-                                    return@closure Result.Err(KeyRejected.invalidEncoding())
+                                if (input1.peek(0u.toUByte())) {
+                                    return@closure Result.Err<ULong, KeyRejected>(KeyRejected.invalidEncoding())
                                 }
                                 var value = 0uL
                                 while (true) {
                                     val byte =
                                         when (val tryResult = input1.readByte().mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
                                             is Result.Ok<*, *> -> tryResult.okValue()
-                                            is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                            is Result.Err<*, *> -> return@closure Result.Err<ULong, KeyRejected>(tryResult.errValue())
                                         }
-                                    value = (value shl 8) or ULong.from(byte)
+                                    value = (value shl 8) or byte.toULong()
                                     if (input1.atEnd()) {
                                         return@closure Result.Ok<ULong, KeyRejected>(value)
                                     }
@@ -101,7 +107,7 @@ public open class PublicExponent(
             // verification, for compatibility. Only small public exponents are
             // supported.
             val value1 =
-                when (val tryResult = NonZeroU64.new(value).okOrElse(KeyRejected::tooSmall)) {
+                when (val tryResult = (NonZeroU64.new(value)?.let { Result.Ok<NonZeroU64, KeyRejected>(it) } ?: Result.Err<NonZeroU64, KeyRejected>(KeyRejected.tooSmall()))) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<PublicExponent, KeyRejected>(tryResult.errValue())
                 }
@@ -112,7 +118,7 @@ public open class PublicExponent(
                 return Result.Err<PublicExponent, KeyRejected>(KeyRejected.tooLarge())
             }
             // Step 3 / Step c.
-            if (value1.get() and 1 != 1) {
+            if (value1.get() and 1uL != 1uL) {
                 return Result.Err<PublicExponent, KeyRejected>(KeyRejected.invalidComponent())
             }
             return Result.Ok<PublicExponent, KeyRejected>(PublicExponent(value1))

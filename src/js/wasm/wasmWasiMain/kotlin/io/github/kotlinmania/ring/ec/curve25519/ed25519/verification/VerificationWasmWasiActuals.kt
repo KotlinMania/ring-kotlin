@@ -5,11 +5,12 @@ package io.github.kotlinmania.ring.ec.curve25519.ed25519.verification
 import io.github.kotlinmania.ring.ec.curve25519.ops.ExtPoint
 import io.github.kotlinmania.ring.ec.curve25519.ops.Point
 import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringEcCurve25519Ed25519VerificationX25519GeDoubleScalarmultVartime")
 private external fun wasiRingEcCurve25519Ed25519VerificationX25519GeDoubleScalarmultVartime(p0: Int, p1: Int, p2: Int, p3: Int)
 
@@ -41,7 +42,7 @@ public actual fun x25519GeDoubleScalarmultVartime(r: Point, aCoeff: Scalar, a: E
         aLayout.writeNative(aAddr, a)
         bCoeffAddr = kmAlloc(bCoeffSize, bCoeffAlign)
         bCoeffLayout.writeNative(bCoeffAddr, bCoeffValue)
-        wasiRingEcCurve25519Ed25519VerificationX25519GeDoubleScalarmultVartime(rAddr.toInt(), aCoeffAddr.toInt(), aAddr.toInt(), bCoeffAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519Ed25519VerificationX25519GeDoubleScalarmultVartime(rAddr.toInt(), aCoeffAddr.toInt(), aAddr.toInt(), bCoeffAddr.toInt()) }
         val rAfter = rLayout.readNative(rAddr)
         r.x = rAfter.x
         r.y = rAfter.y

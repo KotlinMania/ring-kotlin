@@ -7,10 +7,10 @@ import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.debug.HexStr
 import io.github.kotlinmania.ring.ec.SCALAR_MAX_BYTES
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -18,7 +18,9 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.ring.signature.fmt as fmtOfInstance
 
 // Public key signatures: signing and verification.
 //
@@ -209,6 +211,14 @@ import io.github.kotlinmania.untrusted.input.Input
 //     public data object BadPrivateKey : MyError()
 //     public data object Oom : MyError()
 //     public data object BadSignature : MyError()
+//
+//     final override fun toString(): String =
+//         when (this) {
+//             is IO -> "IO($value)"
+//             BadPrivateKey -> "BadPrivateKey"
+//             Oom -> "OOM"
+//             BadSignature -> "BadSignature"
+//         }
 // }
 // fun readFile(path: Path): Result<Vec<UByte, Global>, MyError> {
 //     var file = when (val tryResult = File.open(path).mapErr({ e -> MyError.IO(e) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Vec<UByte, Global>, MyError>(tryResult.errValue()) }
@@ -225,7 +235,7 @@ import io.github.kotlinmania.untrusted.input.Input
 //     val privateKeyDer = when (val tryResult = readFile(privateKeyPath)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, MyError>(tryResult.errValue()) }
 //     val keyPair = when (val tryResult = KeyPair.fromDer(privateKeyDer).mapErr({ MyError.BadPrivateKey })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, MyError>(tryResult.errValue()) }
 //     val rng = SystemRandom.new()
-//     val signature = Vec.fromElem(0, (keyPair.public().modulusLen()).toInt())
+//     val signature = Vec.fromElem(0, keyPair.public().modulusLen())
 //     when (val tryResult = keyPair.sign(RSA_PKCS1_SHA256, rng, MESSAGE, signature).mapErr({ MyError.Oom })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, MyError>(tryResult.errValue()) }
 //     // Verify the signature.
 //     val publicKey = UnparsedPublicKey.new(RSA_PKCS1_2048_8192_SHA256, when (val tryResult = readFile(publicKeyPath)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, MyError>(tryResult.errValue()) })
@@ -239,11 +249,11 @@ import io.github.kotlinmania.untrusted.input.Input
  */
 public open class Signature(
     public var value: UByteArray,
-    public var len: Int,
+    public var len: Usize,
 ) : AsRef<List<UByte>> {
-    public open fun clone(): Signature = Signature(value, len)
+    public open fun clone(): Signature = Signature(value.copyOf(), len)
 
-    public override fun asRef(): List<UByte> = ((this.value).sliceArray(0 until this.len)).asList()
+    public override fun asRef(): List<UByte> = ((this.value).sliceArray(0 until this.len.toIndex())).asList()
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Signature> =
@@ -253,27 +263,27 @@ public open class Signature(
                     fields =
                         listOf(
                             FieldSpec("value", ((MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                            FieldSpec("len", 4L, 4L),
+                            FieldSpec("len", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
                         ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
                     Signature(
-                        (PrimitiveArrayLayouts.uByteArray(MAX_LEN)).readNative(addr),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len")),
+                        (PrimitiveArrayLayouts.uByteArray(MAX_LEN.toIndex())).readNative(addr),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uByteArray(MAX_LEN)).writeNative(addr, value.value)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len"), value.len)
+                    (PrimitiveArrayLayouts.uByteArray(MAX_LEN.toIndex())).writeNative(addr, value.value)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len"), value.len)
                 },
             )
 
         public fun typeLayout(): StructTypeLayout<Signature> = TYPE_LAYOUT
 
         // Panics if `value` is too long.
-        public fun new(fill: (UByteArray) -> Int): Signature {
-            val r = Signature(value = UByteArray(MAX_LEN) { 0u.toUByte() }, len = 0)
+        public fun new(fill: (UByteArray) -> Usize): Signature {
+            val r = Signature(value = UByteArray(MAX_LEN.toIndex()) { 0u.toUByte() }, len = 0u.toUsize())
             r.len = fill(r.value)
             return r
         }
@@ -296,7 +306,7 @@ public interface KeyPair<out PublicKey> {
  * will have a tag, a one-byte length, and a one-byte “I'm not negative”
  * prefix, and the outer sequence will have a two-byte length.
  */
-public val MAX_LEN: Int = 1 + 2 + (2 * (1 + 1 + 1 + SCALAR_MAX_BYTES))
+public val MAX_LEN: Usize = 1u.toUsize() + 2u.toUsize() + (2u.toUsize() * (1u.toUsize() + 1u.toUsize() + 1u.toUsize() + SCALAR_MAX_BYTES))
 
 /**
  * A signature verification algorithm.
@@ -318,6 +328,9 @@ public open class UnparsedPublicKey<B>(
 ) {
     public open fun clone(): UnparsedPublicKey<B> = UnparsedPublicKey(algorithm, bytes)
 
+    @Suppress("UNCHECKED_CAST")
+    override fun toString(): String = StringBuilder().also { (this as UnparsedPublicKey<List<UByte>>).fmtOfInstance(it) }.toString()
+
     public companion object {
         /**
          * Construct a new `UnparsedPublicKey`.
@@ -330,11 +343,11 @@ public open class UnparsedPublicKey<B>(
 
 public fun UnparsedPublicKey<List<UByte>>.asRef(): List<UByte> = this.bytes
 
-public fun <B> UnparsedPublicKey<B>.fmt(f: StringBuilder): Result<Unit, Error> where B : AsRef<List<UByte>> =
+public fun UnparsedPublicKey<List<UByte>>.fmt(f: StringBuilder): Result<Unit, Error> =
     run {
         DebugStruct(f, "UnparsedPublicKey")
             .field("algorithm", this.algorithm)
-            .field("bytes", HexStr(this.bytes.asRef()))
+            .field("bytes", HexStr(this.bytes))
             .finish()
         Result.Ok<Unit, Error>(Unit)
     }
@@ -345,7 +358,7 @@ public fun <B> UnparsedPublicKey<B>.fmt(f: StringBuilder): Result<Unit, Error> w
  *
  * See the [signature] module-level documentation for examples.
  */
-public fun <B> UnparsedPublicKey<B>.verify(message: List<UByte>, signature: List<UByte>): Result<Unit, Unspecified> where B : AsRef<List<UByte>> {
+public fun UnparsedPublicKey<List<UByte>>.verify(message: List<UByte>, signature: List<UByte>): Result<Unit, Unspecified> {
     features()
-    return this.algorithm.verify(Input.from(this.bytes.asRef()), Input.from(message), Input.from(signature))
+    return this.algorithm.verify(Input.from(this.bytes), Input.from(message), Input.from(signature))
 }

@@ -53,7 +53,7 @@ namespace {
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
-extern int32_t ring_core_0_17_14__CRYPTO_memcmp(void*, void*, uint64_t);
+extern int32_t ring_core_0_17_14__CRYPTO_memcmp(void*, void*, size_t);
 }
 
 static Napi::Value ringBbCryptoMemcmp_napi(const Napi::CallbackInfo& km_info) {

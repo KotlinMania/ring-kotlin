@@ -23,8 +23,8 @@ public open class Ref(
         }
 
     public open fun asPtr(): ConstPtr {
-        check(alignOf<UByte>(typeLayoutT = PrimitiveLayouts.U8) == alignOf<CChar>(typeLayoutT = PrimitiveLayouts.U8))
-        check(sizeOf<UByte>(typeLayoutT = PrimitiveLayouts.U8) == sizeOf<CChar>(typeLayoutT = PrimitiveLayouts.U8))
+        check(alignOf<UByte>(typeLayoutT = PrimitiveLayouts.U8) == alignOf<CChar>(typeLayoutT = PrimitiveLayouts.C_CHAR))
+        check(sizeOf<UByte>(typeLayoutT = PrimitiveLayouts.U8) == sizeOf<CChar>(typeLayoutT = PrimitiveLayouts.C_CHAR))
         // It is safe to cast a `* const UByte` to a `const cChar` as they are the
         // same size and alignment.
         return this.value.asPtr().cast()

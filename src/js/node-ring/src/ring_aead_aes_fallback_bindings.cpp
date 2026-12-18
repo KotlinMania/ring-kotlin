@@ -53,17 +53,17 @@ namespace {
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
-extern int32_t ring_core_0_17_14__aes_nohw_set_encrypt_key(void*, int, void*);
+extern int32_t ring_core_0_17_14__aes_nohw_set_encrypt_key(void*, int32_t, void*);
 extern void ring_core_0_17_14__aes_nohw_encrypt(void*, void*, void*);
-extern void ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks(void*, void*, uint64_t, void*, void*);
+extern void ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks(void*, void*, size_t, void*, void*);
 }
 
 static Napi::Value ringAeadAesFallbackNewExternAesNohwSetEncryptKey_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* userKey = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
-    void* bits = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
+    int32_t bits = static_cast<int32_t>(km_info.Length() > 1 ? km_info[1].ToNumber().Int32Value() : 0);
     void* key = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0));
-    int32_t km_res = ring_core_0_17_14__aes_nohw_set_encrypt_key(userKey, *(int*)bits, key);
+    int32_t km_res = ring_core_0_17_14__aes_nohw_set_encrypt_key(userKey, bits, key);
     return Napi::Number::New(km_env, static_cast<int32_t>(km_res));
 }
 

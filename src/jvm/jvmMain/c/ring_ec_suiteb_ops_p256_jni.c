@@ -57,7 +57,6 @@ struct JNINativeInterface_ {
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern void ring_core_0_17_14__p256_point_mul_base(void*, void*);
-extern void ring_core_0_17_14__p256_point_mul_base_vartime(void*, void*);
 extern void ring_core_0_17_14__p256_mul_mont(void*, void*, void*);
 extern void ring_core_0_17_14__p256_sqr_mont(void*, void*);
 extern void ring_core_0_17_14__p256_point_add(void*, void*, void*);
@@ -69,18 +68,6 @@ JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_suiteb_ops_p256_EcSuit
     (void)km_env;
     (void)km_clazz;
     ring_core_0_17_14__p256_point_mul_base((void*)(uintptr_t)r, (void*)(uintptr_t)gScalar);
-}
-
-JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_suiteb_ops_p256_EcSuitebOpsP256JniBridge_ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(JNIEnv* km_env, jclass km_clazz, jlong r, jlong gScalar) {
-    (void)km_env;
-    (void)km_clazz;
-#if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__x86_64__) || defined(_M_X64))
-    ring_core_0_17_14__p256_point_mul_base_vartime((void*)(uintptr_t)r, (void*)(uintptr_t)gScalar);
-#else
-    (void)r;
-    (void)gScalar;
-    errno = ENOSYS;
-#endif
 }
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_suiteb_ops_p256_EcSuitebOpsP256JniBridge_ringEcSuitebOpsP256P256MulMont(JNIEnv* km_env, jclass km_clazz, jlong r, jlong a, jlong b) {

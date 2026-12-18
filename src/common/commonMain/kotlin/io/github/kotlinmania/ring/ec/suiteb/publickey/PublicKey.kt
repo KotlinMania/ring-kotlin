@@ -1,10 +1,13 @@
 // port-lint: source ec/suite_b/public_key.rs
 package io.github.kotlinmania.ring.ec.suiteb.publickey
 
+import io.github.kotlinmania.ring.arithmetic.montgomery.R
 import io.github.kotlinmania.ring.ec.suiteb.ops.Elem
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicKeyOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.Q
 import io.github.kotlinmania.ring.ec.suiteb.verifyAffinePointIsOnTheCurve
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.untrusted.input.Input
@@ -37,24 +40,24 @@ public fun parseUncompressedPoint(ops: PublicKeyOps, q: Modulus<Q>, input: Input
                         val encoding =
                             when (val tryResult = input1.readByte()) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                is Result.Err<*, *> -> return@closure Result.Err<Pair<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>, io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>>, Unspecified>(fromUnspecified(tryResult.errValue()))
                             }
-                        if (encoding != 4) {
-                            return@closure Result.Err(Unspecified())
+                        if (encoding != 4u.toUByte()) {
+                            return@closure Result.Err<Pair<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>, io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>>, Unspecified>(Unspecified())
                         }
                         // NIST SP 800-56A Step 2: "Verify that xQ and yQ are integers in the
                         // interval [0, p-1] in the case that q is an odd prime p[.]"
                         val x =
                             when (val tryResult = ops.elemParse(q, input1)) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                is Result.Err<*, *> -> return@closure Result.Err<Pair<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>, io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>>, Unspecified>(tryResult.errValue())
                             }
                         val y =
                             when (val tryResult = ops.elemParse(q, input1)) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return@closure Result.Err(tryResult.errValue())
+                                is Result.Err<*, *> -> return@closure Result.Err<Pair<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>, io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>>, Unspecified>(tryResult.errValue())
                             }
-                        Result.Ok<Pair<Elem<R>, Elem<R>>, Unspecified>(Pair(x, y))
+                        Result.Ok<Pair<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>, io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R>>, Unspecified>(Pair(x, y))
                     },
                 )
         ) {

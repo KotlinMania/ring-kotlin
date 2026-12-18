@@ -1,23 +1,24 @@
 // port-lint: source polyfill.rs
 package io.github.kotlinmania.ring.polyfill
 
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.toUsize
+
 // Polyfills for functionality that will (hopefully) be added to Rust's
 // standard library soon.
 
-public fun u64FromUsize(x: Int): ULong = x.toULong()
+public fun u64FromUsize(x: Usize): ULong = x.toULong()
 
-public fun usizeFromU32(x: UInt): Int = x.toInt()
-
-public fun usizeFromU64(x: ULong): Int = x.toInt()
+public fun usizeFromU32(x: UInt): Usize = x.toUsize()
 
 /**
- * const-capable `x.tryInto().unwrapOr(Int.MAX)`
+ * const-capable `x.tryInto().unwrapOr(Usize.MAX)`
  */
-public fun usizeFromU64Saturated(x: ULong): Int {
-    val USIZE_MAX: ULong = u64FromUsize(Int.MAX_VALUE)
+public fun usizeFromU64Saturated(x: ULong): Usize {
+    val USIZE_MAX: ULong = u64FromUsize(Usize.MAX_VALUE)
     return if (x < USIZE_MAX) {
-        x.toInt()
+        x.toUsize()
     } else {
-        Int.MAX_VALUE
+        Usize.MAX_VALUE
     }
 }

@@ -1,10 +1,13 @@
 // port-lint: source ec/suite_b/ecdsa/digest_scalar.rs
 package io.github.kotlinmania.ring.ec.suiteb.ecdsa.digestscalar
 
+import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
 import io.github.kotlinmania.ring.digest.Digest
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
+import io.github.kotlinmania.ring.ec.suiteb.ops.N
 import io.github.kotlinmania.ring.ec.suiteb.ops.Scalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.scalarParseBigEndianPartiallyReducedVariableConsttime
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 
 // ECDSA Signatures using the P-256 and P-384 curves.
@@ -37,15 +40,15 @@ import io.github.kotlinmania.untrusted.input.Input
  * analogous argument applies for P-384. However, it does *not* apply in
  * general; for example, it doesn't apply to P-521.
  */
-public fun digestScalar(n: Modulus<N>, msg: Digest): Scalar = digestScalar(n, msg.asRef())
+public fun digestScalar(n: Modulus<N>, msg: Digest): Scalar<Unencoded> = digestScalarInner(n, msg.asRef())
 
 // This is a separate function solely so that we can test specific digest
 // values like all-zero values and values larger than `n`.
-internal fun digestScalar(n: Modulus<N>, digest: List<UByte>): Scalar {
+internal fun digestScalarInner(n: Modulus<N>, digest: List<UByte>): Scalar<Unencoded> {
     val len = n.bytesLen()
     val digest1 =
-        if (digest.size > len) {
-            ((digest).subList(0, len))
+        if (digest.size.toUsize() > len) {
+            ((digest).subList(0, len.toIndex()))
         } else {
             digest
         }

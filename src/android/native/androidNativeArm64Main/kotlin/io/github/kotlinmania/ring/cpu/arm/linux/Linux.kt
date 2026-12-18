@@ -33,7 +33,9 @@ import io.github.kotlinmania.ring.cpu.arm.Sha512
 // Note/Note(MSRV https://github.com/llvm/llvm-project/issues/90365): This
 // workaround is heavy-handed since it forces extra branches for devices that
 // have correctly-modeled feature sets, so it should be removed.
-public val FORCE_DYNAMIC_DETECTION: UInt = Neon.mask().inv()
+public val FORCE_DYNAMIC_DETECTION: UInt by lazy {
+    Neon.mask().inv()
+}
 
 public fun detectFeatures(): UInt {
     // We do not need to check for the presence of NEON, as Armv8-A always has it

@@ -23,12 +23,12 @@ public open class Key(
     public var hTable: HTable,
 ) : UpdateBlock,
     UpdateBlocks {
-    public open fun clone(): Key = Key(hTable)
+    public open fun clone(): Key = Key(hTable.clone())
 
     public open fun inner(): HTable = this.hTable
 
     public override fun updateBlock(xi: Xi, a: UByteArray) {
-        this.updateBlocks(xi, (a).into())
+        this.updateBlocks(xi, AsChunks.from((a).asList()))
     }
 
     public override fun updateBlocks(xi: Xi, input: AsChunks<UByte>) {
@@ -49,3 +49,7 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitAvx(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlocksExternGcmGhashAvx(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)

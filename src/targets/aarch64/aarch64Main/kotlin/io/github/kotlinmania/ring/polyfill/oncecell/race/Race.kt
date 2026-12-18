@@ -8,6 +8,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering
 import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchange
 import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.new
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Thread-safe, non-blocking, "first one wins" flavor of `OnceCell`.
 //
@@ -65,7 +66,7 @@ public open class OnceNonZeroUsize(
 
     public open fun init(f: () -> NonZeroUsize): NonZeroUsize {
         var value = f().get()
-        val exchange = this.inner.compareExchange(0, value, Ordering.AcqRel, Ordering.Acquire)
+        val exchange = this.inner.compareExchange(0u.toUsize(), value, Ordering.AcqRel, Ordering.Acquire)
         if (exchange is Result.Err) {
             val old = exchange.errValue()
             value = old
@@ -77,6 +78,6 @@ public open class OnceNonZeroUsize(
         /**
          * Creates a new empty cell.
          */
-        public fun new(): OnceNonZeroUsize = OnceNonZeroUsize(inner = AtomicUsize.new(0))
+        public fun new(): OnceNonZeroUsize = OnceNonZeroUsize(inner = AtomicUsize.new(0u.toUsize()))
     }
 }

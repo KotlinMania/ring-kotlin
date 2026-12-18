@@ -39,29 +39,10 @@ permissions:
 
 jobs:
   libraries:
-    name: Build the Node addons for every platform
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6.3.0
-        with:
-          distribution: zulu
-          java-version: '21'
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Build the Node addons by toolchain
-        run: ./gradlew nodeAddons --no-configuration-cache
-      - name: Upload the Node addons
-        uses: actions/upload-artifact@v7
-        with:
-          name: node-addons-wasm
-          path: build/node-addons/
-          retention-days: 1
-          if-no-files-found: ignore
+    uses: ./.github/workflows/ffi-libraries.yml
+    with:
+      napi: true
+      name: wasm
 
   macosArm64:
     name: Build and Test (WASM - macosArm64)
@@ -73,6 +54,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wasm-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -80,12 +67,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-wasm
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
@@ -141,6 +122,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wasm-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -148,12 +135,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-wasm
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
@@ -209,6 +190,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wasm-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -216,12 +203,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-wasm
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
@@ -277,6 +258,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wasm-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -286,12 +273,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           cache-provider: basic
-      - name: Get the Node addons built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: node-addons-wasm
-          merge-multiple: true
-          path: build/napi-distribution
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:

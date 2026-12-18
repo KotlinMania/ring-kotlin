@@ -4,6 +4,7 @@ package io.github.kotlinmania.ring.io.writer
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
@@ -11,8 +12,7 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 
 public interface Accumulator {
@@ -22,11 +22,11 @@ public interface Accumulator {
 }
 
 public open class LengthMeasurement(
-    public var len: Int,
+    public var len: Usize,
 ) : Accumulator {
     public override fun writeByte(value: UByte): Result<Unit, TooLongError> {
         this.len =
-            when (val tryResult = (this.len.checkedAdd(1)?.let { Result.Ok<Int, TooLongError>(it) } ?: Result.Err<Int, TooLongError>(TooLongError.new()))) {
+            when (val tryResult = (this.len.checkedAdd(1u.toUsize())?.let { Result.Ok<Usize, TooLongError>(it) } ?: Result.Err<Usize, TooLongError>(TooLongError.new()))) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Unit, TooLongError>(tryResult.errValue())
             }
@@ -35,7 +35,7 @@ public open class LengthMeasurement(
 
     public override fun writeBytes(value: List<UByte>): Result<Unit, TooLongError> {
         this.len =
-            when (val tryResult = (this.len.checkedAdd(value.size)?.let { Result.Ok<Int, TooLongError>(it) } ?: Result.Err<Int, TooLongError>(TooLongError.new()))) {
+            when (val tryResult = (this.len.checkedAdd(value.size.toUsize())?.let { Result.Ok<Usize, TooLongError>(it) } ?: Result.Err<Usize, TooLongError>(TooLongError.new()))) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Unit, TooLongError>(tryResult.errValue())
             }
@@ -49,31 +49,31 @@ public open class LengthMeasurement(
                     name = "LengthMeasurement",
                     fields =
                         listOf(
-                            FieldSpec("len", 4L, 4L),
+                            FieldSpec("len", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
                         ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
                     LengthMeasurement(
-                        (PrimitiveLayouts.USIZE32).readNative(addr),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveLayouts.USIZE32).writeNative(addr, value.len)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len"), value.len)
                 },
             )
 
         public fun typeLayout(): StructTypeLayout<LengthMeasurement> = TYPE_LAYOUT
 
-        public fun zero(): LengthMeasurement = LengthMeasurement(len = 0)
+        public fun zero(): LengthMeasurement = LengthMeasurement(len = 0u.toUsize())
     }
 }
 
-public fun Int.Companion.from(len: LengthMeasurement): Int = len.len
+public fun Usize.Companion.from(len: LengthMeasurement): Usize = len.len
 
 public open class Writer internal constructor(
     bytesCtorArg: Vec<UByte, Global>,
-    public var requestedCapacity: Int,
+    public var requestedCapacity: Usize,
 ) : Accumulator {
     public var bytes: Vec<UByte, Global> = bytesCtorArg
         internal set
@@ -91,7 +91,7 @@ public open class Writer internal constructor(
     public companion object {
         public operator fun invoke(
             bytes: Vec<UByte, Global>,
-            requestedCapacity: Int,
+            requestedCapacity: Usize,
         ): Writer =
             Writer(
                 bytesCtorArg = bytes,

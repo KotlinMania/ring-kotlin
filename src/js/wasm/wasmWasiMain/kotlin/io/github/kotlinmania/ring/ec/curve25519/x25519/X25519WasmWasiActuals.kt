@@ -4,96 +4,70 @@ package io.github.kotlinmania.ring.ec.curve25519.x25519
 
 import io.github.kotlinmania.ring.ec.curve25519.ops.EncodedPoint
 import io.github.kotlinmania.ring.ec.curve25519.scalar.MaskedScalar
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked")
 private external fun wasiRingEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(p0: Int, p1: Int, p2: Int)
 
-internal actual fun x25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOut: PublicKey, privateKey1: ConstPtr, useAdx: CInt) {
+internal actual fun x25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOut: PublicKey, privateKey1: PrivateKey, useAdx: CInt) {
     val publicKeyOutLayout = PrimitiveArrayLayouts.uByteArray(publicKeyOut.size)
     val publicKeyOutSize = maxOf(1L, publicKeyOutLayout.sizeBytes)
     val publicKeyOutAlign = maxOf(1L, publicKeyOutLayout.alignBytes)
     var publicKeyOutAddr = 0L
+    val privateKey1Value = privateKey1.value
+    val privateKey1Layout = PrimitiveArrayLayouts.uByteArray(privateKey1Value.size)
+    val privateKey1Size = maxOf(1L, privateKey1Layout.sizeBytes)
+    val privateKey1Align = maxOf(1L, privateKey1Layout.alignBytes)
+    var privateKey1Addr = 0L
     try {
         publicKeyOutAddr = kmAlloc(publicKeyOutSize, publicKeyOutAlign)
         publicKeyOutLayout.writeNative(publicKeyOutAddr, publicKeyOut)
-        wasiRingEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOutAddr.toInt(), privateKey1.rawAddress.toInt(), useAdx)
+        privateKey1Addr = kmAlloc(privateKey1Size, privateKey1Align)
+        privateKey1Layout.writeNative(privateKey1Addr, privateKey1Value)
+        withFunctionsCalledByC { wasiRingEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOutAddr.toInt(), privateKey1Addr.toInt(), useAdx.toInt()) }
         val publicKeyOutAfter = publicKeyOutLayout.readNative(publicKeyOutAddr)
         publicKeyOutAfter.copyInto(publicKeyOut)
     } finally {
+        if (privateKey1Addr != 0L) kmDealloc(privateKey1Addr, privateKey1Size, privateKey1Align)
         if (publicKeyOutAddr != 0L) kmDealloc(publicKeyOutAddr, publicKeyOutSize, publicKeyOutAlign)
     }
 }
 
-@kotlin.wasm.WasmImport("ring", "ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked")
-private external fun wasiRingEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked(p0: Int, p1: Int, p2: Int)
+@kotlin.wasm.WasmImport("ring", "ringEcCurve25519X25519X25519ScalarMultGenericMasked")
+private external fun wasiRingEcCurve25519X25519X25519ScalarMultGenericMasked(p0: Int, p1: Int, p2: Int)
 
-internal actual fun scalarMultExternX25519ScalarMultGenericMasked(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) {
-    val out2Layout = PrimitiveArrayLayouts.uByteArray(out2.size)
-    val out2Size = maxOf(1L, out2Layout.sizeBytes)
-    val out2Align = maxOf(1L, out2Layout.alignBytes)
-    var out2Addr = 0L
-    val scalar1Value = scalar1.value
-    val scalar1Layout = PrimitiveArrayLayouts.uByteArray(scalar1Value.size)
-    val scalar1Size = maxOf(1L, scalar1Layout.sizeBytes)
-    val scalar1Align = maxOf(1L, scalar1Layout.alignBytes)
-    var scalar1Addr = 0L
-    val point1Layout = PrimitiveArrayLayouts.uByteArray(point1.size)
-    val point1Size = maxOf(1L, point1Layout.sizeBytes)
-    val point1Align = maxOf(1L, point1Layout.alignBytes)
-    var point1Addr = 0L
+public actual fun x25519ScalarMultGenericMasked(out: EncodedPoint, scalar: MaskedScalar, point: EncodedPoint) {
+    val outLayout = PrimitiveArrayLayouts.uByteArray(out.size)
+    val outSize = maxOf(1L, outLayout.sizeBytes)
+    val outAlign = maxOf(1L, outLayout.alignBytes)
+    var outAddr = 0L
+    val scalarValue = scalar.value
+    val scalarLayout = PrimitiveArrayLayouts.uByteArray(scalarValue.size)
+    val scalarSize = maxOf(1L, scalarLayout.sizeBytes)
+    val scalarAlign = maxOf(1L, scalarLayout.alignBytes)
+    var scalarAddr = 0L
+    val pointLayout = PrimitiveArrayLayouts.uByteArray(point.size)
+    val pointSize = maxOf(1L, pointLayout.sizeBytes)
+    val pointAlign = maxOf(1L, pointLayout.alignBytes)
+    var pointAddr = 0L
     try {
-        out2Addr = kmAlloc(out2Size, out2Align)
-        out2Layout.writeNative(out2Addr, out2)
-        scalar1Addr = kmAlloc(scalar1Size, scalar1Align)
-        scalar1Layout.writeNative(scalar1Addr, scalar1Value)
-        point1Addr = kmAlloc(point1Size, point1Align)
-        point1Layout.writeNative(point1Addr, point1)
-        wasiRingEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked(out2Addr.toInt(), scalar1Addr.toInt(), point1Addr.toInt())
-        val out2After = out2Layout.readNative(out2Addr)
-        out2After.copyInto(out2)
+        outAddr = kmAlloc(outSize, outAlign)
+        outLayout.writeNative(outAddr, out)
+        scalarAddr = kmAlloc(scalarSize, scalarAlign)
+        scalarLayout.writeNative(scalarAddr, scalarValue)
+        pointAddr = kmAlloc(pointSize, pointAlign)
+        pointLayout.writeNative(pointAddr, point)
+        withFunctionsCalledByC { wasiRingEcCurve25519X25519X25519ScalarMultGenericMasked(outAddr.toInt(), scalarAddr.toInt(), pointAddr.toInt()) }
+        val outAfter = outLayout.readNative(outAddr)
+        outAfter.copyInto(out)
     } finally {
-        if (point1Addr != 0L) kmDealloc(point1Addr, point1Size, point1Align)
-        if (scalar1Addr != 0L) kmDealloc(scalar1Addr, scalar1Size, scalar1Align)
-        if (out2Addr != 0L) kmDealloc(out2Addr, out2Size, out2Align)
-    }
-}
-
-@kotlin.wasm.WasmImport("ring", "ringEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx")
-private external fun wasiRingEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx(p0: Int, p1: Int, p2: Int)
-
-internal actual fun scalarMultExternX25519ScalarMultAdx(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) {
-    val out2Layout = PrimitiveArrayLayouts.uByteArray(out2.size)
-    val out2Size = maxOf(1L, out2Layout.sizeBytes)
-    val out2Align = maxOf(1L, out2Layout.alignBytes)
-    var out2Addr = 0L
-    val scalar1Value = scalar1.value
-    val scalar1Layout = PrimitiveArrayLayouts.uByteArray(scalar1Value.size)
-    val scalar1Size = maxOf(1L, scalar1Layout.sizeBytes)
-    val scalar1Align = maxOf(1L, scalar1Layout.alignBytes)
-    var scalar1Addr = 0L
-    val point1Layout = PrimitiveArrayLayouts.uByteArray(point1.size)
-    val point1Size = maxOf(1L, point1Layout.sizeBytes)
-    val point1Align = maxOf(1L, point1Layout.alignBytes)
-    var point1Addr = 0L
-    try {
-        out2Addr = kmAlloc(out2Size, out2Align)
-        out2Layout.writeNative(out2Addr, out2)
-        scalar1Addr = kmAlloc(scalar1Size, scalar1Align)
-        scalar1Layout.writeNative(scalar1Addr, scalar1Value)
-        point1Addr = kmAlloc(point1Size, point1Align)
-        point1Layout.writeNative(point1Addr, point1)
-        wasiRingEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx(out2Addr.toInt(), scalar1Addr.toInt(), point1Addr.toInt())
-        val out2After = out2Layout.readNative(out2Addr)
-        out2After.copyInto(out2)
-    } finally {
-        if (point1Addr != 0L) kmDealloc(point1Addr, point1Size, point1Align)
-        if (scalar1Addr != 0L) kmDealloc(scalar1Addr, scalar1Size, scalar1Align)
-        if (out2Addr != 0L) kmDealloc(out2Addr, out2Size, out2Align)
+        if (pointAddr != 0L) kmDealloc(pointAddr, pointSize, pointAlign)
+        if (scalarAddr != 0L) kmDealloc(scalarAddr, scalarSize, scalarAlign)
+        if (outAddr != 0L) kmDealloc(outAddr, outSize, outAlign)
     }
 }

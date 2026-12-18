@@ -56,7 +56,7 @@ struct JNINativeInterface_ {
 #endif
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern int32_t ring_core_0_17_14__CRYPTO_memcmp(void*, void*, uint64_t);
+extern int32_t ring_core_0_17_14__CRYPTO_memcmp(void*, void*, size_t);
 
 JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_bb_BbJniBridge_ringBbCryptoMemcmp(JNIEnv* km_env, jclass km_clazz, jlong a, jlong b, jlong len) {
     (void)km_env;

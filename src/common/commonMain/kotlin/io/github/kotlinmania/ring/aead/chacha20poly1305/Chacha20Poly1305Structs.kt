@@ -11,7 +11,7 @@ public open class Key(
             value = v
         }
 
-    public open fun clone(): Key = Key(value)
+    public open fun clone(): Key = Key(value.clone())
 
     public companion object {
         public fun new(value: UByteArray): Key =

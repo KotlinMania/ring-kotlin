@@ -56,15 +56,14 @@ struct JNINativeInterface_ {
 #endif
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern int32_t ring_core_0_17_14__bssl_constant_time_test_main(void);
+extern int ring_core_0_17_14__bssl_constant_time_test_main(void);
 extern void ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy(void*, void*, uint64_t);
 extern void ring_core_0_17_14__bssl_constant_time_test_conditional_memxor(void*, void*, uint64_t);
 
-JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_bb_BbCommonTestJniBridge_ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(JNIEnv* km_env, jclass km_clazz) {
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_bb_BbCommonTestJniBridge_ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(JNIEnv* km_env, jclass km_clazz, jlong km_ret) {
     (void)km_env;
     (void)km_clazz;
-    int32_t km_res = ring_core_0_17_14__bssl_constant_time_test_main();
-    return (jint)km_res;
+    *(int*)(void*)(uintptr_t)km_ret = ring_core_0_17_14__bssl_constant_time_test_main();
 }
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_bb_BbCommonTestJniBridge_ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(JNIEnv* km_env, jclass km_clazz, jlong dst, jlong src, jlong b) {

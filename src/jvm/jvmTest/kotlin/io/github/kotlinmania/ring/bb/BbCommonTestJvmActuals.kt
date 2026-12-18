@@ -4,6 +4,7 @@ package io.github.kotlinmania.ring.bb
 
 import io.github.kotlinmania.ring.bb.boolmask.BoolMask
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAllocZeroed
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -82,7 +83,7 @@ private object BbCommonTestJniBridge {
     }
 
     @JvmStatic
-    external fun ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(): Int
+    external fun ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(kmRetAddr: Long)
 
     @JvmStatic
     external fun ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: Long, src: Long, b: Long)
@@ -91,8 +92,22 @@ private object BbCommonTestJniBridge {
     external fun ringBbCommonTestConstantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dst: Long, src: Long, b: Long)
 }
 
-internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result =
-    Result(BbCommonTestJniBridge.ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain())
+internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result {
+    val kmRetLayout =
+        io.github.kotlinmania.ring.bssl.Result
+            .typeLayout()
+    val kmRetSize = maxOf(1L, kmRetLayout.sizeBytes)
+    val kmRetAlign = maxOf(1L, kmRetLayout.alignBytes)
+    var kmRetAddr = 0L
+    try {
+        kmRetAddr = kmAllocZeroed(kmRetSize, kmRetAlign)
+        BbCommonTestJniBridge.ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(kmRetAddr)
+        return io.github.kotlinmania.ring.bssl
+            .Result(kmRetLayout.readNative(kmRetAddr).value)
+    } finally {
+        if (kmRetAddr != 0L) kmDealloc(kmRetAddr, kmRetSize, kmRetAlign)
+    }
+}
 
 internal actual fun constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: UByteArray, b: BoolMask) {
     val dstLayout = PrimitiveArrayLayouts.uByteArray(dst.size)

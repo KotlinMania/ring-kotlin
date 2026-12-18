@@ -3,13 +3,13 @@
 #include <errno.h>
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern int32_t ring_core_0_17_14__aes_hw_set_encrypt_key_alt(void*, int, void*);
-extern int32_t ring_core_0_17_14__aes_hw_set_encrypt_key_base(void*, int, void*);
-extern void ring_core_0_17_14__aes_hw_ctr32_encrypt_blocks(void*, void*, uint64_t, void*, void*);
+extern int32_t ring_core_0_17_14__aes_hw_set_encrypt_key_alt(void*, int32_t, void*);
+extern int32_t ring_core_0_17_14__aes_hw_set_encrypt_key_base(void*, int32_t, void*);
+extern void ring_core_0_17_14__aes_hw_ctr32_encrypt_blocks(void*, void*, size_t, void*, void*);
 
-int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyAlt(void* userKey, void* bits, void* key) {
+int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyAlt(void* userKey, int32_t bits, void* key) {
 #if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__i386__) || defined(_M_IX86)) || (defined(__x86_64__) || defined(_M_X64))
-    return (int32_t)ring_core_0_17_14__aes_hw_set_encrypt_key_alt(userKey, *(int*)bits, key);
+    return (int32_t)ring_core_0_17_14__aes_hw_set_encrypt_key_alt(userKey, bits, key);
 #else
     (void)userKey;
     (void)bits;
@@ -19,9 +19,9 @@ int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyAlt(void* userKey, void
 #endif
 }
 
-int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyBase(void* userKey, void* bits, void* key) {
+int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyBase(void* userKey, int32_t bits, void* key) {
 #if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__i386__) || defined(_M_IX86)) || (defined(__x86_64__) || defined(_M_X64))
-    return (int32_t)ring_core_0_17_14__aes_hw_set_encrypt_key_base(userKey, *(int*)bits, key);
+    return (int32_t)ring_core_0_17_14__aes_hw_set_encrypt_key_base(userKey, bits, key);
 #else
     (void)userKey;
     (void)bits;

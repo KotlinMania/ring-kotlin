@@ -1,7 +1,6 @@
 // port-lint: source aead/aes/vp.rs
 package io.github.kotlinmania.ring.aead.aes.vp
 
-import io.github.kotlinmania.ring.aead.aes.BLOCK_LEN
 import io.github.kotlinmania.ring.aead.aes.Block
 import io.github.kotlinmania.ring.aead.aes.EncryptBlock
 import io.github.kotlinmania.ring.aead.aes.EncryptCtr32
@@ -35,7 +34,7 @@ public open class Key(
     public var inner: AesKey,
 ) : EncryptBlock,
     EncryptCtr32 {
-    public open fun clone(): Key = Key(inner)
+    public open fun clone(): Key = Key(inner.clone())
 
     public override fun encryptBlock(block: Block): Block = encryptBlockUsingEncryptIvXorBlock(this, block)
 
@@ -44,7 +43,7 @@ public open class Key(
     public override fun ctr32EncryptWithin(inOut: Overlapping, ctr: Counter) {
         run {
             fun vpaesCtr32EncryptBlocks(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: AesKey, ivec: Counter) = ctr32EncryptWithinExternVpaesCtr32EncryptBlocks(input, output, blocks, key, ivec)
-            this.inner.ctr32EncryptBlocks(::vpaesCtr32EncryptBlocks, inOut, ctr)
+            (this.inner).ctr32EncryptBlocks(::vpaesCtr32EncryptBlocks, inOut, ctr)
         }
     }
 
@@ -87,3 +86,7 @@ public open class Key(
         }
     }
 }
+
+internal expect fun newExternVpaesSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt
+
+internal expect fun ctr32EncryptWithinExternVpaesCtr32EncryptBlocks(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: AesKey, ivec: Counter)

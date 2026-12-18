@@ -2,11 +2,12 @@
 
 package io.github.kotlinmania.ring.ec.curve25519.scalar
 
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringEcCurve25519ScalarFromSha512DigestReducedExternX25519ScReduce")
 private external fun wasiRingEcCurve25519ScalarFromSha512DigestReducedExternX25519ScReduce(p0: Int)
 
@@ -18,7 +19,7 @@ internal actual fun fromSha512DigestReducedExternX25519ScReduce(s: UnreducedScal
     try {
         sAddr = kmAlloc(sSize, sAlign)
         sLayout.writeNative(sAddr, s)
-        wasiRingEcCurve25519ScalarFromSha512DigestReducedExternX25519ScReduce(sAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519ScalarFromSha512DigestReducedExternX25519ScReduce(sAddr.toInt()) }
         val sAfter = sLayout.readNative(sAddr)
         sAfter.copyInto(s)
     } finally {
@@ -37,7 +38,7 @@ internal actual fun fromBytesMaskedExternX25519ScMask(a: UByteArray) {
     try {
         aAddr = kmAlloc(aSize, aAlign)
         aLayout.writeNative(aAddr, a)
-        wasiRingEcCurve25519ScalarFromBytesMaskedExternX25519ScMask(aAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519ScalarFromBytesMaskedExternX25519ScMask(aAddr.toInt()) }
         val aAfter = aLayout.readNative(aAddr)
         aAfter.copyInto(a)
     } finally {

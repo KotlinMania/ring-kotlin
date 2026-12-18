@@ -2,14 +2,16 @@
 
 package io.github.kotlinmania.ring.ec.curve25519.ops
 
-import io.github.kotlinmania.ring.bssl.Result
 import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAllocZeroed
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
+import io.github.kotlinmania.rustlang.core.result.Result
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase")
 private external fun wasiRingEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(p0: Int, p1: Int, p2: Int)
 
@@ -28,7 +30,7 @@ internal actual fun fromScalarmultBaseExternX25519GeScalarmultBase(h: ExtPoint, 
         hLayout.writeNative(hAddr, h)
         aAddr = kmAlloc(aSize, aAlign)
         aLayout.writeNative(aAddr, aValue)
-        wasiRingEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(hAddr.toInt(), aAddr.toInt(), hasFe25519Adx)
+        withFunctionsCalledByC { wasiRingEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(hAddr.toInt(), aAddr.toInt(), hasFe25519Adx.toInt()) }
         val hAfter = hLayout.readNative(hAddr)
         h.x = hAfter.x
         h.y = hAfter.y
@@ -57,7 +59,7 @@ public actual fun x25519FeInvert(out: Elem<T>, z: Elem<T>) {
         outLayout.writeNative(outAddr, out)
         zAddr = kmAlloc(zSize, zAlign)
         zLayout.writeNative(zAddr, z)
-        wasiRingEcCurve25519OpsX25519FeInvert(outAddr.toInt(), zAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519OpsX25519FeInvert(outAddr.toInt(), zAddr.toInt()) }
         val outAfter = outLayout.readNative(outAddr)
         out.limbs = outAfter.limbs
         out.encoding = outAfter.encoding
@@ -78,7 +80,7 @@ public actual fun x25519FeIsnegative(elem: Elem<T>): UByte {
     try {
         elemAddr = kmAlloc(elemSize, elemAlign)
         elemLayout.writeNative(elemAddr, elem)
-        val kmResult = wasiRingEcCurve25519OpsX25519FeIsnegative(elemAddr.toInt()).toUByte()
+        val kmResult = withFunctionsCalledByC { wasiRingEcCurve25519OpsX25519FeIsnegative(elemAddr.toInt()) }.toUByte()
         return kmResult
     } finally {
         if (elemAddr != 0L) kmDealloc(elemAddr, elemSize, elemAlign)
@@ -108,7 +110,7 @@ public actual fun x25519FeMulTtt(h: Elem<T>, f: Elem<T>, g: Elem<T>) {
         fLayout.writeNative(fAddr, f)
         gAddr = kmAlloc(gSize, gAlign)
         gLayout.writeNative(gAddr, g)
-        wasiRingEcCurve25519OpsX25519FeMulTtt(hAddr.toInt(), fAddr.toInt(), gAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519OpsX25519FeMulTtt(hAddr.toInt(), fAddr.toInt(), gAddr.toInt()) }
         val hAfter = hLayout.readNative(hAddr)
         h.limbs = hAfter.limbs
         h.encoding = hAfter.encoding
@@ -130,7 +132,7 @@ public actual fun x25519FeNeg(f: Elem<T>) {
     try {
         fAddr = kmAlloc(fSize, fAlign)
         fLayout.writeNative(fAddr, f)
-        wasiRingEcCurve25519OpsX25519FeNeg(fAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519OpsX25519FeNeg(fAddr.toInt()) }
         val fAfter = fLayout.readNative(fAddr)
         f.limbs = fAfter.limbs
         f.encoding = fAfter.encoding
@@ -156,7 +158,7 @@ public actual fun x25519FeTobytes(bytes: EncodedPoint, elem: Elem<T>) {
         bytesLayout.writeNative(bytesAddr, bytes)
         elemAddr = kmAlloc(elemSize, elemAlign)
         elemLayout.writeNative(elemAddr, elem)
-        wasiRingEcCurve25519OpsX25519FeTobytes(bytesAddr.toInt(), elemAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519OpsX25519FeTobytes(bytesAddr.toInt(), elemAddr.toInt()) }
         val bytesAfter = bytesLayout.readNative(bytesAddr)
         bytesAfter.copyInto(bytes)
     } finally {
@@ -166,9 +168,9 @@ public actual fun x25519FeTobytes(bytes: EncodedPoint, elem: Elem<T>) {
 }
 
 @kotlin.wasm.WasmImport("ring", "ringEcCurve25519OpsX25519GeFrombytesVartime")
-private external fun wasiRingEcCurve25519OpsX25519GeFrombytesVartime(p0: Int, p1: Int): Int
+private external fun wasiRingEcCurve25519OpsX25519GeFrombytesVartime(p0: Int, p1: Int, p2: Int)
 
-public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result {
+public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): io.github.kotlinmania.ring.bssl.Result {
     val hLayout = ExtPoint.TYPE_LAYOUT
     val hSize = maxOf(1L, hLayout.sizeBytes)
     val hAlign = maxOf(1L, hLayout.alignBytes)
@@ -177,19 +179,28 @@ public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result
     val sSize = maxOf(1L, sLayout.sizeBytes)
     val sAlign = maxOf(1L, sLayout.alignBytes)
     var sAddr = 0L
+    val kmRetLayout =
+        io.github.kotlinmania.ring.bssl.Result
+            .typeLayout()
+    val kmRetSize = maxOf(1L, kmRetLayout.sizeBytes)
+    val kmRetAlign = maxOf(1L, kmRetLayout.alignBytes)
+    var kmRetAddr = 0L
     try {
         hAddr = kmAlloc(hSize, hAlign)
         hLayout.writeNative(hAddr, h)
         sAddr = kmAlloc(sSize, sAlign)
         sLayout.writeNative(sAddr, s)
-        val kmResult = Result(wasiRingEcCurve25519OpsX25519GeFrombytesVartime(hAddr.toInt(), sAddr.toInt()))
+        kmRetAddr = kmAllocZeroed(kmRetSize, kmRetAlign)
+        withFunctionsCalledByC { wasiRingEcCurve25519OpsX25519GeFrombytesVartime(hAddr.toInt(), sAddr.toInt(), kmRetAddr.toInt()) }
         val hAfter = hLayout.readNative(hAddr)
         h.x = hAfter.x
         h.y = hAfter.y
         h.z = hAfter.z
         h.t = hAfter.t
-        return kmResult
+        return io.github.kotlinmania.ring.bssl
+            .Result(kmRetLayout.readNative(kmRetAddr).value)
     } finally {
+        if (kmRetAddr != 0L) kmDealloc(kmRetAddr, kmRetSize, kmRetAlign)
         if (sAddr != 0L) kmDealloc(sAddr, sSize, sAlign)
         if (hAddr != 0L) kmDealloc(hAddr, hSize, hAlign)
     }

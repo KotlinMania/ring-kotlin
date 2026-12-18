@@ -10,7 +10,6 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP25
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256ScalarMulMont
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256ScalarSqrRepMont
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256P256SqrMont
-import io.github.kotlinmania.ring.ec.suiteb.ops.p256.cinterop.ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import kotlinx.cinterop.ByteVar
@@ -19,10 +18,6 @@ import kotlinx.cinterop.toCPointer
 
 internal actual fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr) {
     ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(r.rawAddress.toCPointer<ByteVar>(), gScalar1.rawAddress.toCPointer<ByteVar>())
-}
-
-internal actual fun pointMulBaseVartimeExternP256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr) {
-    ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(r.rawAddress.toCPointer<ByteVar>(), gScalar1.rawAddress.toCPointer<ByteVar>())
 }
 
 public actual fun p256MulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {

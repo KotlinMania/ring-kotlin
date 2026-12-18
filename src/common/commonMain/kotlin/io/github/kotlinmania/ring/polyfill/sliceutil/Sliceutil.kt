@@ -9,7 +9,8 @@ package io.github.kotlinmania.ring.polyfill.sliceutil
  */
 public fun <T> overwriteAtStart(a: MutableList<T>, b: List<T>) {
     val a1 = a
-    (a1.zip(b)).forEach({ (a2, b1) ->
-        a2 = b1
-    })
+    for (i in 0 until minOf(a1.size, b.size)) {
+        val b1 = b[i]
+        a1[i] = b1
+    }
 }

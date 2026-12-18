@@ -45,12 +45,12 @@ public open class Positive(
         public fun fromBeBytes(input: Input): Result<Positive, Unspecified> {
             // Empty inputs are not allowed.
             val firstByte =
-                when (val tryResult = (input.asSliceLessSafe().first()?.let { Result.Ok<Positive, Unspecified>(it) } ?: Result.Err<Positive, Unspecified>(Unspecified()))) {
+                when (val tryResult = (input.asSliceLessSafe().firstOrNull()?.let { Result.Ok<UByte, Unspecified>(it) } ?: Result.Err<UByte, Unspecified>(Unspecified()))) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<Positive, Unspecified>(tryResult.errValue())
                 }
             // Zero isn't allowed and leading zeros aren't allowed.
-            if (firstByte == 0) {
+            if (firstByte == 0u.toUByte()) {
                 return Result.Err<Positive, Unspecified>(Unspecified())
             }
             return Result.Ok<Positive, Unspecified>(Positive(input))

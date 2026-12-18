@@ -58,7 +58,6 @@ struct JNINativeInterface_ {
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern void ring_core_0_17_14__x25519_public_from_private_generic_masked(void*, void*, int32_t);
 extern void ring_core_0_17_14__x25519_scalar_mult_generic_masked(void*, void*, void*);
-extern void ring_core_0_17_14__x25519_scalar_mult_adx(void*, void*, void*);
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_x25519_EcCurve25519X25519JniBridge_ringEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(JNIEnv* km_env, jclass km_clazz, jlong publicKeyOut, jlong privateKey, jint useAdx) {
     (void)km_env;
@@ -66,22 +65,9 @@ JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_x25519_EcCu
     ring_core_0_17_14__x25519_public_from_private_generic_masked((void*)(uintptr_t)publicKeyOut, (void*)(uintptr_t)privateKey, (int32_t)useAdx);
 }
 
-JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_x25519_EcCurve25519X25519JniBridge_ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked(JNIEnv* km_env, jclass km_clazz, jlong out, jlong scalar, jlong point) {
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_x25519_EcCurve25519X25519JniBridge_ringEcCurve25519X25519X25519ScalarMultGenericMasked(JNIEnv* km_env, jclass km_clazz, jlong out, jlong scalar, jlong point) {
     (void)km_env;
     (void)km_clazz;
     ring_core_0_17_14__x25519_scalar_mult_generic_masked((void*)(uintptr_t)out, (void*)(uintptr_t)scalar, (void*)(uintptr_t)point);
-}
-
-JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_x25519_EcCurve25519X25519JniBridge_ringEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx(JNIEnv* km_env, jclass km_clazz, jlong out, jlong scalar, jlong point) {
-    (void)km_env;
-    (void)km_clazz;
-#if (defined(__x86_64__) || defined(_M_X64)) && !defined(_WIN32)
-    ring_core_0_17_14__x25519_scalar_mult_adx((void*)(uintptr_t)out, (void*)(uintptr_t)scalar, (void*)(uintptr_t)point);
-#else
-    (void)out;
-    (void)scalar;
-    (void)point;
-    errno = ENOSYS;
-#endif
 }
 

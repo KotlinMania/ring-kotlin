@@ -56,8 +56,8 @@ struct JNINativeInterface_ {
 #endif
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern void ring_core_0_17_14__LIMBS_sub_mod(void*, void*, void*, void*, uint64_t);
-extern int32_t ring_core_0_17_14__LIMBS_select_512_32(void*, void*, uint64_t, uint64_t);
+extern void ring_core_0_17_14__LIMBS_sub_mod(void*, void*, void*, void*, size_t);
+extern int ring_core_0_17_14__LIMBS_select_512_32(void*, void*, size_t, uint64_t);
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_arithmetic_bigint_ArithmeticBigintJniBridge_ringArithmeticBigintElemSubExternLimbsSubMod(JNIEnv* km_env, jclass km_clazz, jlong r, jlong a, jlong b, jlong m, jlong numLimbs) {
     (void)km_env;
@@ -65,10 +65,9 @@ JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_arithmetic_bigint_Arithme
     ring_core_0_17_14__LIMBS_sub_mod((void*)(uintptr_t)r, (void*)(uintptr_t)a, (void*)(uintptr_t)b, (void*)(uintptr_t)m, (uint64_t)numLimbs);
 }
 
-JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_arithmetic_bigint_ArithmeticBigintJniBridge_ringArithmeticBigintGatherExternLimbsSelect51232(JNIEnv* km_env, jclass km_clazz, jlong r, jlong table, jlong numLimbs, jlong i) {
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_arithmetic_bigint_ArithmeticBigintJniBridge_ringArithmeticBigintGatherExternLimbsSelect51232(JNIEnv* km_env, jclass km_clazz, jlong r, jlong table, jlong numLimbs, jlong i, jlong km_ret) {
     (void)km_env;
     (void)km_clazz;
-    int32_t km_res = ring_core_0_17_14__LIMBS_select_512_32((void*)(uintptr_t)r, (void*)(uintptr_t)table, (uint64_t)numLimbs, (uint64_t)i);
-    return (jint)km_res;
+    *(int*)(void*)(uintptr_t)km_ret = ring_core_0_17_14__LIMBS_select_512_32((void*)(uintptr_t)r, (void*)(uintptr_t)table, (uint64_t)numLimbs, (uint64_t)i);
 }
 

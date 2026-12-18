@@ -3,17 +3,16 @@
 
 package io.github.kotlinmania.ring.aead.aes
 
-import io.github.kotlinmania.cfgif.cfgif.cfgIf
-import io.github.kotlinmania.ring.aead.aes.ffi.AesKey
 import io.github.kotlinmania.ring.aead.aes.ffi.Counter
+import io.github.kotlinmania.ring.aead.nonce.NONCE_LEN
 import io.github.kotlinmania.ring.aead.nonce.Nonce
 import io.github.kotlinmania.ring.aead.overlapping.partialblock.PartialBlock
 import io.github.kotlinmania.ring.aead.quic.Sample
 import io.github.kotlinmania.ring.bb.xor16
 import io.github.kotlinmania.ring.cpu.Features
-import io.github.kotlinmania.ring.cpu.getFeature
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.polyfill.unwrapconst.unwrapConst
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -23,105 +22,30 @@ import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU32
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public typealias Overlapping = io.github.kotlinmania.ring.aead.overlapping.base.Overlapping<UByte>
 
 public typealias OverlappingPartialBlock = PartialBlock<UByte>
 
-public sealed class Key {
-    public data class Hw(
-        public var value: io.github.kotlinmania.ring.aead.aes.hw.Key,
-    ) : Key()
-    public data class Vp(
-        public var value: io.github.kotlinmania.ring.aead.aes.vp.Key,
-    ) : Key()
-    public data class Fallback(
-        public var value: io.github.kotlinmania.ring.aead.aes.fallback.Key,
-    ) : Key()
+public expect sealed class Key {
+    public fun clone(): Key
 
-    public open fun encryptBlock(a: Block): Block =
-        when (this) {
-            is Key.Hw -> {
-                val (inner) = this
-                inner.encryptBlock(a)
-            }
-            is Key.Vp -> {
-                val (inner1) = this
-                inner1.encryptBlock(a)
-            }
-            is Key.Fallback -> {
-                val (inner2) = this
-                inner2.encryptBlock(a)
-            }
-        }
+    public fun encryptBlock(a: Block): Block
 
-    public open fun newMask(sample: Sample): UByteArray {
-        val sliceVal = this.encryptBlock(sample)
-        val b0 = sliceVal[0]
-        val b1 = sliceVal[1]
-        val b2 = sliceVal[2]
-        val b3 = sliceVal[3]
-        val b4 = sliceVal[4]
-        return ubyteArrayOf(b0, b1, b2, b3, b4)
-    }
+    public fun newMask(sample: Sample): UByteArray
 
     public companion object {
-        public fun new(bytes: KeyBytes, cpuFeatures: Features): Result<Key, Unspecified> {
-            when (val matchVal = cpuFeatures.getFeature()) {
-                null -> {}
-                else -> {
-                    val hwFeatures = matchVal
-                    return Result.Ok<Key, Unspecified>(
-                        Key.Hw(
-                            when (
-                                val tryResult =
-                                    io.github.kotlinmania.ring.aead.aes.hw.Key
-                                        .new(bytes, hwFeatures, cpuFeatures.getFeature())
-                            ) {
-                                is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
-                            },
-                        ),
-                    )
-                }
-            }
-            when (val matchVal1 = cpuFeatures.getFeature()) {
-                null -> {}
-                else -> {
-                    val vpFeatures = matchVal1
-                    return Result.Ok<Key, Unspecified>(
-                        Key.Vp(
-                            when (
-                                val tryResult =
-                                    io.github.kotlinmania.ring.aead.aes.vp.Key
-                                        .new(bytes, vpFeatures)
-                            ) {
-                                is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
-                            },
-                        ),
-                    )
-                }
-            }
-            return Result.Ok<Key, Unspecified>(
-                Key.Fallback(
-                    when (
-                        val tryResult =
-                            io.github.kotlinmania.ring.aead.aes.fallback.Key
-                                .new(bytes)
-                    ) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
-                    },
-                ),
-            )
-        }
+        public fun new(bytes: KeyBytes, cpuFeatures: Features): Result<Key, Unspecified>
     }
 }
 
-public val AES_128_KEY_LEN: Int = 128 / 8
+public val AES_128_KEY_LEN: Usize = 128u.toUsize() / 8u.toUsize()
 
-public val AES_256_KEY_LEN: Int = 256 / 8
+public val AES_256_KEY_LEN: Usize = 256u.toUsize() / 8u.toUsize()
 
 public sealed class KeyBytes {
     public data class Aes128(
@@ -135,9 +59,15 @@ public sealed class KeyBytes {
 // `Counter` is `ffi.Counter` as its representation is dictated by its use in
 // the FFI.
 public fun Counter.Companion.one(nonce: Nonce): Counter {
-    val value = UByteArray(BLOCK_LEN) { 0u.toUByte() }
-    nonce.asRef().copyInto(value, destinationOffset = 0)
-    value[BLOCK_LEN - 1] = 1u.toUByte()
+    val value = UByteArray(BLOCK_LEN.toIndex()) { 0u.toUByte() }
+    run {
+        val copyLen0 = value.size
+        val copyEnd0 = NONCE_LEN.toIndex()
+        val srcTmp0 = nonce.asRef()
+        check(0 in 0..copyEnd0 && copyEnd0 <= copyLen0 && srcTmp0.size == copyEnd0 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${copyEnd0 - 0})" }
+        srcTmp0.copyInto(value, destinationOffset = 0)
+    }
+    value[BLOCK_LEN - 1u] = 1u.toUByte()
     return Counter(value)
 }
 
@@ -149,18 +79,29 @@ public fun Counter.increment(): Iv {
 }
 
 public fun Counter.incrementByLessSafe(incrementBy: NonZeroU32) {
-    val sliceVal = this.value
-    val c0 = sliceVal[sliceVal.size - 4]
-    val c1 = sliceVal[sliceVal.size - 3]
-    val c2 = sliceVal[sliceVal.size - 2]
-    val c3 = sliceVal[sliceVal.size - 1]
+    val elements = this.value
     val oldValue: UInt =
         run {
-            val bytesTmp0 = ubyteArrayOf(c0, c1, c2, c3)
-            ((bytesTmp0[0].toUInt() shl 24) or (bytesTmp0[1].toUInt() shl 16) or (bytesTmp0[2].toUInt() shl 8) or bytesTmp0[3].toUInt())
+            val bytesTmp1 = ubyteArrayOf(elements[elements.size.toUsize() - 4u], elements[elements.size.toUsize() - 3u], elements[elements.size.toUsize() - 2u], elements[elements.size.toUsize() - 1u])
+            ((bytesTmp1[0].toUInt() shl 24) or (bytesTmp1[1].toUInt() shl 16) or (bytesTmp1[2].toUInt() shl 8) or bytesTmp1[3].toUInt())
         }
-    val newValue = oldValue.wrappingAdd(incrementBy.get().toUInt())
-    ubyteArrayOf(c0, c1, c2, c3) = UInt.toBeBytes(newValue)
+    val newValue = oldValue.wrappingAdd(incrementBy.get())
+    run {
+        val sliceVal =
+            run {
+                val rawBits = newValue
+                ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+            }
+        val part0 = sliceVal[0]
+        val part1 = sliceVal[1]
+        val part2 = sliceVal[2]
+        val part3 = sliceVal[3]
+        elements[elements.size.toUsize() - 4u] = part0
+        elements[elements.size.toUsize() - 3u] = part1
+        elements[elements.size.toUsize() - 2u] = part2
+        elements[elements.size.toUsize() - 1u] = part3
+    }
+    this.value = elements
 }
 
 /**
@@ -190,11 +131,11 @@ public open class Iv(
                 ),
                 { addr ->
                     Iv(
-                        (PrimitiveArrayLayouts.uByteArray(BLOCK_LEN)).readNative(addr),
+                        (PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())).readNative(addr),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uByteArray(BLOCK_LEN)).writeNative(addr, value.value)
+                    (PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())).writeNative(addr, value.value)
                 },
             )
 
@@ -206,9 +147,9 @@ public open class Iv(
 
 public typealias Block = UByteArray
 
-public val BLOCK_LEN: Int = 16
+public val BLOCK_LEN: Usize = 16u.toUsize()
 
-public val ZERO_BLOCK: Block = UByteArray(BLOCK_LEN) { 0u.toUByte() }
+public val ZERO_BLOCK: Block = UByteArray(BLOCK_LEN.toIndex()) { 0u.toUByte() }
 
 public interface EncryptBlock {
     public fun encryptBlock(block: Block): Block
@@ -228,8 +169,9 @@ internal fun encryptIvXorBlockUsingEncryptBlock(key: EncryptBlock, iv: Iv, block
 }
 
 internal fun encryptIvXorBlockUsingCtr32(key: EncryptCtr32, iv: Iv, block: Block): Block {
+    val block1 = block.copyOf()
     val ctr = Counter(iv.value)
     // This is OK because we're only encrypting one block.
-    key.ctr32EncryptWithin(block.asMut().into(), ctr)
-    return block
+    key.ctr32EncryptWithin(Overlapping.from(block1.chunksExactMut((block1.size + 1).toUsize()).intoRemainder()), ctr)
+    return block1
 }

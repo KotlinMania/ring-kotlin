@@ -18,11 +18,14 @@ import io.github.kotlinmania.ring.hmac.HMAC_SHA256
 import io.github.kotlinmania.ring.hmac.HMAC_SHA384
 import io.github.kotlinmania.ring.hmac.HMAC_SHA512
 import io.github.kotlinmania.ring.hmac.Key
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU32
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.chunks
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
 import io.github.kotlinmania.rustlang.core.slice.chunksMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // PBKDF2 derivation and verification.
 //
@@ -55,11 +58,12 @@ import io.github.kotlinmania.rustlang.core.slice.chunksMut
 // import ring.pbkdf2.derive
 // import ring.pbkdf2.verify
 //
+// private val PBKDF2_ALG: Algorithm = PBKDF2_HMAC_SHA256
+//
 // public typealias Credential = UByteArray
 //
 // internal fun doctestEntry() {
-//     val PBKDF2_ALG: Algorithm = PBKDF2_HMAC_SHA256
-//     val CREDENTIAL_LEN: Int = SHA256_OUTPUT_LEN
+//     val CREDENTIAL_LEN: Usize = SHA256_OUTPUT_LEN
 //     sealed class Error {
 //         public data object WrongUsernameOrPassword : Error()
 //
@@ -83,6 +87,10 @@ import io.github.kotlinmania.rustlang.core.slice.chunksMut
 //         public fun toLong(): Long = kmDiscriminant().toLong()
 //
 //         public fun toULong(): ULong = kmDiscriminant().toULong()
+//
+//         public fun toIsize(): Isize = kmDiscriminant().toIsize()
+//
+//         public fun toUsize(): Usize = kmDiscriminant().toUsize()
 //     }
 //     open class PasswordDatabase(
 //         public var pbkdf2Iterations: NonZeroU32,
@@ -92,7 +100,7 @@ import io.github.kotlinmania.rustlang.core.slice.chunksMut
 //     ) {
 //         public open fun storePassword(username: String, password: String) {
 //             val salt = this.salt(username)
-//             var toStore: Credential = UByteArray(CREDENTIAL_LEN) { 0u.toUByte() }
+//             val toStore: Credential = UByteArray(CREDENTIAL_LEN.toIndex()) { 0u.toUByte() }
 //             derive(PBKDF2_ALG, this.pbkdf2Iterations, salt, password.encodeToByteArray().map { it.toUByte() }, toStore)
 //             this.storage.put(RustAllocString.from(username), toStore)
 //         }
@@ -115,15 +123,15 @@ import io.github.kotlinmania.rustlang.core.slice.chunksMut
 //         // but common case that the user has used the same password for
 //         // multiple systems.
 //         public open fun salt(username: String): Vec<UByte, Global> {
-//             val salt = Vec.withCapacity<UByte>(this.dbSaltComponent.size + (username.encodeToByteArray().map { it.toUByte() }).size, PrimitiveLayouts.U8)
-//             salt.extend(this.dbSaltComponent.asRef())
+//             val salt = Vec.withCapacity<UByte>(this.dbSaltComponent.size.toUsize() + (username.encodeToByteArray().map { it.toUByte() }).size.toUsize(), PrimitiveLayouts.U8)
+//             salt.extend(this.dbSaltComponent)
 //             salt.extend(username.encodeToByteArray().map { it.toUByte() })
 //             return salt
 //         }
 //     }
 //     fun main() {
 //         // Normally these parameters would be loaded from a configuration file.
-//         var db = PasswordDatabase(pbkdf2Iterations = NonZeroU32.new(100000).unwrap(), dbSaltComponent = ubyteArrayOf(0xd6u.toUByte(), 0x26u.toUByte(), 0x98u.toUByte(), 0xdau.toUByte(), 0xf4u.toUByte(), 0xdcu.toUByte(), 0x50u.toUByte(), 0x52u.toUByte(), 0x24u.toUByte(), 0xf2u.toUByte(), 0x27u.toUByte(), 0xd1u.toUByte(), 0xfeu.toUByte(), 0x39u.toUByte(), 0x01u.toUByte(), 0x8au.toUByte()), storage = mutableMapOf())
+//         var db = PasswordDatabase(pbkdf2Iterations = NonZeroU32.new(100000)!!, dbSaltComponent = ubyteArrayOf(0xd6u.toUByte(), 0x26u.toUByte(), 0x98u.toUByte(), 0xdau.toUByte(), 0xf4u.toUByte(), 0xdcu.toUByte(), 0x50u.toUByte(), 0x52u.toUByte(), 0x24u.toUByte(), 0xf2u.toUByte(), 0x27u.toUByte(), 0xd1u.toUByte(), 0xfeu.toUByte(), 0x39u.toUByte(), 0x01u.toUByte(), 0x8au.toUByte()), storage = mutableMapOf())
 //         db.storePassword("alice", "@74d7]404j|W}6u")
 //         // An attempt to log in with the wrong password fails.
 //         check(db.verifyPassword("alice", "wrong password").isErr())
@@ -147,7 +155,7 @@ public open class Algorithm(
             value = v
         }
 
-    public open fun clone(): Algorithm = Algorithm(value)
+    public open fun clone(): Algorithm = Algorithm(value.clone())
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -228,9 +236,9 @@ internal fun tryDerive(algorithm: Algorithm, iterations: NonZeroU32, salt: List<
             is Result.Err<*, *> -> return Result.Err<Unit, DeriveError>(tryResult.errValue())
         }
     // Clear |out|.
-    out.fill(0)
+    out.fill(0u.toUByte())
     var idx: UInt = 0u
-    val outLen = out.size
+    val outLen = out.size.toUsize()
     for (chunk in out.chunksMut(outputLen)) {
         idx =
             when (val tryResult = (idx.checkedAdd(1u)?.let { Result.Ok<UInt, DeriveError>(it) } ?: Result.Err<UInt, DeriveError>(DeriveError.tooMuchOutputRequested(TooMuchOutputRequestedError.new(outLen))))) {
@@ -247,16 +255,21 @@ internal fun tryDerive(algorithm: Algorithm, iterations: NonZeroU32, salt: List<
     return Result.Ok<Unit, DeriveError>(Unit)
 }
 
-internal fun deriveBlock(secret: Key, iterations: NonZeroU32, salt: List<UByte>, idx: UInt, out: MutableList<UByte>, cpu: Features): Result<Unit, InputTooLongError<Int>> {
+internal fun deriveBlock(secret: Key, iterations: NonZeroU32, salt: List<UByte>, idx: UInt, out: MutableList<UByte>, cpu: Features): Result<Unit, InputTooLongError> {
     val ctx = Context.withKey(secret)
     ctx.update(salt)
-    ctx.update(UInt.toBeBytes(idx))
+    ctx.update(
+        run {
+            val rawBits = idx
+            ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+        }.asList(),
+    )
     var u =
         when (val tryResult = ctx.trySign(cpu)) {
             is Result.Ok<*, *> -> tryResult.okValue()
-            is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError<Int>>(tryResult.errValue())
+            is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError>(tryResult.errValue())
         }
-    var remaining: UInt = iterations.into()
+    var remaining: UInt = iterations.get()
     while (true) {
         xorAssignAtStart(out, u.asRef())
         if (remaining == 1u) {
@@ -269,10 +282,55 @@ internal fun deriveBlock(secret: Key, iterations: NonZeroU32, salt: List<UByte>,
         u =
             when (val tryResult = secret.sign(u.asRef(), cpu)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError<Int>>(tryResult.errValue())
+                is Result.Err<*, *> -> return Result.Err<Unit, InputTooLongError>(tryResult.errValue())
             }
     }
-    return Result.Ok<Unit, InputTooLongError<Int>>(Unit)
+    return Result.Ok<Unit, InputTooLongError>(Unit)
+}
+
+public sealed class DeriveError {
+    public data class SecretTooLong(
+        public var value: InputTooLongError,
+    ) : DeriveError()
+    public data class SaltTooLong(
+        public var value: InputTooLongError,
+    ) : DeriveError()
+    public data class TooMuchOutputRequested(
+        public var value: TooMuchOutputRequestedError,
+    ) : DeriveError()
+
+    public companion object {
+        public fun secretTooLong(value: InputTooLongError): DeriveError = DeriveError.SecretTooLong(value)
+
+        public fun saltTooLong(value: InputTooLongError): DeriveError = DeriveError.SaltTooLong(value)
+
+        public fun tooMuchOutputRequested(value: TooMuchOutputRequestedError): DeriveError = DeriveError.TooMuchOutputRequested(value)
+    }
+}
+
+public sealed class VerifyError {
+    public data class Mismatch(
+        public var value: Unit,
+    ) : VerifyError()
+    public data class SecretTooLong(
+        public var value: InputTooLongError,
+    ) : VerifyError()
+    public data class SaltTooLong(
+        public var value: InputTooLongError,
+    ) : VerifyError()
+    public data class PreviouslyDerivedEmpty(
+        public var value: Usize,
+    ) : VerifyError()
+
+    public companion object {
+        public fun mismatch(value: Unit): VerifyError = VerifyError.Mismatch(value)
+
+        public fun secretTooLong(value: InputTooLongError): VerifyError = VerifyError.SecretTooLong(value)
+
+        public fun saltTooLong(value: InputTooLongError): VerifyError = VerifyError.SaltTooLong(value)
+
+        public fun previouslyDerivedEmpty(value: Usize): VerifyError = VerifyError.PreviouslyDerivedEmpty(value)
+    }
 }
 
 /**
@@ -300,9 +358,9 @@ public fun verify(algorithm: Algorithm, iterations: NonZeroU32, salt: List<UByte
 internal fun tryVerify(algorithm: Algorithm, iterations: NonZeroU32, salt: List<UByte>, secret: List<UByte>, previouslyDerived: List<UByte>, cpu: Features): Result<Unit, VerifyError> {
     val digestAlg = algorithm.value.digestAlgorithm()
     if (previouslyDerived.isEmpty()) {
-        return Result.Err<Unit, VerifyError>(VerifyError.previouslyDerivedEmpty(0))
+        return Result.Err<Unit, VerifyError>(VerifyError.previouslyDerivedEmpty(0u.toUsize()))
     }
-    val derivedBuf = UByteArray((MAX_OUTPUT_LEN).toInt()) { 0u.toUByte() }
+    val derivedBuf = UByteArray(MAX_OUTPUT_LEN.toIndex()) { 0u.toUByte() }
     val outputLen = digestAlg.outputLen()
     val secret1 =
         when (val tryResult = Key.tryNew(algorithm.value, secret, cpu).mapErr(VerifyError::secretTooLong)) {
@@ -319,7 +377,7 @@ internal fun tryVerify(algorithm: Algorithm, iterations: NonZeroU32, salt: List<
                         run {
                             // `previouslyDerived` is so gigantic that PBKDF2 couldn't
                             // have been used to compute it.
-                            VerifyError.Mismatch(Unit)
+                            VerifyError.mismatch(Unit)
                         },
                     )
                 )
@@ -327,15 +385,15 @@ internal fun tryVerify(algorithm: Algorithm, iterations: NonZeroU32, salt: List<
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue())
             }
-        val derivedChunk = ((derivedBuf).sliceArray(0 until previouslyDerivedChunk.size))
-        derivedChunk.fill(0)
-        when (val tryResult = deriveBlock(secret1, iterations, salt, idx, derivedChunk.toMutableList(), cpu).mapErr(VerifyError::saltTooLong)) {
+        val derivedChunk = derivedBuf.chunksExactMut((derivedBuf.size + 1).toUsize()).intoRemainder().subList(0, previouslyDerivedChunk.size)
+        derivedChunk.fill(0u.toUByte())
+        when (val tryResult = deriveBlock(secret1, iterations, salt, idx, derivedChunk, cpu).mapErr(VerifyError::saltTooLong)) {
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<Unit, VerifyError>(tryResult.errValue())
         }
         // Note: This isn't fully constant-time-safe. Note: Fix that.
         val currentBlockMatches =
-            if (verifySlicesAreEqual(derivedChunk.asList(), previouslyDerivedChunk).isOk()) {
+            if (verifySlicesAreEqual(derivedChunk, previouslyDerivedChunk).isOk()) {
                 1
             } else {
                 0
@@ -343,7 +401,7 @@ internal fun tryVerify(algorithm: Algorithm, iterations: NonZeroU32, salt: List<
         matches = matches and currentBlockMatches
     }
     if (matches == 0) {
-        return Result.Err<Unit, VerifyError>(VerifyError.Mismatch(Unit))
+        return Result.Err<Unit, VerifyError>(VerifyError.mismatch(Unit))
     }
     return Result.Ok<Unit, VerifyError>(Unit)
 }

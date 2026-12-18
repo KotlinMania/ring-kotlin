@@ -35,20 +35,6 @@ public open class PublicKeyComponents<B>(
     override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object {
-        public fun <B> from(publicKey: PublicKey): PublicKeyComponents<B> =
-            PublicKeyComponents(
-                n =
-                    publicKey
-                        .inner()
-                        .n()
-                        .beBytes()
-                        .collect(),
-                e =
-                    publicKey
-                        .inner()
-                        .e()
-                        .beBytes()
-                        .collect(),
-            )
+        public fun <B> from(publicKey: PublicKey, fromIterBFn: (Iterable<UByte>) -> B): PublicKeyComponents<B> = PublicKeyComponents(n = fromIterBFn(publicKey.inner().n().beBytes()), e = fromIterBFn(publicKey.inner().e().beBytes()))
     }
 }

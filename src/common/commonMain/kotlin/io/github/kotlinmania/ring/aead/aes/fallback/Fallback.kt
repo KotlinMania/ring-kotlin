@@ -1,7 +1,6 @@
 // port-lint: source aead/aes/fallback.rs
 package io.github.kotlinmania.ring.aead.aes.fallback
 
-import io.github.kotlinmania.ring.aead.aes.BLOCK_LEN
 import io.github.kotlinmania.ring.aead.aes.Block
 import io.github.kotlinmania.ring.aead.aes.EncryptBlock
 import io.github.kotlinmania.ring.aead.aes.EncryptCtr32
@@ -35,12 +34,12 @@ public open class Key(
     public var inner: AesKey,
 ) : EncryptBlock,
     EncryptCtr32 {
-    public open fun clone(): Key = Key(inner)
+    public open fun clone(): Key = Key(inner.clone())
 
     public override fun encryptBlock(block: Block): Block =
         run {
             fun aesNohwEncrypt(a: Block, r: MutPtr, key: AesKey) = encryptBlockExternAesNohwEncrypt(a, r, key)
-            this.inner.encryptBlock(::aesNohwEncrypt, block)
+            (this.inner).encryptBlock(::aesNohwEncrypt, block)
         }
 
     public override fun encryptIvXorBlock(iv: Iv, block: Block): Block = encryptIvXorBlockUsingEncryptBlock(this, iv, block)
@@ -48,7 +47,7 @@ public open class Key(
     public override fun ctr32EncryptWithin(inOut: Overlapping, ctr: Counter) {
         run {
             fun aesNohwCtr32EncryptBlocks(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: AesKey, ivec: Counter) = ctr32EncryptWithinExternAesNohwCtr32EncryptBlocks(input, output, blocks, key, ivec)
-            this.inner.ctr32EncryptBlocks(::aesNohwCtr32EncryptBlocks, inOut, ctr)
+            (this.inner).ctr32EncryptBlocks(::aesNohwCtr32EncryptBlocks, inOut, ctr)
         }
     }
 

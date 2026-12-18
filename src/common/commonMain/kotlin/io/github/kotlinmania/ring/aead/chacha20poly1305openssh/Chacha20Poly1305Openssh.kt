@@ -7,6 +7,7 @@ import io.github.kotlinmania.ring.aead.Aad
 import io.github.kotlinmania.ring.aead.TAG_LEN
 import io.github.kotlinmania.ring.aead.chacha.Counter
 import io.github.kotlinmania.ring.aead.chacha.KEY_LEN
+import io.github.kotlinmania.ring.aead.chacha.Overlapping
 import io.github.kotlinmania.ring.aead.chacha20poly1305.begin
 import io.github.kotlinmania.ring.aead.nonce.Nonce
 import io.github.kotlinmania.ring.aead.poly1305.sign
@@ -16,8 +17,11 @@ import io.github.kotlinmania.ring.error.erase
 import io.github.kotlinmania.ring.error.inputtoolong.InputTooLongError
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.polyfill.slice.splitFirstChunkMut
-import io.github.kotlinmania.rustlang.core.mem.splitAt
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.slice.splitAt
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // The [chacha20-poly1305@openssh.com] AEAD-ish construct.
 //
@@ -60,17 +64,26 @@ public open class SealingKey(
      * much larger than SSH's 256KB maximum record size.
      */
     public open fun sealInPlace(sequenceNumber: UInt, plaintextInCiphertextOut: MutableList<UByte>, tagOut: UByteArray) {
-        var tagOut1 = tagOut
+        val tagOut1 = tagOut
         // Note/Note(SemVer): Refactor API to return an error.
-        val (lenInOut: UByteArray, dataAndPaddingInOut) = splitFirstChunkMut(plaintextInCiphertextOut).unwrap()
+        val (lenInOut: MutableList<UByte>, dataAndPaddingInOut) = splitFirstChunkMut(plaintextInCiphertextOut, PACKET_LENGTH_LEN)!!
         val cpu = features()
         // Note/Note(SemVer): Refactor API to return an error.
-        val (counter, polyKey) = begin(this.key.k2, makeNonce(sequenceNumber), Aad.from(lenInOut), dataAndPaddingInOut, cpu).mapErr({ erase<InputTooLongError<Int>>(it) }).unwrap()
-        run<Counter> { this.key.k1.encryptSingleBlockWithCtr0(makeNonce(sequenceNumber), lenInOut, cpu) }
-        this.key.k2.encrypt(counter, dataAndPaddingInOut.into(), cpu)
+        val (counter, polyKey) = begin(this.key.k2, makeNonce(sequenceNumber), Aad.from(lenInOut), dataAndPaddingInOut, cpu).mapErr({ erase<InputTooLongError<Usize>>(it) }).unwrap()
+        run<Counter> {
+            run {
+                val subSlice1 = lenInOut.toUByteArray()
+                try {
+                    this.key.k1.encryptSingleBlockWithCtr0(makeNonce(sequenceNumber), subSlice1, cpu, PACKET_LENGTH_LEN)
+                } finally {
+                    for (subIdx1 in subSlice1.indices) lenInOut[subIdx1] = subSlice1[subIdx1]
+                }
+            }
+        }
+        this.key.k2.encrypt(counter, Overlapping.from(dataAndPaddingInOut), cpu)
         val tupleStructVal = sign(polyKey, plaintextInCiphertextOut, cpu)
         val tag = tupleStructVal.value
-        tagOut1 = tag
+        (tag).copyInto(tagOut1)
     }
 
     public companion object {
@@ -95,8 +108,8 @@ public open class OpeningKey(
      */
     public open fun decryptPacketLength(sequenceNumber: UInt, encryptedPacketLength: UByteArray): UByteArray {
         val cpu = features()
-        val packetLength = encryptedPacketLength
-        run<Counter> { this.key.k1.encryptSingleBlockWithCtr0(makeNonce(sequenceNumber), packetLength, cpu) }
+        val packetLength = encryptedPacketLength.copyOf()
+        run<Counter> { this.key.k1.encryptSingleBlockWithCtr0(makeNonce(sequenceNumber), packetLength, cpu, PACKET_LENGTH_LEN) }
         return packetLength
     }
 
@@ -112,14 +125,14 @@ public open class OpeningKey(
      * and must not be used.
      */
     public open fun openInPlace(sequenceNumber: UInt, ciphertextInPlaintextOut: MutableList<UByte>, tag: UByteArray): Result<List<UByte>, Unspecified> {
-        val (packetLength: UByteArray, afterPacketLength) =
-            when (val tryResult = splitFirstChunkMut(ciphertextInPlaintextOut).okOr(Unspecified())) {
+        val (packetLength: MutableList<UByte>, afterPacketLength) =
+            when (val tryResult = (splitFirstChunkMut(ciphertextInPlaintextOut, PACKET_LENGTH_LEN)?.let { Result.Ok<Pair<MutableList<UByte>, MutableList<UByte>>, Unspecified>(it) } ?: Result.Err<Pair<MutableList<UByte>, MutableList<UByte>>, Unspecified>(Unspecified()))) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue())
             }
         val cpu = features()
         val (counter, polyKey) =
-            when (val tryResult = begin(this.key.k2, makeNonce(sequenceNumber), Aad.from(packetLength), afterPacketLength, cpu).mapErr({ erase<InputTooLongError<Int>>(it) })) {
+            when (val tryResult = begin(this.key.k2, makeNonce(sequenceNumber), Aad.from(packetLength), afterPacketLength, cpu).mapErr({ erase<InputTooLongError<Usize>>(it) })) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue())
             }
@@ -132,7 +145,7 @@ public open class OpeningKey(
             is Result.Err<*, *> -> return Result.Err<List<UByte>, Unspecified>(tryResult.errValue())
         }
         // Won't panic because the length was checked above.
-        val afterPacketLength1 = ciphertextInPlaintextOut.subList(PACKET_LENGTH_LEN, ciphertextInPlaintextOut.size)
+        val afterPacketLength1 = ciphertextInPlaintextOut.subList(PACKET_LENGTH_LEN.toIndex(), ciphertextInPlaintextOut.size)
         this.key.k2.encrypt(counter, Overlapping.from(afterPacketLength1), cpu)
         return Result.Ok<List<UByte>, Unspecified>(afterPacketLength1)
     }
@@ -152,14 +165,24 @@ public open class Key(
     public companion object {
         public fun new(keyMaterial: UByteArray): Key {
             // The first half becomes K_2 and the second half becomes K_1.
-            val (k2, k1) = keyMaterial.splitAt(KEY_LEN)
+            val (k2, k1) = keyMaterial.chunksExactMut((keyMaterial.size + 1).toUsize()).intoRemainder().splitAt(KEY_LEN)
             return Key(
                 k1 =
-                    io.github.kotlinmania.ring.aead.chacha.Key
-                        .new(k1.toUByteArray()),
+                    io.github.kotlinmania.ring.aead.chacha.Key.new(
+                        run {
+                            val slice = k1
+                            check(slice.size == KEY_LEN.toIndex())
+                            slice.toUByteArray()
+                        },
+                    ),
                 k2 =
-                    io.github.kotlinmania.ring.aead.chacha.Key
-                        .new(k2.toUByteArray()),
+                    io.github.kotlinmania.ring.aead.chacha.Key.new(
+                        run {
+                            val slice = k2
+                            check(slice.size == KEY_LEN.toIndex())
+                            slice.toUByteArray()
+                        },
+                    ),
             )
         }
     }
@@ -182,16 +205,17 @@ internal fun makeNonce(sequenceNumber: UInt): Nonce {
 /**
  * The length of key.
  */
-public val KEY_LEN: Int = KEY_LEN * 2
+public val KEY_LEN: Usize = KEY_LEN * 2u
 
 /**
  * The length in bytes of the `packetLength` field in a SSH packet.
  */
-public val PACKET_LENGTH_LEN: Int = 4
+public val PACKET_LENGTH_LEN: Usize = 4u.toUsize()
 
 // 32 bits
 
 /**
  * The length in bytes of an authentication tag.
  */
-public val TAG_LEN: Int = TAG_LEN
+public val TAG_LEN: Usize
+    get() = TAG_LEN

@@ -10,18 +10,24 @@ import io.github.kotlinmania.ring.arithmetic.bigint.modulus.beBytes
 import io.github.kotlinmania.ring.arithmetic.bigint.modulus.clone
 import io.github.kotlinmania.ring.arithmetic.bigint.modulusvalue.OwnedModulusValue
 import io.github.kotlinmania.ring.arithmetic.bigint.newRR
-import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
+import io.github.kotlinmania.ring.arithmetic.montgomery.RR
 import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.bits.asUsizeBytesRoundedUp
+import io.github.kotlinmania.ring.bits.compareTo
+import io.github.kotlinmania.ring.bits.fromByteLenBitLengthUsize
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
-import io.github.kotlinmania.ring.ec.suiteb.ops.N
 import io.github.kotlinmania.ring.error.erase
 import io.github.kotlinmania.ring.error.inputtoolong.InputTooLongError
 import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
-import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.ring.error.keyrejected.tooLarge
+import io.github.kotlinmania.ring.error.keyrejected.tooSmall
+import io.github.kotlinmania.ring.rsa.N
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 
 /**
@@ -29,7 +35,7 @@ import io.github.kotlinmania.untrusted.input.Input
  */
 public open class PublicModulus(
     internal var value: OwnedModulus<N>,
-    internal var oneRR: One<N>,
+    internal var oneRR: One<N, RR>,
 ) {
     public open fun clone(): PublicModulus {
         val value = this.value
@@ -55,30 +61,30 @@ public open class PublicModulus(
      *
      * There are no leading zeros.
      */
-    public open fun beBytes(): Iterator<UByte> = this.value.beBytes()
+    public open fun beBytes(): ExactSizeIterator<*, UByte> = this.value.beBytes()
 
     /**
      * The length of the modulus in bits.
      */
-    public open fun lenBits(): BitLength<Int> = this.value.lenBits()
+    public open fun lenBits(): BitLength<Usize> = this.value.lenBits()
 
     public open fun value(cpuFeatures: Features): Modulus<N> = this.value.modulus(cpuFeatures)
 
-    public open fun oneRR(): Elem<N, Unencoded> = this.oneRR.asRef()
+    public open fun oneRR(): Elem<N, RR> = this.oneRR.asRef()
 
     public companion object {
-        public fun fromBeBytes(n: Input, allowedBitLengths: RangeInclusive<BitLength<Int>>, cpuFeatures: Features): Result<PublicModulus, KeyRejected> {
+        public fun fromBeBytes(n: Input, allowedBitLengths: RangeInclusive<BitLength<Usize>>, cpuFeatures: Features): Result<PublicModulus, KeyRejected> {
             // `pkcs1Encode` depends on this not being small. Otherwise,
             // `pkcs1Encode` would generate padding that is invalid (too few 0xFF
             // bytes) for very small keys.
-            val MIN_BITS: BitLength<Int> = BitLength.fromBits(1024)
+            val MIN_BITS: BitLength<Usize> = BitLength.fromBits(1024u.toUsize())
             // See `PublicKey.fromModulusAndExponent` for background on the step
             // numbering.
             val minBits = allowedBitLengths.start()
             val maxBits = allowedBitLengths.end()
             // Step 3 / Step c for `n` (out of order).
             val value =
-                when (val tryResult = OwnedModulusValue.fromBeBytes(n)) {
+                when (val tryResult = OwnedModulusValue.fromBeBytes<N>(n)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<PublicModulus, KeyRejected>(tryResult.errValue())
                 }
@@ -87,7 +93,7 @@ public open class PublicModulus(
             // the public modulus to be exactly 2048 or 3072 bits, but we are more
             // flexible to be compatible with other commonly-used crypto libraries.
             check(minBits >= MIN_BITS)
-            val bitsRoundedUp = BitLength.fromByteLen(bits.asUsizeBytesRoundedUp()).mapErr({ erase<InputTooLongError<Int>>(it) }).unwrap()
+            val bitsRoundedUp = fromByteLenBitLengthUsize(bits.asUsizeBytesRoundedUp()).mapErr({ erase<InputTooLongError<Usize>>(it) }).unwrap()
             // Note: safe?
             if (bitsRoundedUp < minBits) {
                 return Result.Err<PublicModulus, KeyRejected>(KeyRejected.tooSmall())

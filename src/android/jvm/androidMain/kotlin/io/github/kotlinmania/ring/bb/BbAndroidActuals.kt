@@ -4,6 +4,7 @@ package io.github.kotlinmania.ring.bb
 
 import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 private object BbJniBridge {
@@ -16,4 +17,4 @@ private object BbJniBridge {
 }
 
 public actual fun cryptoMemcmp(a: ConstPtr, b: ConstPtr, len: NonZeroSizeT): CInt =
-    BbJniBridge.ringBbCryptoMemcmp(a.rawAddress, b.rawAddress, len.get().toLong())
+    BbJniBridge.ringBbCryptoMemcmp(a.rawAddress, b.rawAddress, len.get().toLong()).toCInt()

@@ -8,6 +8,7 @@ import io.github.kotlinmania.ring.aead.aes.ffi.Counter
 import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -20,7 +21,7 @@ private object AeadAesFallbackJniBridge {
     }
 
     @JvmStatic
-    external fun ringAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey: Long, bits: Long, key: Long): Int
+    external fun ringAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey: Long, bits: Int, key: Long): Int
 
     @JvmStatic
     external fun ringAeadAesFallbackEncryptBlockExternAesNohwEncrypt(a: Long, r: Long, key: Long)
@@ -29,20 +30,8 @@ private object AeadAesFallbackJniBridge {
     external fun ringAeadAesFallbackCtr32EncryptWithinExternAesNohwCtr32EncryptBlocks(input: Long, output: Long, blocks: Long, key: Long, ivec: Long)
 }
 
-internal actual fun newExternAesNohwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt {
-    val bitsLayout = BitLength.typeLayout<CInt>(PrimitiveLayouts.I32)
-    val bitsSize = maxOf(1L, bitsLayout.sizeBytes)
-    val bitsAlign = maxOf(1L, bitsLayout.alignBytes)
-    var bitsAddr = 0L
-    try {
-        bitsAddr = kmAlloc(bitsSize, bitsAlign)
-        bitsLayout.writeNative(bitsAddr, bits)
-        val kmResult = AeadAesFallbackJniBridge.ringAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey.rawAddress, bitsAddr, key.rawAddress)
-        return kmResult
-    } finally {
-        if (bitsAddr != 0L) kmDealloc(bitsAddr, bitsSize, bitsAlign)
-    }
-}
+internal actual fun newExternAesNohwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt =
+    AeadAesFallbackJniBridge.ringAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey.rawAddress, bits.value.toInt(), key.rawAddress).toCInt()
 
 internal actual fun encryptBlockExternAesNohwEncrypt(a: Block, r: MutPtr, key: AesKey) {
     val aLayout = PrimitiveArrayLayouts.uByteArray(a.size)

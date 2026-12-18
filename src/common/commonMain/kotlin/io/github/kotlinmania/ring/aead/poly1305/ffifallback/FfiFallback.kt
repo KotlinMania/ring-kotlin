@@ -14,9 +14,10 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Note/Note(MSRV): change to `public(super)`.
 public open class State(
@@ -26,19 +27,21 @@ public open class State(
     // final one.
     public open fun updateInternal(input: List<UByte>) {
         fun cryptoPoly1305Update(state: Poly1305StateSt, input1: ConstPtr, inLen: NonZeroSizeT) = updateInternalExternCryptoPoly1305Update(state, input1, inLen)
-        when (val matchVal = NonZeroUsize.new(input.size)) {
+        when (val matchVal = NonZeroUsize.new(input.size.toUsize())) {
             null -> {}
             else -> {
                 val len = matchVal
-                val input1 = input.asPtr()
-                cryptoPoly1305Update(this.state, input1, len)
+                withStackFrame { stackFrame1 ->
+                    val input1 = stackFrame1.allocPtr(input)
+                    cryptoPoly1305Update(this.state, input1, len)
+                }
             }
         }
     }
 
     public open fun finish(): Tag {
         fun cryptoPoly1305Finish(statep: Poly1305StateSt, mac: UByteArray) = finishExternCryptoPoly1305Finish(statep, mac)
-        val tag = Tag(UByteArray(TAG_LEN) { 0u.toUByte() })
+        val tag = Tag(UByteArray(TAG_LEN.toIndex()) { 0u.toUByte() })
         cryptoPoly1305Finish(this.state, tag.value)
         return tag
     }

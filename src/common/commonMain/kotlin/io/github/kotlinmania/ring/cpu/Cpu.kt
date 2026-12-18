@@ -7,88 +7,37 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.sizeOf
+import io.github.kotlinmania.rustlang.core.toUsize
 
-public interface GetFeature<T> {
-    public fun getFeature(): T?
-}
+public fun Values.getFeatureUnit(): Unit? = Unit
 
-public fun Values.getFeature(): Unit? = Unit
+public expect fun features(): Features
 
-public fun <A, B> Values.getFeatureAB(): Pair<A, B>? =
-    run {
-        val matchVal = Pair(this.getFeatureAB(), this.getFeatureAB())
-        when {
-            matchVal.first != null && matchVal.second != null -> {
-                val a = matchVal.first!!
-                val b = matchVal.second!!
-                Pair(a, b)
-            }
-            else -> null
-        }
-    }
+public expect val CAPS_STATIC: UInt
 
-public fun <A, B, C> Values.getFeatureABC(): Triple<A, B, C>? =
-    run {
-        val matchVal = Triple(this.getFeatureABC(), this.getFeatureABC(), this.getFeatureABC())
-        when {
-            matchVal.first != null && matchVal.second != null && matchVal.third != null -> {
-                val a = matchVal.first!!
-                val b = matchVal.second!!
-                val c = matchVal.third!!
-                Triple(a, b, c)
-            }
-            else -> null
-        }
-    }
-
-public fun features(): Features = featureflags.getOrInit()
+public expect val FORCE_DYNAMIC_DETECTION_HONORED: Unit
 
 /**
  * A witness indicating that CPU features have been detected and cached.
  *
  * This is a zero-sized type so that it can be "stored" wherever convenient.
  */
-public open class Features(
-    public var value: NotSend,
+public expect class Features(
+    value: NotSend,
 ) {
+    public var value: NotSend
+
     public var field0: NotSend
-        get() = value
-        set(v) {
-            value = v
-        }
 
-    public open fun clone(): Features = Features(value)
+    public fun clone(): Features
 
-    public open fun values(): Values = Values(values = get(this), cpu = this)
+    public fun values(): Values
 
     public companion object {
-        public val TYPE_LAYOUT: StructTypeLayout<Features> =
-            StructTypeLayout(
-                StructLayout.compute(
-                    name = "Features",
-                    fields =
-                        listOf(
-                            FieldSpec("value", NotSend.typeLayout().sizeBytes, NotSend.typeLayout().alignBytes),
-                        ),
-                    repr = ReprKind.RUST,
-                ),
-                { addr ->
-                    Features(
-                        (NotSend.typeLayout()).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value")),
-                    )
-                },
-                { addr, value ->
-                    (NotSend.typeLayout()).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("value"), value.value)
-                },
-            )
+        public val TYPE_LAYOUT: StructTypeLayout<Features>
 
-        public fun typeLayout(): StructTypeLayout<Features> = TYPE_LAYOUT
-
-        // SAFETY: This must only be called after CPU features have been written
-        // and synchronized.
-        public fun newAfterFeatureFlagsWrittenAndSyncedUnchecked(): Features = Features(NotSend.VALUE)
-
-        public fun newNoFeaturesToDetect(): Features = Features(NotSend.VALUE)
+        public fun typeLayout(): StructTypeLayout<Features>
     }
 }
 
@@ -128,14 +77,4 @@ public open class Values(
     }
 }
 
-public fun getOrInit(): Features = Features.newNoFeaturesToDetect()
-
-public fun get(cpuFeatures: Features): UInt = STATIC_DETECTED
-
-public val STATIC_DETECTED: UInt = 0u
-
-public val FORCE_DYNAMIC_DETECTION: UInt = 0u
-
-public val CAPS_STATIC: UInt = featureflags.STATIC_DETECTED and featureflags.FORCE_DYNAMIC_DETECTION.inv()
-
-public val FORCE_DYNAMIC_DETECTION_HONORED: Unit = check((CAPS_STATIC and featureflags.FORCE_DYNAMIC_DETECTION) == 0u)
+private val constCheckL186C6: Unit = check(sizeOf<Features>(typeLayoutT = Features.typeLayout()) == 0u.toUsize())

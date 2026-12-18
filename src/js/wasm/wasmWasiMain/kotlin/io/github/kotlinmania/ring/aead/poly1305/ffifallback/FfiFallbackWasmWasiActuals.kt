@@ -3,12 +3,13 @@
 package io.github.kotlinmania.ring.aead.poly1305.ffifallback
 
 import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init")
 private external fun wasiRingAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init(p0: Int, p1: Int)
 
@@ -26,7 +27,7 @@ internal actual fun newContextExternCryptoPoly1305Init(state: Poly1305StateSt, k
         stateLayout.writeNative(stateAddr, state)
         keyAddr = kmAlloc(keySize, keyAlign)
         keyLayout.writeNative(keyAddr, key)
-        wasiRingAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init(stateAddr.toInt(), keyAddr.toInt())
+        withFunctionsCalledByC { wasiRingAeadPoly1305FfiFallbackNewContextExternCryptoPoly1305Init(stateAddr.toInt(), keyAddr.toInt()) }
         val stateAfter = stateLayout.readNative(stateAddr)
         state.r0 = stateAfter.r0
         state.r1 = stateAfter.r1
@@ -60,7 +61,7 @@ internal actual fun updateInternalExternCryptoPoly1305Update(state: Poly1305Stat
     try {
         stateAddr = kmAlloc(stateSize, stateAlign)
         stateLayout.writeNative(stateAddr, state)
-        wasiRingAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update(stateAddr.toInt(), input1.rawAddress.toInt(), inLen.get().toLong())
+        withFunctionsCalledByC { wasiRingAeadPoly1305FfiFallbackUpdateInternalExternCryptoPoly1305Update(stateAddr.toInt(), input1.rawAddress.toInt(), inLen.get().toLong()) }
         val stateAfter = stateLayout.readNative(stateAddr)
         state.r0 = stateAfter.r0
         state.r1 = stateAfter.r1
@@ -99,7 +100,7 @@ internal actual fun finishExternCryptoPoly1305Finish(statep: Poly1305StateSt, ma
         statepLayout.writeNative(statepAddr, statep)
         macAddr = kmAlloc(macSize, macAlign)
         macLayout.writeNative(macAddr, mac)
-        wasiRingAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish(statepAddr.toInt(), macAddr.toInt())
+        withFunctionsCalledByC { wasiRingAeadPoly1305FfiFallbackFinishExternCryptoPoly1305Finish(statepAddr.toInt(), macAddr.toInt()) }
         val statepAfter = statepLayout.readNative(statepAddr)
         statep.r0 = statepAfter.r0
         statep.r1 = statepAfter.r1

@@ -2,7 +2,6 @@
 
 package io.github.kotlinmania.ring.ec.curve25519.ops
 
-import io.github.kotlinmania.ring.bssl.Result
 import io.github.kotlinmania.ring.ec.curve25519.ops.cinterop.ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase
 import io.github.kotlinmania.ring.ec.curve25519.ops.cinterop.ringEcCurve25519OpsX25519FeInvert
 import io.github.kotlinmania.ring.ec.curve25519.ops.cinterop.ringEcCurve25519OpsX25519FeIsnegative
@@ -13,8 +12,10 @@ import io.github.kotlinmania.ring.ec.curve25519.ops.cinterop.ringEcCurve25519Ops
 import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAllocZeroed
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
+import io.github.kotlinmania.rustlang.core.result.Result
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toCPointer
@@ -34,7 +35,7 @@ internal actual fun fromScalarmultBaseExternX25519GeScalarmultBase(h: ExtPoint, 
         hLayout.writeNative(hAddr, h)
         aAddr = kmAlloc(aSize, aAlign)
         aLayout.writeNative(aAddr, aValue)
-        ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(hAddr.toCPointer<ByteVar>(), aAddr.toCPointer<ByteVar>(), hasFe25519Adx)
+        ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(hAddr.toCPointer<ByteVar>(), aAddr.toCPointer<ByteVar>(), hasFe25519Adx.toInt())
         val hAfter = hLayout.readNative(hAddr)
         h.x = hAfter.x
         h.y = hAfter.y
@@ -156,7 +157,7 @@ public actual fun x25519FeTobytes(bytes: EncodedPoint, elem: Elem<T>) {
     }
 }
 
-public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result {
+public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): io.github.kotlinmania.ring.bssl.Result {
     val hLayout = ExtPoint.TYPE_LAYOUT
     val hSize = maxOf(1L, hLayout.sizeBytes)
     val hAlign = maxOf(1L, hLayout.alignBytes)
@@ -165,19 +166,28 @@ public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result
     val sSize = maxOf(1L, sLayout.sizeBytes)
     val sAlign = maxOf(1L, sLayout.alignBytes)
     var sAddr = 0L
+    val kmRetLayout =
+        io.github.kotlinmania.ring.bssl.Result
+            .typeLayout()
+    val kmRetSize = maxOf(1L, kmRetLayout.sizeBytes)
+    val kmRetAlign = maxOf(1L, kmRetLayout.alignBytes)
+    var kmRetAddr = 0L
     try {
         hAddr = kmAlloc(hSize, hAlign)
         hLayout.writeNative(hAddr, h)
         sAddr = kmAlloc(sSize, sAlign)
         sLayout.writeNative(sAddr, s)
-        val kmResult = Result(ringEcCurve25519OpsX25519GeFrombytesVartime(hAddr.toCPointer<ByteVar>(), sAddr.toCPointer<ByteVar>()))
+        kmRetAddr = kmAllocZeroed(kmRetSize, kmRetAlign)
+        ringEcCurve25519OpsX25519GeFrombytesVartime(hAddr.toCPointer<ByteVar>(), sAddr.toCPointer<ByteVar>(), kmRetAddr.toCPointer<ByteVar>())
         val hAfter = hLayout.readNative(hAddr)
         h.x = hAfter.x
         h.y = hAfter.y
         h.z = hAfter.z
         h.t = hAfter.t
-        return kmResult
+        return io.github.kotlinmania.ring.bssl
+            .Result(kmRetLayout.readNative(kmRetAddr).value)
     } finally {
+        if (kmRetAddr != 0L) kmDealloc(kmRetAddr, kmRetSize, kmRetAlign)
         if (sAddr != 0L) kmDealloc(sAddr, sSize, sAlign)
         if (hAddr != 0L) kmDealloc(hAddr, hSize, hAlign)
     }

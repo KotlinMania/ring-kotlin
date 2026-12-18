@@ -4,7 +4,7 @@
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern void ring_core_0_17_14__gcm_init_clmul(void*, void*);
-extern void ring_core_0_17_14__gcm_ghash_clmul(void*, void*, void*, uint64_t);
+extern void ring_core_0_17_14__gcm_ghash_clmul(void*, void*, void*, size_t);
 
 void ringAeadGcmClmulX8664mainNewExternGcmInitClmul(void* hTable, void* h) {
 #if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__i386__) || defined(_M_IX86)) || (defined(__x86_64__) || defined(_M_X64))

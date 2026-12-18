@@ -55,7 +55,6 @@ namespace {
 extern "C" {
 extern void ring_core_0_17_14__x25519_public_from_private_generic_masked(void*, void*, int32_t);
 extern void ring_core_0_17_14__x25519_scalar_mult_generic_masked(void*, void*, void*);
-extern void ring_core_0_17_14__x25519_scalar_mult_adx(void*, void*, void*);
 }
 
 static Napi::Value ringEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked_napi(const Napi::CallbackInfo& km_info) {
@@ -67,7 +66,7 @@ static Napi::Value ringEcCurve25519X25519X25519PublicFromPrivateExternX25519Publ
     return km_env.Undefined();
 }
 
-static Napi::Value ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked_napi(const Napi::CallbackInfo& km_info) {
+static Napi::Value ringEcCurve25519X25519X25519ScalarMultGenericMasked_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
     void* out = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* scalar = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
@@ -76,26 +75,9 @@ static Napi::Value ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGeneric
     return km_env.Undefined();
 }
 
-static Napi::Value ringEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx_napi(const Napi::CallbackInfo& km_info) {
-    Napi::Env km_env = km_info.Env();
-    void* out = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
-    void* scalar = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
-    void* point = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0));
-#if (defined(__x86_64__) || defined(_M_X64)) && !defined(_WIN32)
-    ring_core_0_17_14__x25519_scalar_mult_adx(out, scalar, point);
-#else
-    (void)out;
-    (void)scalar;
-    (void)point;
-    errno = ENOSYS;
-#endif
-    return km_env.Undefined();
-}
-
 static void register_ec_curve25519_x25519_napi(Napi::Env env, Napi::Object exports) {
     exports.Set("ringEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked", Napi::Function::New(env, ringEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked_napi));
-    exports.Set("ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked", Napi::Function::New(env, ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked_napi));
-    exports.Set("ringEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx", Napi::Function::New(env, ringEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx_napi));
+    exports.Set("ringEcCurve25519X25519X25519ScalarMultGenericMasked", Napi::Function::New(env, ringEcCurve25519X25519X25519ScalarMultGenericMasked_napi));
 }
 
 static KmNapiRegistrarNode registrar_node = { &register_ec_curve25519_x25519_napi, nullptr };

@@ -54,7 +54,7 @@ namespace {
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
 extern void ring_core_0_17_14__CRYPTO_poly1305_init(void*, void*);
-extern void ring_core_0_17_14__CRYPTO_poly1305_update(void*, void*, uint64_t);
+extern void ring_core_0_17_14__CRYPTO_poly1305_update(void*, void*, size_t);
 extern void ring_core_0_17_14__CRYPTO_poly1305_finish(void*, void*);
 }
 

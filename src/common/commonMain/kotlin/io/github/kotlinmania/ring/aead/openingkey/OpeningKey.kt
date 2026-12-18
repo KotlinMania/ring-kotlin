@@ -8,6 +8,7 @@ import io.github.kotlinmania.ring.aead.algorithm.Algorithm
 import io.github.kotlinmania.ring.aead.lesssafekey.LessSafeKey
 import io.github.kotlinmania.ring.aead.unboundkey.UnboundKey
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -85,7 +86,7 @@ public open class OpeningKey<N : NonceSequence>(
      *
      * val ciphertextAndTagLen = inOut[ciphertextAndTag].len()
      * inOut.copyWithin(ciphertextAndTag, 0)
-     * val plaintext = when (val tryResult = key.openInPlace(aad, inOut[0 until ciphertextAndTagLen])) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
+     * val plaintext = when (val tryResult = key.openInPlace(aad, inOut[0 until ciphertextAndTagLen.toIndex()])) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * return Result.Ok(Unit)
      * ```
      *
@@ -112,7 +113,7 @@ public open class OpeningKey<N : NonceSequence>(
      *
      * This reassembly can be accomplished with three calls to `openWithin()`.
      */
-    public open fun openWithin(aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ciphertextAndTag: RangeFrom<Int>): Result<MutableList<UByte>, Unspecified> {
+    public open fun openWithin(aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ciphertextAndTag: RangeFrom<Usize>): Result<MutableList<UByte>, Unspecified> {
         return this.key.openWithin(
             when (val tryResult = this.nonceSequence.advance()) {
                 is Result.Ok<*, *> -> tryResult.okValue()

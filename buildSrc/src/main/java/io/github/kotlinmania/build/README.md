@@ -1,14 +1,13 @@
 # Product build helpers
 
-This directory contains the Java helpers used to build the template's product
+This directory contains the four Java helpers used to build the template's product
 artifacts. Their source documentation uses Java 23+ Markdown JavaDoc (`///`).
 The implementation still targets the Java 21 toolchain configured in
 `buildSrc/build.gradle.kts`; changing documentation syntax does not change that target.
 
 | Helper | Responsibility | Integration |
 | --- | --- | --- |
-| [NodeFfiBuilder](NodeFfiBuilder.java) | Compiles and links N-API addon binaries from supported binding settings. | `FfiBuildSupport` registers a `buildNode…` task for each desktop platform. |
-| [FfiToolchain](FfiToolchain.java) | Names each desktop platform's compiler, linker, headers and libraries. | `FfiBuildSupport` builds every JNI library and Node addon with them. |
+| [NodeFfiBuilder](NodeFfiBuilder.java) | Compiles and links N-API addon binaries from supported binding settings. | The root build registers `buildNode…` tasks using `BuildToolTask`. |
 | [SwiftManifestEnforcer](SwiftManifestEnforcer.java) | Adds a missing macOS platform declaration to a generated Swift package manifest. | The root build invokes it after tasks ending in `generateSPMPackage`. |
 | [SwiftExportSharder](SwiftExportSharder.java) | Shards oversized generated Swift Export `.kt`, `.h`, and `.swift` files into `<= 1 MiB` shards. | Invoked after `SwiftExportTask` and `generateSPMPackage`. |
 | [BuildToolTask](BuildToolTask.java) | Adapts a helper's `run(String...)` method to Gradle task execution. | Supplies class/argument inputs and propagates failures. |
@@ -21,20 +20,17 @@ directly from these source locations; the product build does not import their to
 
 ## NodeFfiBuilder
 
-The Gradle integration constructs `buildNode<Name><Debug|Release>For<Platform>` for
-each desktop platform, and `buildNode<Name>` for all of them. Each depends on the npm
-header-install task, supplies the project/addon/build/output directories, the selected
-Node version/executable and the platform with its toolchain's commands, and forwards
+The existing Gradle integration constructs a task named `buildNode` plus the
+configured FFI name. It depends on the npm header-install task, supplies the
+project/addon/build directories and selected Node version/executable, and forwards
 Gradle's offline setting. The helper itself does not install npm packages or compilers.
 
 The argument contract is:
 
 ```text
 --project-dir DIR --addon-dir DIR --build-dir DIR
-[--output-dir DIR] [--platform SLUG]
 [--node EXECUTABLE] [--node-version VERSION] [--headers-dir DIR]
-[--cc ARGUMENT]... [--cxx ARGUMENT]... [--link-flag ARGUMENT]...
-[--linker EXECUTABLE] [--configuration Debug|Release] [--offline]
+[--cc EXECUTABLE] [--cxx EXECUTABLE] [--linker EXECUTABLE] [--offline]
 ```
 
 `--help` prints this contract without building. Directory arguments resolve relative
@@ -44,8 +40,7 @@ native-source and output paths are checked against the owning project. Explicit
 header/include/library inputs are not a complete hermetic dependency inventory.
 
 The installed Node executable reports its version, platform and architecture and
-resolves `node-addon-api`. `--platform` names the platform to build for (`macos-aarch64`,
-`linux-x86_64`, `linux-aarch64` or `windows-x86_64`); without it, that Node's own. Supported
+resolves `node-addon-api`. Only x64 and ARM64 host runtimes are accepted. Supported
 binding settings cover target/default lists, selected compiler/linker options and
 simple `OS`/`target_arch` equality or inequality conditions. Unknown settings fail;
 this is not a complete GYP evaluator. Recognized node-addon-api expansion markers
@@ -54,21 +49,24 @@ are handled internally rather than executed as arbitrary binding scripts.
 Header selection uses an explicit directory first, then matching headers beside
 the installed Node executable, then a release cache/download. Official release
 files are checked against `SHASUMS256.txt`. Offline mode requires existing usable
-inputs. Windows also needs the matching Node import library. `--cc`, `--cxx` and
-`--link-flag` are given once for each argument of the command they make, and are never a
-shell command line. Every platform's compiler takes clang's arguments; Windows is built
-with the MinGW sysroot, and a library a `binding.gyp` names `x.lib` is linked as `-lx`.
+inputs. Windows also needs the matching Node import library. Compiler executable
+overrides are individual executable values, not shell command lines.
+
+`--platform <os>-<arch>` builds for another desktop platform. The caller names a clang
+for it with `--cc` and `--cxx`, its target and sysroot with one `--compiler-argument`
+each, and where the binary goes with `--output-dir`. Windows is then built by that
+clang and its MinGW sysroot, not by Microsoft's tools. With `--prebuilt-dir`, a binary
+already in that directory is taken as it is instead of being compiled.
 
 Outputs and side effects:
 
-- Addon binaries replace `<target>.node` in `--output-dir`, or else in
-  `<addon>/build/<Debug|Release>/`; except for Windows a leading `lib` is removed from the
-  target's output filename.
+- Addon binaries replace `<addon>/build/Release/<target>.node`; on non-Windows
+  hosts a leading `lib` is removed from the target's output filename.
 - Release archives, checksum files, extracted headers and Windows import libraries
   are cached under `<build>/node-ffi/`.
 - Temporary objects and logs use `<build>/tmp/node-ffi/` and are cleaned per call.
-- The build receipt replaces `<build>/reports/node-ffi/<addon-directory-name>.json`, with
-  `-<platform>` after the name when `--platform` is given and `-debug` after that for Debug.
+- The build receipt replaces `<build>/reports/node-ffi/<addon-directory-name>.json`,
+  with `-<os>-<arch>` after the name when `--platform` is given.
   Errors before its path is established produce a diagnostic without a receipt.
 - The ordinary command wait is five minutes, followed on timeout by forced process
   termination; the final forced-exit wait has no independent deadline.
@@ -129,8 +127,16 @@ Kotlin/Native never ingest multi-megabyte single-file translation units.
 ## BuildToolTask
 
 Configure `toolClass` with a fully qualified helper class and `arguments` with an
-ordered list. `FfiBuildSupport` calls `invoke` with `NodeFfiBuilder` directly, because the
-toolchain its arguments name is found, or fetched, when the task runs.
+ordered list. The existing template uses this pattern for Node builds:
+
+```kotlin
+toolClass.set(NodeFfiBuilder::class.java.name)
+arguments.addAll(
+    "--project-dir", projectDir.absolutePath,
+    "--addon-dir", addonDirectory.absolutePath,
+    "--build-dir", layout.buildDirectory.get().asFile.absolutePath,
+)
+```
 
 The caller declares real task dependencies, files and outputs. The adapter's input
 annotations alone do not make arbitrary helper operations cacheable. Invocation

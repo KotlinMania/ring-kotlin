@@ -3,8 +3,8 @@
 #include <errno.h>
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern uint64_t ring_core_0_17_14__aesni_gcm_encrypt(void*, void*, uint64_t, void*, void*, void*, void*);
-extern uint64_t ring_core_0_17_14__aesni_gcm_decrypt(void*, void*, uint64_t, void*, void*, void*, void*);
+extern size_t ring_core_0_17_14__aesni_gcm_encrypt(void*, void*, size_t, void*, void*, void*, void*);
+extern size_t ring_core_0_17_14__aesni_gcm_decrypt(void*, void*, size_t, void*, void*, void*, void*);
 
 uint64_t ringAeadAesgcmAeshwclmulmovbeX8664mainSealExternAesniGcmEncrypt(void* input, void* output, uint64_t len, void* key, void* ivec, void* htable, void* xi) {
 #if (defined(__x86_64__) || defined(_M_X64))

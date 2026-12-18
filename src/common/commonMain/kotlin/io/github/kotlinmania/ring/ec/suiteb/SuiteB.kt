@@ -1,7 +1,7 @@
 // port-lint: source ec/suite_b.rs
 package io.github.kotlinmania.ring.ec.suiteb
 
-import io.github.kotlinmania.ring.aead.Tag
+import io.github.kotlinmania.ring.arithmetic.montgomery.R
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.ec.Curve
 import io.github.kotlinmania.ring.ec.keys.KeyPair
@@ -9,6 +9,7 @@ import io.github.kotlinmania.ring.ec.keys.Seed
 import io.github.kotlinmania.ring.ec.suiteb.ops.Elem
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
 import io.github.kotlinmania.ring.ec.suiteb.ops.Point
+import io.github.kotlinmania.ring.ec.suiteb.ops.Q
 import io.github.kotlinmania.ring.ec.suiteb.ops.a
 import io.github.kotlinmania.ring.ec.suiteb.ops.b
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemMul
@@ -23,16 +24,14 @@ import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.io.der.bitStringWithNoUnusedBits
 import io.github.kotlinmania.ring.io.der.expectTagAndGetValue
+import io.github.kotlinmania.ring.io.der.from
 import io.github.kotlinmania.ring.io.der.nested
 import io.github.kotlinmania.ring.io.der.smallNonnegativeInteger
 import io.github.kotlinmania.ring.pkcs8.Template
 import io.github.kotlinmania.ring.pkcs8.Version
 import io.github.kotlinmania.ring.pkcs8.unwrapKey
-import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.untrusted.input.Input
 import io.github.kotlinmania.untrusted.reader.Reader
@@ -122,9 +121,9 @@ internal fun verifyJacobianPointIsOnTheCurve(q: Modulus<Q>, p: Point): Result<El
     //
     val z2 = q.elemSquared(z)
     val z4 = q.elemSquared(z2)
-    val z4A = q.elemProduct(z4, Elem.from(q.a()))
-    val z6 = q.elemProduct(z4, z2)
-    val z6B = q.elemProduct(z6, Elem.from(q.b()))
+    val z4A: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R> = q.elemProduct(z4, Elem.from(q.a()))
+    val z6: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R> = q.elemProduct(z4, z2)
+    val z6B: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R> = q.elemProduct(z6, Elem.from(q.b()))
     when (val tryResult = verifyAffinePointIsOnTheCurveScaled(q, Pair(x, y), z4A, z6B)) {
         is Result.Ok<*, *> -> tryResult.okValue()
         is Result.Err<*, *> -> return Result.Err<Elem<R>, Unspecified>(tryResult.errValue())
@@ -181,7 +180,9 @@ public fun keyPairFromPkcs8(curve: Curve, template: Template, input: Input, cpuF
             val tryResult =
                 ecPrivateKey.readAll(KeyRejected.invalidEncoding(), { input1 ->
                     // https://tools.ietf.org/html/rfc5915#section-3
-                    nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, KeyRejected.invalidEncoding(), { input2: Reader -> keyPairFromPkcs8(template, input2) })
+                    nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, KeyRejected.invalidEncoding(), { input2: Reader ->
+                        keyPairFromPkcs8Inner(template, input2)
+                    })
                 })
         ) {
             is Result.Ok<*, *> -> tryResult.okValue()
@@ -190,7 +191,7 @@ public fun keyPairFromPkcs8(curve: Curve, template: Template, input: Input, cpuF
     return keyPairFromBytes(curve, privateKey, publicKey, cpuFeatures)
 }
 
-internal fun keyPairFromPkcs8(template: Template, input: Reader): Result<Pair<Input, Input>, KeyRejected> {
+internal fun keyPairFromPkcs8Inner(template: Template, input: Reader): Result<Pair<Input, Input>, KeyRejected> {
     val version =
         when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
             is Result.Ok<*, *> -> tryResult.okValue()

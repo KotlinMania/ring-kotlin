@@ -53,15 +53,16 @@ namespace {
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
-extern int32_t ring_core_0_17_14__bssl_constant_time_test_main(void);
+extern int ring_core_0_17_14__bssl_constant_time_test_main(void);
 extern void ring_core_0_17_14__bssl_constant_time_test_conditional_memcpy(void*, void*, uint64_t);
 extern void ring_core_0_17_14__bssl_constant_time_test_conditional_memxor(void*, void*, uint64_t);
 }
 
 static Napi::Value ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain_napi(const Napi::CallbackInfo& km_info) {
     Napi::Env km_env = km_info.Env();
-    int32_t km_res = ring_core_0_17_14__bssl_constant_time_test_main();
-    return Napi::Number::New(km_env, static_cast<int32_t>(km_res));
+    void* km_ret = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
+    *(int*)km_ret = ring_core_0_17_14__bssl_constant_time_test_main();
+    return km_env.Undefined();
 }
 
 static Napi::Value ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy_napi(const Napi::CallbackInfo& km_info) {

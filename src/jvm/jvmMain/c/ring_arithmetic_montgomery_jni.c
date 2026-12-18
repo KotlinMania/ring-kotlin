@@ -56,48 +56,13 @@ struct JNINativeInterface_ {
 #endif
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern void ring_core_0_17_14__bn_mul4x_mont(void*, void*, void*, void*, void*, uint64_t);
-extern void ring_core_0_17_14__bn_mul_mont_nohw(void*, void*, void*, void*, void*, uint64_t);
-extern int32_t ring_core_0_17_14__bn_from_montgomery_in_place(void*, uint64_t, void*, uint64_t, void*, uint64_t, void*);
-extern uint64_t ring_core_0_17_14__limbs_mul_add_limb(void*, void*, uint64_t, uint64_t);
+extern int ring_core_0_17_14__bn_from_montgomery_in_place(void*, size_t, void*, size_t, void*, size_t, void*);
+extern uint64_t ring_core_0_17_14__limbs_mul_add_limb(void*, void*, uint64_t, size_t);
 
-JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_arithmetic_montgomery_ArithmeticMontgomeryJniBridge_ringArithmeticMontgomeryLimbsMulMontExternBnMul4xMont(JNIEnv* km_env, jclass km_clazz, jlong r, jlong a, jlong b, jlong n, jlong n0, jlong len) {
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_arithmetic_montgomery_ArithmeticMontgomeryJniBridge_ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(JNIEnv* km_env, jclass km_clazz, jlong r, jlong numR, jlong a, jlong numA, jlong n, jlong numN, jlong n0, jlong km_ret) {
     (void)km_env;
     (void)km_clazz;
-#if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__x86_64__) || defined(_M_X64))
-    ring_core_0_17_14__bn_mul4x_mont((void*)(uintptr_t)r, (void*)(uintptr_t)a, (void*)(uintptr_t)b, (void*)(uintptr_t)n, (void*)(uintptr_t)n0, (uint64_t)len);
-#else
-    (void)r;
-    (void)a;
-    (void)b;
-    (void)n;
-    (void)n0;
-    (void)len;
-    errno = ENOSYS;
-#endif
-}
-
-JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_arithmetic_montgomery_ArithmeticMontgomeryJniBridge_ringArithmeticMontgomeryLimbsMulMontExternBnMulMontNohw(JNIEnv* km_env, jclass km_clazz, jlong r, jlong a, jlong b, jlong n, jlong n0, jlong len) {
-    (void)km_env;
-    (void)km_clazz;
-#if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__arm__) || defined(_M_ARM)) || (defined(__x86_64__) || defined(_M_X64))
-    ring_core_0_17_14__bn_mul_mont_nohw((void*)(uintptr_t)r, (void*)(uintptr_t)a, (void*)(uintptr_t)b, (void*)(uintptr_t)n, (void*)(uintptr_t)n0, (uint64_t)len);
-#else
-    (void)r;
-    (void)a;
-    (void)b;
-    (void)n;
-    (void)n0;
-    (void)len;
-    errno = ENOSYS;
-#endif
-}
-
-JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_arithmetic_montgomery_ArithmeticMontgomeryJniBridge_ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace(JNIEnv* km_env, jclass km_clazz, jlong r, jlong numR, jlong a, jlong numA, jlong n, jlong numN, jlong n0) {
-    (void)km_env;
-    (void)km_clazz;
-    int32_t km_res = ring_core_0_17_14__bn_from_montgomery_in_place((void*)(uintptr_t)r, (uint64_t)numR, (void*)(uintptr_t)a, (uint64_t)numA, (void*)(uintptr_t)n, (uint64_t)numN, (void*)(uintptr_t)n0);
-    return (jint)km_res;
+    *(int*)(void*)(uintptr_t)km_ret = ring_core_0_17_14__bn_from_montgomery_in_place((void*)(uintptr_t)r, (uint64_t)numR, (void*)(uintptr_t)a, (uint64_t)numA, (void*)(uintptr_t)n, (uint64_t)numN, (void*)(uintptr_t)n0);
 }
 
 JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_ring_arithmetic_montgomery_ArithmeticMontgomeryJniBridge_ringArithmeticMontgomeryLimbsMulAddLimb(JNIEnv* km_env, jclass km_clazz, jlong r, jlong a, jlong b, jlong numLimbs) {

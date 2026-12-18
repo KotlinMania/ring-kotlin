@@ -8,6 +8,8 @@ import io.github.kotlinmania.ring.ec.suiteb.curve.P256
 import io.github.kotlinmania.ring.ec.suiteb.curve.P384
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateKeyOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicKeyOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.p256.PRIVATE_KEY_OPS
+import io.github.kotlinmania.ring.ec.suiteb.ops.p256.PUBLIC_KEY_OPS
 import io.github.kotlinmania.ring.ec.suiteb.privatekey.bigEndianAffineFromJacobian
 import io.github.kotlinmania.ring.ec.suiteb.privatekey.privateKeyAsScalar
 import io.github.kotlinmania.ring.ec.suiteb.publickey.parseUncompressedPoint
@@ -40,7 +42,7 @@ import io.github.kotlinmania.untrusted.input.Input
  */
 public val ECDH_P256: Algorithm = Algorithm(curve = P256, ecdh = ::p256Ecdh)
 
-internal fun p256Ecdh(out: MutableList<UByte>, myPrivateKey: Seed, peerPublicKey: Input, cpu: Features): Result<Unit, Unspecified> = ecdh(P256.PRIVATE_KEY_OPS, P256.PUBLIC_KEY_OPS, out, myPrivateKey, peerPublicKey, cpu)
+internal fun p256Ecdh(out: MutableList<UByte>, myPrivateKey: Seed, peerPublicKey: Input, cpu: Features): Result<Unit, Unspecified> = ecdh(PRIVATE_KEY_OPS, PUBLIC_KEY_OPS, out, myPrivateKey, peerPublicKey, cpu)
 
 /**
  * ECDH using the NSA Suite B
@@ -63,7 +65,7 @@ internal fun p256Ecdh(out: MutableList<UByte>, myPrivateKey: Seed, peerPublicKey
  */
 public val ECDH_P384: Algorithm = Algorithm(curve = P384, ecdh = ::p384Ecdh)
 
-internal fun p384Ecdh(out: MutableList<UByte>, myPrivateKey: Seed, peerPublicKey: Input, cpu: Features): Result<Unit, Unspecified> = ecdh(P384.PRIVATE_KEY_OPS, P384.PUBLIC_KEY_OPS, out, myPrivateKey, peerPublicKey, cpu)
+internal fun p384Ecdh(out: MutableList<UByte>, myPrivateKey: Seed, peerPublicKey: Input, cpu: Features): Result<Unit, Unspecified> = ecdh(io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, io.github.kotlinmania.ring.ec.suiteb.ops.p384.PUBLIC_KEY_OPS, out, myPrivateKey, peerPublicKey, cpu)
 
 internal fun ecdh(privateKeyOps: PrivateKeyOps, publicKeyOps: PublicKeyOps, out: MutableList<UByte>, myPrivateKey: Seed, peerPublicKey: Input, cpu: Features): Result<Unit, Unspecified> {
     // The NIST SP 800-56Ar2 steps are from section 5.7.1.2 Elliptic Curve

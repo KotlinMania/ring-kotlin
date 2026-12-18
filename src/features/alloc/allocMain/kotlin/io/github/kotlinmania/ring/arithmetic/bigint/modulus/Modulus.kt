@@ -9,6 +9,7 @@ import io.github.kotlinmania.ring.arithmetic.bigint.modulusvalue.OwnedModulusVal
 import io.github.kotlinmania.ring.arithmetic.bigint.modulusvalue.clone
 import io.github.kotlinmania.ring.arithmetic.bigint.unwrapImpossibleLenMismatchError
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
+import io.github.kotlinmania.ring.arithmetic.n0.LIMBS_USED
 import io.github.kotlinmania.ring.arithmetic.n0.N0
 import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.cpu.Features
@@ -19,9 +20,13 @@ import io.github.kotlinmania.ring.limb.limbsDoubleMod
 import io.github.kotlinmania.ring.limb.limbsNegativeOdd
 import io.github.kotlinmania.ring.limb.unstrippedBeBytes
 import io.github.kotlinmania.ring.polyfill.leadingzerosskipped.LeadingZerosStripped
-import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.ring.polyfill.leadingzerosskipped.new
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * The modulus *m* for a ring ℤ/mℤ, along with the precomputed values needed
@@ -73,18 +78,21 @@ public open class OwnedModulus<M>(
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<Elem<L, Unencoded>, Unspecified>(tryResult.errValue())
         }
-        var limbs = BoxedLimbs.zero<M>(l.limbs().size)
+        val limbs = BoxedLimbs.zero<L>(l.limbs().size.toUsize())
         run {
-            val dstTmp0 = limbs
+            val dstTmp0 = limbs.derefMut()
+            val copyLen0 = dstTmp0.size
+            val copyEnd0 = this.inner.limbs().size
             val srcTmp0 = this.inner.limbs()
+            check(0 in 0..copyEnd0 && copyEnd0 <= copyLen0 && srcTmp0.size == copyEnd0 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${copyEnd0 - 0})" }
             for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
         }
-        return Result.Ok<Elem<L, Unencoded>, Unspecified>(Elem(limbs = limbs, encoding = PhantomData()))
+        return Result.Ok<Elem<L, Unencoded>, Unspecified>(Elem<L, Unencoded>(limbs = limbs, encoding = PhantomData()))
     }
 
-    public open fun modulus(cpuFeatures: Features): Modulus<M> = Modulus<M>(limbs = this.inner.limbs(), n0 = this.n0, lenBits = this.lenBits(), m = PhantomData(), cpuFeatures = cpuFeatures)
+    public open fun modulus(cpuFeatures: Features): Modulus<M> = Modulus<M>(limbs = this.inner.limbs(), n0 = this.n0.clone(), lenBits = this.lenBits(), m = PhantomData(), cpuFeatures = cpuFeatures)
 
-    public open fun lenBits(): BitLength<Int> = this.inner.lenBits()
+    public open fun lenBits(): BitLength<Usize> = this.inner.lenBits()
 
     public companion object {
         public fun <M> from(n: OwnedModulusValue<M>): OwnedModulus<M> {
@@ -95,10 +103,10 @@ public open class OwnedModulus<M>(
                     fun bnNegInvModRU64(n1: ULong): ULong = fromExternBnNegInvModRU64(n1)
                     // Note: u64.from isn't guaranteed to be constant time.
                     var nModR: ULong = n.limbs()[0]
-                    if (N0.LIMBS_USED == 2) {
+                    if (N0.LIMBS_USED == 2u.toUsize()) {
                         // Note: If we use `<< LIMB_BITS` here then 64-bit builds
                         // fail to compile because of `deny(exceedingBitshifts)`.
-                        check(LIMB_BITS == 32)
+                        check(LIMB_BITS == 32u.toUsize())
                         nModR = nModR or (n.limbs()[1] shl 32)
                     }
                     N0.precalculated(bnNegInvModRU64(nModR))
@@ -108,20 +116,20 @@ public open class OwnedModulus<M>(
     }
 }
 
-public fun <M : PublicModulus> OwnedModulus<M>.clone(): OwnedModulus<M> = OwnedModulus(inner = this.inner.clone(), n0 = this.n0)
+public fun <M : PublicModulus> OwnedModulus<M>.clone(): OwnedModulus<M> = OwnedModulus(inner = this.inner.clone(), n0 = this.n0.clone())
 
-public fun <M : PublicModulus> OwnedModulus<M>.beBytes(): LeadingZerosStripped<Iterator<UByte>, UByte> = LeadingZerosStripped.new(unstrippedBeBytes(this.inner.limbs()))
+public fun <M : PublicModulus> OwnedModulus<M>.beBytes(): LeadingZerosStripped<UByte> = LeadingZerosStripped.new(unstrippedBeBytes(this.inner.limbs()))
 
 public open class Modulus<M>(
     internal var limbs: List<Limb>,
     internal var n0: N0,
-    internal var lenBits: BitLength<Int>,
+    internal var lenBits: BitLength<Usize>,
     public var m: PhantomData<M>,
     internal var cpuFeatures: Features,
 ) {
     public open fun oneR(out: MutableList<Limb>) {
-        check(this.limbs.size == out.size)
-        val r = this.limbs.size * LIMB_BITS
+        check(this.limbs.size.toUsize() == out.size.toUsize())
+        val r = this.limbs.size.toUsize() * LIMB_BITS
         // out = 2**r - m where m = self.
         limbsNegativeOdd(out, this.limbs)
         val lgM = this.lenBits().asBits()
@@ -129,28 +137,26 @@ public open class Modulus<M>(
         // When m's length is a multiple of LIMB_BITS, which is the case we
         // most want to optimize for, then we already have
         // out == 2**r - m == 2**r (mod m).
-        if (leadingZeroBitsInM != 0) {
+        if (leadingZeroBitsInM != 0u.toUsize()) {
             check(leadingZeroBitsInM < LIMB_BITS)
-            // Correct out to 2**(lg m) (mod m). `limbsNegativeOdd` flipped
-            // all the leading zero bits to ones. Flip them back.
-            out.lastOrNull()!! = out.lastOrNull()!! and ((0uL.inv()) shr leadingZeroBitsInM)
+            out[out.size.toUsize() - 1u] = out[out.size.toUsize() - 1u] and ((0uL.inv()) shr leadingZeroBitsInM.toInt())
             // Now we have out == 2**(lg m) (mod m). Keep doubling until we get
             // to 2**r (mod m).
-            for (unused in 0 until leadingZeroBitsInM) {
-                limbsDoubleMod(out, this.limbs).unwrapOrElse(unwrapImpossibleLenMismatchError)
+            for (ignored in 0u.toUsize() until leadingZeroBitsInM) {
+                limbsDoubleMod(out, this.limbs).unwrapOrElse({ arg0 -> unwrapImpossibleLenMismatchError<Unit>(arg0) })
             }
         }
         // Now out == 2**r (mod m) == 1*R.
     }
 
     // Note: Note Avoid duplication with `Modulus`.
-    public open fun allocZero(): Storage<M> = Storage(limbs = BoxedLimbs.zero<M>(this.limbs.size))
+    public open fun allocZero(): Storage<M> = Storage(limbs = BoxedLimbs.zero<M>(this.limbs.size.toUsize()))
 
     public open fun limbs(): List<Limb> = this.limbs
 
     public open fun n0(): N0 = this.n0
 
-    public open fun lenBits(): BitLength<Int> = this.lenBits
+    public open fun lenBits(): BitLength<Usize> = this.lenBits
 
     public open fun cpuFeatures(): Features = this.cpuFeatures
 

@@ -7,6 +7,7 @@ import io.github.kotlinmania.ring.bb.cinterop.ringBbCommonTestConstantTimeCondit
 import io.github.kotlinmania.ring.bb.cinterop.ringBbCommonTestConstantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor
 import io.github.kotlinmania.ring.bb.cinterop.ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAllocZeroed
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -14,8 +15,22 @@ import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toCPointer
 
-internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result =
-    Result(ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain())
+internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result {
+    val kmRetLayout =
+        io.github.kotlinmania.ring.bssl.Result
+            .typeLayout()
+    val kmRetSize = maxOf(1L, kmRetLayout.sizeBytes)
+    val kmRetAlign = maxOf(1L, kmRetLayout.alignBytes)
+    var kmRetAddr = 0L
+    try {
+        kmRetAddr = kmAllocZeroed(kmRetSize, kmRetAlign)
+        ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(kmRetAddr.toCPointer<ByteVar>())
+        return io.github.kotlinmania.ring.bssl
+            .Result(kmRetLayout.readNative(kmRetAddr).value)
+    } finally {
+        if (kmRetAddr != 0L) kmDealloc(kmRetAddr, kmRetSize, kmRetAlign)
+    }
+}
 
 internal actual fun constantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dst: UByteArray, src: UByteArray, b: BoolMask) {
     val dstLayout = PrimitiveArrayLayouts.uByteArray(dst.size)

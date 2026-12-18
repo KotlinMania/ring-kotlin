@@ -1,7 +1,6 @@
 // port-lint: source rsa/keypair.rs
 package io.github.kotlinmania.ring.rsa.keypair
 
-import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.arithmetic.LimbSliceError
 import io.github.kotlinmania.ring.arithmetic.bigint.Elem
 import io.github.kotlinmania.ring.arithmetic.bigint.One
@@ -21,21 +20,25 @@ import io.github.kotlinmania.ring.arithmetic.bigint.newRRR
 import io.github.kotlinmania.ring.arithmetic.bigint.privateexponent.PrivateExponent
 import io.github.kotlinmania.ring.arithmetic.bigint.verifyInversesConsttime
 import io.github.kotlinmania.ring.arithmetic.montgomery.R
+import io.github.kotlinmania.ring.arithmetic.montgomery.RR
+import io.github.kotlinmania.ring.arithmetic.montgomery.Rrr
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
 import io.github.kotlinmania.ring.bits.BitLength
+import io.github.kotlinmania.ring.bits.compareTo
 import io.github.kotlinmania.ring.bits.halfRoundedUp
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.digest.digest
-import io.github.kotlinmania.ring.ec.suiteb.ops.N
 import io.github.kotlinmania.ring.error.erase
 import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
+import io.github.kotlinmania.ring.error.keyrejected.privateModulusLenNotMultipleOf512Bits
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.io.der.nested
 import io.github.kotlinmania.ring.io.der.smallNonnegativeInteger
 import io.github.kotlinmania.ring.pkcs8.Version
 import io.github.kotlinmania.ring.pkcs8.unwrapKey
 import io.github.kotlinmania.ring.rand.SecureRandom
+import io.github.kotlinmania.ring.rsa.N
 import io.github.kotlinmania.ring.rsa.PRIVATE_KEY_PUBLIC_MODULUS_MAX_BITS
 import io.github.kotlinmania.ring.rsa.keypaircomponents.KeyPairComponents
 import io.github.kotlinmania.ring.rsa.padding.RsaEncoding
@@ -43,9 +46,11 @@ import io.github.kotlinmania.ring.rsa.padding.encode
 import io.github.kotlinmania.ring.rsa.publicexponent.PublicExponent
 import io.github.kotlinmania.ring.rsa.publickey.PublicKey
 import io.github.kotlinmania.ring.rsa.publickeycomponents.PublicKeyComponents
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 import io.github.kotlinmania.untrusted.reader.Reader
 import kotlin.io.encoding.Base64
@@ -84,7 +89,7 @@ public open class KeyPair internal constructor(
      *
      * A signature has the same length as the public modulus.
      */
-    public open fun publicModulusLen(): Int = this.public().modulusLen()
+    public open fun publicModulusLen(): Usize = this.public().modulusLen()
 
     public override fun publicKey(): PublicKey = this.public()
 
@@ -109,7 +114,7 @@ public open class KeyPair internal constructor(
      */
     public open fun sign(paddingAlg: RsaEncoding, rng: SecureRandom, msg: List<UByte>, signature: MutableList<UByte>): Result<Unit, Unspecified> {
         val cpuFeatures = features()
-        if (signature.size != this.public().modulusLen()) {
+        if (signature.size.toUsize() != this.public().modulusLen()) {
             return Result.Err<Unit, Unspecified>(Unspecified())
         }
         val mHash = digest(paddingAlg.digestAlg(), msg)
@@ -155,7 +160,7 @@ public open class KeyPair internal constructor(
      * Panics if `inOut` is not `self.public().modulusLen()`.
      */
     public open fun privateExponentiate(base: List<UByte>, cpuFeatures: Features): Result<Elem<N, Unencoded>, Unspecified> {
-        check(base.size == this.public().modulusLen())
+        check(base.size.toUsize() == this.public().modulusLen())
         // RFC 8017 Section 5.1.2: RSADP, using the Chinese Remainder Theorem
         // with Garner's algorithm.
         val n =
@@ -190,7 +195,7 @@ public open class KeyPair internal constructor(
             }
         // Step 2.b.ii isn't needed since there are only two primes.
         // Step 2.b.iii.
-        val h =
+        val h: Elem<P, Unencoded> =
             run {
                 val p = this.p.modulus.modulus(cpuFeatures)
                 val m21 = elemReducedOnce(p.allocZero(), m2, p, qBits)
@@ -212,8 +217,8 @@ public open class KeyPair internal constructor(
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Elem<N, Unencoded>, Unspecified>(tryResult.errValue())
             }
-        val qModN1 = elemMul(nOne, qModN, n)
-        val qTimesH = elemMul(qModN1, h1, n)
+        val qModN1: Elem<N, R> = elemMul(nOne, qModN, n)
+        val qTimesH: Elem<N, Unencoded> = elemMul(qModN1, h1, n)
         val m22 =
             when (val tryResult = elemWiden(n.allocZero(), m2, n, qBits)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -457,7 +462,7 @@ public open class KeyPair internal constructor(
             return KeyPair.fromComponents(components1, features())
         }
 
-        public fun fromComponents(structArg0: KeyPairComponents<List<UByte>, Public>, cpuFeatures: Features): Result<KeyPair, KeyRejected> {
+        public fun fromComponents(structArg0: KeyPairComponents<List<UByte>, List<UByte>>, cpuFeatures: Features): Result<KeyPair, KeyRejected> {
             val publicKey = structArg0.publicKey
             val d = structArg0.d
             val p = structArg0.p
@@ -488,7 +493,7 @@ public open class KeyPair internal constructor(
             val n = Input.from(publicKey.n)
             val e = Input.from(publicKey.e)
             val publicKey1 =
-                when (val tryResult = PublicKey.fromModulusAndExponent(n, e, BitLength.fromBits(2048), PRIVATE_KEY_PUBLIC_MODULUS_MAX_BITS, PublicExponent.v65537, cpuFeatures)) {
+                when (val tryResult = PublicKey.fromModulusAndExponent(n, e, BitLength.fromBits(2048u.toUsize()), PRIVATE_KEY_PUBLIC_MODULUS_MAX_BITS, PublicExponent.C_65537, cpuFeatures)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
                 }
@@ -504,12 +509,12 @@ public open class KeyPair internal constructor(
             // Steps 5.a and 5.b are omitted, as explained above.
             val nBits = publicKey1.inner().n().lenBits()
             val p2 =
-                when (val tryResult = PrivatePrime.new(p1, nBits, cpuFeatures)) {
+                when (val tryResult = PrivatePrime.new<P>(p1, nBits, cpuFeatures)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
                 }
             val q2 =
-                when (val tryResult = PrivatePrime.new(q1, nBits, cpuFeatures)) {
+                when (val tryResult = PrivatePrime.new<Q>(q1, nBits, cpuFeatures)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
                 }
@@ -533,8 +538,8 @@ public open class KeyPair internal constructor(
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
                 }
-            val pModN1 = elemMul(nOne, pModN, n1)
-            val pqModN = elemMul(qModN, pModN1, n1)
+            val pModN1: Elem<N, R> = elemMul(nOne, pModN, n1)
+            val pqModN: Elem<N, Unencoded> = elemMul(qModN, pModN1, n1)
             if (!pqModN.isZero()) {
                 return Result.Err<KeyPair, KeyRejected>(KeyRejected.inconsistentComponents())
             }
@@ -571,21 +576,21 @@ public open class KeyPair internal constructor(
             // because we don't (in the long term) have a good way to do modulo
             // with an even modulus.
             // Step 7.f.
-            val qInv3 = elemMul(p2.oneRR.asRef(), qInv2, pm)
+            val qInv3: Elem<P, R> = elemMul(p2.oneRR.asRef(), qInv2, pm)
             val qModP = elemReduced(pm.allocZero(), qModN, pm, q2.modulus.lenBits())
-            val qModP1 = elemMul(p2.oneRR.asRef(), qModP, pm)
+            val qModP1: Elem<P, Unencoded> = elemMul(p2.oneRR.asRef(), qModP, pm)
             when (val tryResult = verifyInversesConsttime(qInv3, qModP1, pm).mapErr({ param0 -> KeyRejected.inconsistentComponents() })) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
             }
             // This should never fail since `n` and `e` were validated above.
             val p3 =
-                when (val tryResult = PrivateCrtPrime.new(p2, dP1, cpuFeatures)) {
+                when (val tryResult = PrivateCrtPrime.new<P>(p2, dP1, cpuFeatures)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
                 }
             val q3 =
-                when (val tryResult = PrivateCrtPrime.new(q2, dQ1, cpuFeatures)) {
+                when (val tryResult = PrivateCrtPrime.new<Q>(q2, dQ1, cpuFeatures)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<KeyPair, KeyRejected>(tryResult.errValue())
                 }
@@ -594,12 +599,24 @@ public open class KeyPair internal constructor(
     }
 }
 
-public open class PrivatePrime<M>(
+public open class PrivatePrime<M> internal constructor(
     public var modulus: OwnedModulus<M>,
-    public var oneRR: One<M>,
+    oneRRCtorArg: One<M, RR>,
 ) {
+    public var oneRR: One<M, RR> = oneRRCtorArg
+        internal set
+
     public companion object {
-        public fun <M> new(p: Input, nBits: BitLength<Int>, cpuFeatures: Features): Result<PrivatePrime<M>, KeyRejected> {
+        public operator fun <M> invoke(
+            modulus: OwnedModulus<M>,
+            oneRR: One<M, RR>,
+        ): PrivatePrime<M> =
+            PrivatePrime<M>(
+                modulus = modulus,
+                oneRRCtorArg = oneRR,
+            )
+
+        public fun <M> new(p: Input, nBits: BitLength<Usize>, cpuFeatures: Features): Result<PrivatePrime<M>, KeyRejected> {
             val p1 =
                 when (val tryResult = OwnedModulusValue.fromBeBytes<M>(p)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
@@ -615,7 +632,7 @@ public open class PrivatePrime<M>(
             if (p1.lenBits() != nBits.halfRoundedUp()) {
                 return Result.Err<PrivatePrime<M>, KeyRejected>(KeyRejected.inconsistentComponents())
             }
-            if (p1.lenBits().asBits() % 512 != 0) {
+            if (p1.lenBits().asBits() % 512u != 0u.toUsize()) {
                 return Result.Err<PrivatePrime<M>, KeyRejected>(KeyRejected.privateModulusLenNotMultipleOf512Bits())
             }
             // Note: Step 5.d: Verify GCD(p - 1, e) == 1.
@@ -629,12 +646,26 @@ public open class PrivatePrime<M>(
     }
 }
 
-public open class PrivateCrtPrime<M>(
+public open class PrivateCrtPrime<M> internal constructor(
     public var modulus: OwnedModulus<M>,
-    public var oneRRR: One<M>,
+    oneRRRCtorArg: One<M, Rrr>,
     public var exponent: PrivateExponent,
 ) {
+    public var oneRRR: One<M, Rrr> = oneRRRCtorArg
+        internal set
+
     public companion object {
+        public operator fun <M> invoke(
+            modulus: OwnedModulus<M>,
+            oneRRR: One<M, Rrr>,
+            exponent: PrivateExponent,
+        ): PrivateCrtPrime<M> =
+            PrivateCrtPrime<M>(
+                modulus = modulus,
+                oneRRRCtorArg = oneRRR,
+                exponent = exponent,
+            )
+
         /**
          * Constructs a `PrivateCrtPrime` from the private prime `p` and `dP` where
          * dP == d % (p - 1).
@@ -661,7 +692,7 @@ public open class PrivateCrtPrime<M>(
     }
 }
 
-internal fun <M> elemExpConsttime(c: Elem<N, Unencoded>, p: PrivateCrtPrime<M>, otherPrimeLenBits: BitLength<Int>, cpuFeatures: Features): Result<Elem<M, Unencoded>, Unspecified> {
+internal fun <M> elemExpConsttime(c: Elem<N, Unencoded>, p: PrivateCrtPrime<M>, otherPrimeLenBits: BitLength<Usize>, cpuFeatures: Features): Result<Elem<M, Unencoded>, Unspecified> {
     val m = p.modulus.modulus(cpuFeatures)
     return io.github.kotlinmania.ring.arithmetic.bigint
         .elemExpConsttime(m.allocZero(), c, p.oneRRR, p.exponent, m, otherPrimeLenBits)

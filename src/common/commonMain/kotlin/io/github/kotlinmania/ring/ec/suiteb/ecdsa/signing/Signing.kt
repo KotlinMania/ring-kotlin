@@ -3,8 +3,8 @@
 
 package io.github.kotlinmania.ring.ec.suiteb.ecdsa.signing
 
-import io.github.kotlinmania.ring.Sealed
-import io.github.kotlinmania.ring.aead.Tag
+import io.github.kotlinmania.ring.arithmetic.montgomery.R
+import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.debug.writeHexTuple
@@ -25,37 +25,48 @@ import io.github.kotlinmania.ring.ec.suiteb.curve.P384
 import io.github.kotlinmania.ring.ec.suiteb.ecdsa.digestscalar.digestScalar
 import io.github.kotlinmania.ring.ec.suiteb.keyPairFromBytes
 import io.github.kotlinmania.ring.ec.suiteb.keyPairFromPkcs8
+import io.github.kotlinmania.ring.ec.suiteb.ops.N
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateKeyOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateScalarOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.Scalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.ScalarOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemReducedToScalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemUnencoded
+import io.github.kotlinmania.ring.ec.suiteb.ops.p256.PRIVATE_KEY_OPS
+import io.github.kotlinmania.ring.ec.suiteb.ops.p256.PRIVATE_SCALAR_OPS
 import io.github.kotlinmania.ring.ec.suiteb.privatekey.affineFromJacobian
 import io.github.kotlinmania.ring.ec.suiteb.privatekey.privateKeyAsScalar
 import io.github.kotlinmania.ring.ec.suiteb.privatekey.randomScalar
 import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
-import io.github.kotlinmania.ring.io.der.fromUByte
+import io.github.kotlinmania.ring.io.der.from
 import io.github.kotlinmania.ring.limb.bigEndianFromLimbs
 import io.github.kotlinmania.ring.pkcs8.Document
 import io.github.kotlinmania.ring.pkcs8.Template
 import io.github.kotlinmania.ring.pkcs8.wrapKey
 import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.ring.signature.Signature
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 import kotlin.io.encoding.Base64
 
 // ECDSA Signatures using the P-256 and P-384 curves.
 
 public fun interface EcdsaSigningAlgorithmFormatRsCallback {
-    public operator fun invoke(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList<UByte>): Int
+    public operator fun invoke(ops: ScalarOps, r: Scalar<Unencoded>, s: Scalar<Unencoded>, out: MutableList<UByte>): Usize
 }
 
 /**
@@ -69,7 +80,7 @@ public open class EcdsaSigningAlgorithm(
     public var pkcs8Template: Template,
     public var formatRs: EcdsaSigningAlgorithmFormatRsCallback,
     public var id: AlgorithmID,
-) : Sealed {
+) {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
             f.append((this.id).toString())
@@ -120,6 +131,18 @@ public sealed class AlgorithmID {
     public fun toLong(): Long = kmDiscriminant().toLong()
 
     public fun toULong(): ULong = kmDiscriminant().toULong()
+
+    public fun toIsize(): Isize = kmDiscriminant().toIsize()
+
+    public fun toUsize(): Usize = kmDiscriminant().toUsize()
+
+    final override fun toString(): String =
+        when (this) {
+            EcdsaP256Sha256FixedSigning -> "ECDSA_P256_SHA256_FIXED_SIGNING"
+            EcdsaP384Sha384FixedSigning -> "ECDSA_P384_SHA384_FIXED_SIGNING"
+            EcdsaP256Sha256Asn1Signing -> "ECDSA_P256_SHA256_ASN1_SIGNING"
+            EcdsaP384Sha384Asn1Signing -> "ECDSA_P384_SHA384_ASN1_SIGNING"
+        }
 }
 
 /**
@@ -187,7 +210,7 @@ public open class EcdsaKeyPair internal constructor(
         val privateKeyOps = this.alg.privateKeyOps
         val q = cops.elemModulus(cpu)
         val n = scalarOps.scalarModulus(cpu)
-        for (unused in 0 until 100) {
+        for (ignored in 0 until 100) {
             // Note: iteration conut?
             // Step 1.
             val k =
@@ -216,9 +239,9 @@ public open class EcdsaKeyPair internal constructor(
             // Step 5.
             val e = digestScalar(n, h)
             // Step 6.
-            val s =
+            val s: Elem<N, Unencoded> =
                 run {
-                    val ePlusDr = scalarOps.scalarProduct(this.d, r1, cpu)
+                    val ePlusDr: Elem<N, Unencoded> = scalarOps.scalarProduct(this.d, r1, cpu)
                     n.addAssign(ePlusDr, e)
                     scalarOps.scalarProduct(kInv, ePlusDr, cpu)
                 }
@@ -228,7 +251,7 @@ public open class EcdsaKeyPair internal constructor(
             // Step 7 with encoding.
             return Result.Ok<Signature, Unspecified>(
                 Signature.new({ sigBytes: UByteArray ->
-                    (this.alg.formatRs)(scalarOps, r1, s, sigBytes)
+                    (this.alg.formatRs)(scalarOps, r1, s, sigBytes.chunksExactMut((sigBytes.size + 1).toUsize()).intoRemainder())
                 }),
             )
         }
@@ -353,15 +376,14 @@ public open class NonceRandom(
     public var key: NonceRandomKey,
     public var messageDigest: Digest,
     public var rng: SecureRandom,
-) : io.github.kotlinmania.ring.rand.sealed.SecureRandom,
-    Sealed {
+) : SecureRandom {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
             DebugStruct(f, "NonceRandom").finish()
             Result.Ok<Unit, Error>(Unit)
         }
 
-    public open fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
+    public override fun fillImpl(dest: MutableList<UByte>): Result<Unit, Unspecified> {
         // Use the same digest algorithm that will be used to digest the
         // message. The digest algorithm's output is exactly the right size;
         // this is checked below.
@@ -377,25 +399,25 @@ public open class NonceRandom(
         // The random value is digested between the key and the message so that
         // the key and the message are not directly digested in the same digest
         // block.
-        check(key.size <= digestAlg.blockLen() / 2)
+        check(key.size.toUsize() <= digestAlg.blockLen() / 2u)
         run {
-            val rand = UByteArray((MAX_BLOCK_LEN).toInt()) { 0u.toUByte() }
-            val rand1 = ((rand).sliceArray(0 until digestAlg.blockLen() - key.size))
-            check(rand1.size >= dest.size)
+            val rand = UByteArray(MAX_BLOCK_LEN.toIndex()) { 0u.toUByte() }
+            val rand1 = rand.chunksExactMut((rand.size + 1).toUsize()).intoRemainder().subList(0, (digestAlg.blockLen() - key.size.toUsize()).toIndex())
+            check(rand1.size.toUsize() >= dest.size.toUsize())
             when (val tryResult = this.rng.fill(rand1)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Unit, Unspecified>(tryResult.errValue())
             }
-            ctx.update(rand1.asList())
+            ctx.update(rand1)
         }
         ctx.update(this.messageDigest.asRef())
         val nonce = ctx.finish()
         // `copyFromSlice()` panics if the lengths differ, so we don't have
         // to separately assert that the lengths are the same.
         run {
-            val dstTmp0 = dest
             val srcTmp0 = nonce.asRef()
-            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+            check(srcTmp0.size == dest.size) { "source slice length (${srcTmp0.size}) does not match destination slice length (${dest.size})" }
+            for (idxTmp0 in srcTmp0.indices) dest[idxTmp0] = srcTmp0[idxTmp0]
         }
         return Result.Ok<Unit, Unspecified>(Unit)
     }
@@ -416,8 +438,8 @@ public open class NonceRandomKey(
 
     public companion object {
         public fun new(alg: EcdsaSigningAlgorithm, seed: Seed, rng: SecureRandom): Result<NonceRandomKey, KeyRejected> {
-            val rand = MutableList((MAX_OUTPUT_LEN).toInt()) { 0 }
-            val rand1 = rand.subList(0, alg.curve.elemScalarSeedLen)
+            val rand = UByteArray(MAX_OUTPUT_LEN.toIndex()) { 0u.toUByte() }
+            val rand1 = rand.chunksExactMut((rand.size + 1).toUsize()).intoRemainder().subList(0, alg.curve.elemScalarSeedLen.toIndex())
             // Note: `KeyRejected` isn't the right way to model  failure of the RNG,
             // but to fix that we'd need to break the API by changing the result type.
             // Note: Fix the API in the next breaking release.
@@ -442,7 +464,7 @@ public open class PublicKey(
             value = v
         }
 
-    public open fun clone(): PublicKey = PublicKey(value)
+    public open fun clone(): PublicKey = PublicKey(value.clone())
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = writeHexTuple(f, "PublicKey", this)
 
@@ -453,66 +475,64 @@ public open class PublicKey(
     public companion object
 }
 
-internal fun formatRsFixed(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList<UByte>): Int {
+internal fun formatRsFixed(ops: ScalarOps, r: Scalar<Unencoded>, s: Scalar<Unencoded>, out: MutableList<UByte>): Usize {
     val scalarLen = ops.scalarBytesLen()
     val (rOut, rest) = out.splitAtMut(scalarLen)
     bigEndianFromLimbs(ops.leakLimbs(r), rOut)
     val (sOut, _) = rest.splitAtMut(scalarLen)
     bigEndianFromLimbs(ops.leakLimbs(s), sOut)
-    return 2 * scalarLen
+    return 2u.toUsize() * scalarLen
 }
 
-internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList<UByte>): Int {
+internal fun formatRsAsn1(ops: ScalarOps, r: Scalar<Unencoded>, s: Scalar<Unencoded>, out: MutableList<UByte>): Usize {
     // This assumes `a` is not zero since neither `r` or `s` is allowed to be
     // zero.
-    fun formatIntegerTlv(ops1: ScalarOps, a: Scalar, out1: MutableList<UByte>): Int {
-        val fixed = UByteArray((SCALAR_MAX_BYTES + 1).toInt()) { 0u.toUByte() }
-        val fixed1 = ((fixed).sliceArray(0 until (ops1.scalarBytesLen() + 1)))
-        run {
-            val subSlice1 = fixed1.sliceArray(1 until fixed1.size)
-            try {
-                bigEndianFromLimbs(ops1.leakLimbs(a), subSlice1)
-            } finally {
-                subSlice1.copyInto(fixed1, destinationOffset = 1)
-            }
-        }
+    fun formatIntegerTlv(ops1: ScalarOps, a: Scalar<Unencoded>, out1: MutableList<UByte>): Usize {
+        val fixed = UByteArray((SCALAR_MAX_BYTES + 1u).toIndex()) { 0u.toUByte() }
+        val fixed1 = fixed.chunksExactMut((fixed.size + 1).toUsize()).intoRemainder().subList(0, (ops1.scalarBytesLen() + 1u).toIndex())
+        bigEndianFromLimbs(ops1.leakLimbs(a), fixed1.subList(1, fixed1.size))
         // Since `aFixedOut` is an extra byte long, it is guaranteed to start
         // with a zero.
         check(fixed1[0] == 0u.toUByte())
         // There must be at least one non-zero byte since `a` isn't zero.
-        val firstIndex = (fixed1.indexOfFirst({ b -> b != 0u.toUByte() }).takeIf { it >= 0 })!!
+        val firstIndex = (fixed1.indexOfFirst({ b -> b != 0u.toUByte() }).takeIf { it >= 0 }?.toUsize())!!
         // If the first byte has its high bit set, it needs to be prefixed with 0x00.
         val firstIndex1 =
             if (fixed1[firstIndex] and 0x80u.toUByte() != 0u.toUByte()) {
-                firstIndex - 1
+                firstIndex - 1u
             } else {
                 firstIndex
             }
-        val value = ((fixed1).sliceArray(firstIndex1 until fixed1.size))
-        out1[0] = fromUByte(io.github.kotlinmania.ring.io.der.Tag.Integer)
+        val value = ((fixed1).subList(firstIndex1.toIndex(), (fixed1).size))
+        out1[0] = UByte.from(io.github.kotlinmania.ring.io.der.Tag.Integer)
         // Lengths less than 128 are encoded in one byte.
-        check(value.size < 128)
+        check(value.size.toUsize() < 128u)
         run {
-            out1[1] = value.size.toUByte()
+            out1[1] = value.size.toUsize().toUByte()
         }
         run {
             val dstTmp1 = ((out1).subList(2, (out1).size))
+            val copyLen1 = dstTmp1.size
+            val copyEnd1 = value.size
             val srcTmp1 = value
+            check(0 in 0..copyEnd1 && copyEnd1 <= copyLen1 && srcTmp1.size == copyEnd1 - 0) { "source slice length (${srcTmp1.size}) does not match destination slice length (${copyEnd1 - 0})" }
             for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
         }
-        return 2 + value.size
+        return 2u.toUsize() + value.size.toUsize()
     }
-    out[0] = fromUByte(io.github.kotlinmania.ring.io.der.Tag.Sequence)
+    out[0] = UByte.from(io.github.kotlinmania.ring.io.der.Tag.Sequence)
     val rTlvLen = formatIntegerTlv(ops, r, out.subList(2, out.size))
-    val sTlvLen = formatIntegerTlv(ops, s, ((out).subList(2, (out).size)).subList(rTlvLen, ((out).subList(2, (out).size)).size))
+    val sTlvLen = formatIntegerTlv(ops, s, ((out).subList(2, (out).size)).subList(rTlvLen.toIndex(), ((out).subList(2, (out).size)).size))
     // Lengths less than 128 are encoded in one byte.
     val valueLen = rTlvLen + sTlvLen
-    check(valueLen < 128)
+    check(valueLen < 128u)
     run {
         out[1] = valueLen.toUByte()
     }
-    return 2 + valueLen
+    return 2u.toUsize() + valueLen
 }
+
+public val EC_PUBLIC_KEY_P256_PKCS8_V1_TEMPLATE: Template = Template(bytes = Base64.decode("MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgoUQDQgA=").map { it.toUByte() }, algIdRange = Range(start = 8u.toUsize(), end = 27u.toUsize()), curveIdIndex = 9u.toUsize(), privateKeyIndex = 0x24u.toUsize())
 
 /**
  * Signing of fixed-length (PKCS#11 style) ECDSA signatures using the
@@ -521,7 +541,9 @@ internal fun formatRsAsn1(ops: ScalarOps, r: Scalar, s: Scalar, out: MutableList
  * See "`ECDSA_ * _FIXED` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P256_SHA256_FIXED_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P256, privateScalarOps = P256.PRIVATE_SCALAR_OPS, privateKeyOps = P256.PRIVATE_KEY_OPS, digestAlg = SHA256, pkcs8Template = EC_PUBLIC_KEY_P256_PKCS8_V1_TEMPLATE, formatRs = ::formatRsFixed, id = AlgorithmID.EcdsaP256Sha256FixedSigning)
+public val ECDSA_P256_SHA256_FIXED_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P256, privateScalarOps = PRIVATE_SCALAR_OPS, privateKeyOps = PRIVATE_KEY_OPS, digestAlg = SHA256, pkcs8Template = EC_PUBLIC_KEY_P256_PKCS8_V1_TEMPLATE, formatRs = ::formatRsFixed, id = AlgorithmID.EcdsaP256Sha256FixedSigning)
+
+public val EC_PUBLIC_KEY_P384_PKCS8_V1_TEMPLATE: Template = Template(bytes = Base64.decode("MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDChZANiAA==").map { it.toUByte() }, algIdRange = Range(start = 8u.toUsize(), end = 24u.toUsize()), curveIdIndex = 9u.toUsize(), privateKeyIndex = 0x23u.toUsize())
 
 /**
  * Signing of fixed-length (PKCS#11 style) ECDSA signatures using the
@@ -530,7 +552,7 @@ public val ECDSA_P256_SHA256_FIXED_SIGNING: EcdsaSigningAlgorithm = EcdsaSigning
  * See "`ECDSA_ * _FIXED` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P384_SHA384_FIXED_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P384, privateScalarOps = P384.PRIVATE_SCALAR_OPS, privateKeyOps = P384.PRIVATE_KEY_OPS, digestAlg = SHA384, pkcs8Template = EC_PUBLIC_KEY_P384_PKCS8_V1_TEMPLATE, formatRs = ::formatRsFixed, id = AlgorithmID.EcdsaP384Sha384FixedSigning)
+public val ECDSA_P384_SHA384_FIXED_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P384, privateScalarOps = io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_SCALAR_OPS, privateKeyOps = io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, digestAlg = SHA384, pkcs8Template = EC_PUBLIC_KEY_P384_PKCS8_V1_TEMPLATE, formatRs = ::formatRsFixed, id = AlgorithmID.EcdsaP384Sha384FixedSigning)
 
 /**
  * Signing of ASN.1 DER-encoded ECDSA signatures using the P-256 curve and
@@ -539,7 +561,7 @@ public val ECDSA_P384_SHA384_FIXED_SIGNING: EcdsaSigningAlgorithm = EcdsaSigning
  * See "`ECDSA_ * _ASN1` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P256_SHA256_ASN1_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P256, privateScalarOps = P256.PRIVATE_SCALAR_OPS, privateKeyOps = P256.PRIVATE_KEY_OPS, digestAlg = SHA256, pkcs8Template = EC_PUBLIC_KEY_P256_PKCS8_V1_TEMPLATE, formatRs = ::formatRsAsn1, id = AlgorithmID.EcdsaP256Sha256Asn1Signing)
+public val ECDSA_P256_SHA256_ASN1_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P256, privateScalarOps = PRIVATE_SCALAR_OPS, privateKeyOps = PRIVATE_KEY_OPS, digestAlg = SHA256, pkcs8Template = EC_PUBLIC_KEY_P256_PKCS8_V1_TEMPLATE, formatRs = ::formatRsAsn1, id = AlgorithmID.EcdsaP256Sha256Asn1Signing)
 
 /**
  * Signing of ASN.1 DER-encoded ECDSA signatures using the P-384 curve and
@@ -548,8 +570,4 @@ public val ECDSA_P256_SHA256_ASN1_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningA
  * See "`ECDSA_ * _ASN1` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P384_SHA384_ASN1_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P384, privateScalarOps = P384.PRIVATE_SCALAR_OPS, privateKeyOps = P384.PRIVATE_KEY_OPS, digestAlg = SHA384, pkcs8Template = EC_PUBLIC_KEY_P384_PKCS8_V1_TEMPLATE, formatRs = ::formatRsAsn1, id = AlgorithmID.EcdsaP384Sha384Asn1Signing)
-
-public val EC_PUBLIC_KEY_P256_PKCS8_V1_TEMPLATE: Template = Template(bytes = Base64.decode("MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgoUQDQgA=").map { it.toUByte() }, algIdRange = Range(start = 8, end = 27), curveIdIndex = 9, privateKeyIndex = 0x24)
-
-public val EC_PUBLIC_KEY_P384_PKCS8_V1_TEMPLATE: Template = Template(bytes = Base64.decode("MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDChZANiAA==").map { it.toUByte() }, algIdRange = Range(start = 8, end = 24), curveIdIndex = 9, privateKeyIndex = 0x23)
+public val ECDSA_P384_SHA384_ASN1_SIGNING: EcdsaSigningAlgorithm = EcdsaSigningAlgorithm(curve = P384, privateScalarOps = io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_SCALAR_OPS, privateKeyOps = io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, digestAlg = SHA384, pkcs8Template = EC_PUBLIC_KEY_P384_PKCS8_V1_TEMPLATE, formatRs = ::formatRsAsn1, id = AlgorithmID.EcdsaP384Sha384Asn1Signing)

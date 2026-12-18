@@ -3,6 +3,8 @@
 
 package io.github.kotlinmania.ring.arithmetic.n0
 
+import io.github.kotlinmania.ring.limb.LIMB_BITS
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
@@ -18,7 +20,7 @@ public open class N0(
             value = v
         }
 
-    public open fun clone(): N0 = N0(value)
+    public open fun clone(): N0 = N0(value.copyOf())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<N0> =
@@ -43,6 +45,11 @@ public open class N0(
 
         public fun typeLayout(): StructTypeLayout<N0> = TYPE_LAYOUT
 
-        public fun precalculated(n0: ULong): N0 = N0(ulongArrayOf(n0, 0uL))
+        public fun precalculated(n0: ULong): N0 {
+            if (Usize.BITS == 64u) {
+                N0(ulongArrayOf(n0, 0uL))
+            }
+            return N0(ulongArrayOf(n0, (n0 shr LIMB_BITS.toInt())))
+        }
     }
 }

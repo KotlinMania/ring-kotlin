@@ -20,15 +20,15 @@ public fun interface FnCallback {
 public open class Key(
     public var hTable: HTable,
 ) : UpdateBlock {
-    public open fun clone(): Key = Key(hTable)
+    public open fun clone(): Key = Key(hTable.clone())
 
     public open fun inner(): HTable = this.hTable
 
     public override fun updateBlock(xi: Xi, a: UByteArray) {
-        val input: AsChunks<UByte> = (a).into()
+        val input: AsChunks<UByte> = AsChunks.from((a).asList())
         run {
             fun gcmGhashVpclmulqdqAvx21(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT) = updateBlockExternGcmGhashVpclmulqdqAvx21(xi1, htable, inp, len)
-            this.hTable.ghash(::gcmGhashVpclmulqdqAvx21, xi, input)
+            (this.hTable).ghash(::gcmGhashVpclmulqdqAvx21, xi, input)
         }
     }
 
@@ -43,3 +43,7 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitVpclmulqdqAvx2(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlockExternGcmGhashVpclmulqdqAvx21(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)

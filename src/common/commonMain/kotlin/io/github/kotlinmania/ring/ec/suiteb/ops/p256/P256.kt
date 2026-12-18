@@ -2,44 +2,54 @@
 package io.github.kotlinmania.ring.ec.suiteb.ops.p256
 
 import io.github.kotlinmania.ring.arithmetic.constant.limbsFromHex
+import io.github.kotlinmania.ring.arithmetic.montgomery.R
+import io.github.kotlinmania.ring.arithmetic.montgomery.RR
+import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
 import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.ring.cpu.Features
-import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.ec.suiteb.ops.CommonOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.Elem
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
+import io.github.kotlinmania.ring.ec.suiteb.ops.N
 import io.github.kotlinmania.ring.ec.suiteb.ops.Point
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateKeyOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateScalarOps
-import io.github.kotlinmania.ring.ec.suiteb.ops.PublicElem
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicKeyOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicModulus
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicScalarOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.Q
 import io.github.kotlinmania.ring.ec.suiteb.ops.Scalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.ScalarOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.NumLimbs
+import io.github.kotlinmania.ring.ec.suiteb.ops.elem.PublicElem
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.binaryOp
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.binaryOpAssign
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemSqrMul
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemSqrMulAcc
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemSquare
-import io.github.kotlinmania.ring.ec.suiteb.ops.twinMulInefficient
 import io.github.kotlinmania.ring.limb.LIMB_BITS
-import io.github.kotlinmania.rustlang.core.mem.asMutPtr
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun interface FnCallback {
     public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr)
 }
 
-public val NUM_LIMBS: Int = 256 / LIMB_BITS
+public val NUM_LIMBS: Usize by lazy {
+    256u.toUsize() / LIMB_BITS
+}
 
-public val COMMON_OPS: CommonOps = CommonOps(numLimbs = Elem.NumLimbs.P256, q = PublicModulus(p = limbsFromHex("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"), rr = PublicElem.fromHex("4fffffffdfffffffffffffffefffffffbffffffff0000000000000003")), n = PublicElem.fromHex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"), a = PublicElem.fromHex("fffffffc00000004000000000000000000000003fffffffffffffffffffffffc"), b = PublicElem.fromHex("dc30061d04874834e5a220abf7212ed6acf005cd78843090d89cdf6229c4bddf"), elemMulMont = ::p256MulMont, elemSqrMont = ::p256SqrMont)
+public val COMMON_OPS: CommonOps by lazy {
+    CommonOps(numLimbs = NumLimbs.P256, q = PublicModulus(p = limbsFromHex("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", NumLimbs.MAX), rr = PublicElem.fromHex<Q, RR>("4fffffffdfffffffffffffffefffffffbffffffff0000000000000003")), n = PublicElem.fromHex<Q, Unencoded>("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"), a = PublicElem.fromHex<Q, R>("fffffffc00000004000000000000000000000003fffffffffffffffffffffffc"), b = PublicElem.fromHex<Q, R>("dc30061d04874834e5a220abf7212ed6acf005cd78843090d89cdf6229c4bddf"), elemMulMont = ::p256MulMont, elemSqrMont = ::p256SqrMont)
+}
 
-public val PRIVATE_KEY_OPS: PrivateKeyOps = PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p256ElemInvSquared, pointMulBaseImpl = ::p256PointMulBaseImpl, pointMulImpl = ::p256PointMul, pointAddJacobianImpl = ::p256PointAdd)
+public val PRIVATE_KEY_OPS: PrivateKeyOps by lazy {
+    PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p256ElemInvSquared, pointMulBaseImpl = ::p256PointMulBaseImpl, pointMulImpl = ::p256PointMul, pointAddJacobianImpl = ::p256PointAdd)
+}
 
 internal fun p256ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
     // Calculate a**-2 (mod q) == a**(q - 3) (mod q)
@@ -73,40 +83,36 @@ internal fun p256ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
     return acc
 }
 
-internal fun p256PointMulBaseImpl(gScalar: Scalar, cpu: Features): Point {
+internal fun p256PointMulBaseImpl(gScalar: Scalar<Unencoded>, cpu: Features): Point {
     fun p256PointMulBase(r: MutPtr, gScalar1: ConstPtr) = p256PointMulBaseImplExternP256PointMulBase(r, gScalar1)
     val r = Point.newAtInfinity()
     run {
-        p256PointMulBase(r.xyz.asMutPtr(), gScalar.limbs.asPtr())
+        withStackFrame { callFrame ->
+            val subSlice0 = callFrame.allocMutPtr(r.xyz)
+            val subSlice1 = callFrame.allocPtr(gScalar.limbs)
+            try {
+                p256PointMulBase(subSlice0, subSlice1)
+            } finally {
+                for (subIdx0 in r.xyz.indices) r.xyz[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+            }
+        }
     }
     return r
 }
 
-public val PUBLIC_KEY_OPS: PublicKeyOps = PublicKeyOps(common = COMMON_OPS)
-
-public val SCALAR_OPS: ScalarOps = ScalarOps(common = COMMON_OPS, scalarMulMont = ::p256ScalarMulMont)
-
-public val PUBLIC_SCALAR_OPS: PublicScalarOps =
-    PublicScalarOps(scalarOps = SCALAR_OPS, publicKeyOps = PUBLIC_KEY_OPS, twinMul = { gScalar, pScalar, pXy, cpu ->
-        twinMulInefficient(PRIVATE_KEY_OPS, gScalar, pScalar, pXy, cpu)
-    }, qMinusN = PublicElem.fromHex("4319055358e8617b0c46353d039cdaae"), scalarInvToMontVartime = { s, cpu -> PRIVATE_SCALAR_OPS.scalarInvToMont(s, cpu) })
-
-internal fun twinMulNistz256(gScalar: Scalar, pScalar: Scalar, pXy: Pair<Elem<R>, Elem<R>>, cpu: Features): Point {
-    val scaledG = pointMulBaseVartime(gScalar, cpu)
-    val scaledP = PRIVATE_KEY_OPS.pointMul(pScalar, pXy, features())
-    return PRIVATE_KEY_OPS.pointSum(scaledG, scaledP, cpu)
+public val PUBLIC_KEY_OPS: PublicKeyOps by lazy {
+    PublicKeyOps(common = COMMON_OPS)
 }
 
-internal fun pointMulBaseVartime(gScalar: Scalar, cpu: Features): Point {
-    fun p256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr) = pointMulBaseVartimeExternP256PointMulBaseVartime(r, gScalar1)
-    val scaledG = Point.newAtInfinity()
-    run {
-        p256PointMulBaseVartime(scaledG.xyz.asMutPtr(), gScalar.limbs.asPtr())
-    }
-    return scaledG
+public val SCALAR_OPS: ScalarOps by lazy {
+    ScalarOps(common = COMMON_OPS, scalarMulMont = ::p256ScalarMulMont)
 }
 
-public val PRIVATE_SCALAR_OPS: PrivateScalarOps = PrivateScalarOps(scalarOps = SCALAR_OPS, oneRrModN = PublicElem.fromHex("66e12d94f3d956202845b2392b6bec594699799c49bd6fa683244c95be79eea2"), scalarInvToMont = ::p256ScalarInvToMont)
+public val PRIVATE_SCALAR_OPS: PrivateScalarOps by lazy {
+    PrivateScalarOps(scalarOps = SCALAR_OPS, oneRrModN = PublicElem.fromHex<N, RR>("66e12d94f3d956202845b2392b6bec594699799c49bd6fa683244c95be79eea2"), scalarInvToMont = ::p256ScalarInvToMont)
+}
+
+public expect val PUBLIC_SCALAR_OPS: PublicScalarOps
 
 internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // Calculate the modular inverse of scalar |a| using Fermat's Little
@@ -117,25 +123,53 @@ internal fun p256ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // The exponent (n - 2) is:
     //
     // 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63254f
-    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(::p256ScalarMulMont, a1, b)
+    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp<N, R, R, R>(::p256ScalarMulMont, a1, b)
     fun sqr(a1: Scalar<R>): Scalar<R> {
-        val tmp = Elem.zero()
-        p256ScalarSqrRepMont(tmp.limbs.asMutPtr(), a1.limbs.asPtr(), 1uL)
+        val tmp =
+            io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+                .zero<N, R>()
+        withStackFrame { callFrame ->
+            val subSlice0 = callFrame.allocMutPtr(tmp.limbs)
+            val subSlice1 = callFrame.allocPtr(a1.limbs)
+            try {
+                p256ScalarSqrRepMont(subSlice0, subSlice1, 1uL)
+            } finally {
+                for (subIdx0 in tmp.limbs.indices) tmp.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+            }
+        }
         return tmp
     }
 
     // Returns (`a` squared `squarings` times) * `b`.
     fun sqrMul(a1: Scalar<R>, squarings: LeakyWord, b: Scalar<R>): Scalar<R> {
         check(squarings >= 1uL)
-        val tmp = Elem.zero()
-        p256ScalarSqrRepMont(tmp.limbs.asMutPtr(), a1.limbs.asPtr(), squarings)
+        val tmp =
+            io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+                .zero<N, R>()
+        withStackFrame { callFrame ->
+            val subSlice0 = callFrame.allocMutPtr(tmp.limbs)
+            val subSlice1 = callFrame.allocPtr(a1.limbs)
+            try {
+                p256ScalarSqrRepMont(subSlice0, subSlice1, squarings)
+            } finally {
+                for (subIdx0 in tmp.limbs.indices) tmp.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+            }
+        }
         return mul(tmp, b)
     }
 
     // Sets `acc` = (`acc` squared `squarings` times) * `b`.
     fun sqrMulAcc(acc: Scalar<R>, squarings: LeakyWord, b: Scalar<R>) {
         check(squarings >= 1uL)
-        p256ScalarSqrRepMont(acc.limbs.asMutPtr(), acc.limbs.asPtr(), squarings)
+        withStackFrame { callFrame ->
+            val subSlice0 = callFrame.allocMutPtr(acc.limbs)
+            val subSlice1 = callFrame.allocPtr(acc.limbs)
+            try {
+                p256ScalarSqrRepMont(subSlice0, subSlice1, squarings)
+            } finally {
+                for (subIdx0 in acc.limbs.indices) acc.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+            }
+        }
         binaryOpAssign(::p256ScalarMulMont, acc, b)
     }
     val v1 = a
@@ -220,5 +254,3 @@ public expect fun p256ScalarMulMont(r: MutPtr, a: ConstPtr, b: ConstPtr)
 public expect fun p256ScalarSqrRepMont(r: MutPtr, a: ConstPtr, rep: LeakyWord)
 
 internal expect fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr)
-
-internal expect fun pointMulBaseVartimeExternP256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr)

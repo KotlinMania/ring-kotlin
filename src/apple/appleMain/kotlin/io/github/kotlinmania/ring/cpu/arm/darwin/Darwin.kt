@@ -10,8 +10,7 @@ import io.github.kotlinmania.ring.cpu.arm.Sha256
 import io.github.kotlinmania.ring.cpu.arm.Sha512
 import io.github.kotlinmania.ring.polyfill.cstr.Ref
 import io.github.kotlinmania.ring.polyfill.cstr.unwrapConstFromBytesWithNul
-import io.github.kotlinmania.rustlang.core.ffi.CVoid
-import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
 import io.github.kotlinmania.rustlang.core.mem.withStackFrame
@@ -19,7 +18,7 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.mask
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.mask
-import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // `
 // $ rustc +1.61.0 --print cfg --target=aarch64-apple-ios | grep -E "neon|aes|sha|pmull"
@@ -38,9 +37,13 @@ import io.github.kotlinmania.rustlang.core.slice.asPtr
 // the other targets yet, we wouldn't have a way of testing the dynamic detection if we statically
 // enabled `Sha512` for -darwin. So instead, temporarily, we statically ignore the static
 // availability of the feature on -darwin so that it runs the dynamic detection.
-public val MIN_STATIC_FEATURES: UInt = Neon.mask() or Aes.mask() or Sha256.mask() or PMull.mask()
+public val MIN_STATIC_FEATURES: UInt by lazy {
+    Neon.mask() or Aes.mask() or Sha256.mask() or PMull.mask()
+}
 
-public val FORCE_DYNAMIC_DETECTION: UInt = MIN_STATIC_FEATURES.inv()
+public val FORCE_DYNAMIC_DETECTION: UInt by lazy {
+    MIN_STATIC_FEATURES.inv()
+}
 
 // MSRV: Enforce 1.61.0 onaarch64-apple-*, in particular) prior to. Earlier
 // versions of Rust before did not report the AAarch64 CPU features correctly
@@ -55,21 +58,21 @@ public val AARCH64_APPLE_DARWIN_TARGETS_EXPECTED_FEATURES: Unit = check(CAPS_STA
 
 public fun detectFeatures(): UInt {
     fun detectFeature(name: Ref): Boolean {
-        return withStackFrame { stackFrame ->
-            val localStorageL59C8 = stackFrame.alloc(PrimitiveLayouts.I32, 0)
-            val len = sizeOfVal(localStorageL59C8.read(), typeLayoutT = PrimitiveLayouts.I32)
-            val valuePtr = localStorageL59C8.cast()
+        return withStackFrame { stackFrame1 ->
+            val localStorageL59C8 = stackFrame1.alloc(PrimitiveLayouts.C_INT, 0.toCInt())
+            val localStorageL60C8 = stackFrame1.alloc(PrimitiveLayouts.USIZE, sizeOfVal(localStorageL59C8.read(), typeLayoutT = PrimitiveLayouts.C_INT))
+            val valuePtr = localStorageL59C8.asMutPtr().cast()
             // SAFETY: `valuePtr` is a valid pointer to `value` and `len` is the size of `value`.
-            val rc = sysctlbyname(name.asPtr(), valuePtr, len, MutPtr(0L), 0)
+            val rc = sysctlbyname(name.asPtr(), valuePtr, localStorageL60C8.asMutPtr(), MutPtr(0L), 0u.toUsize())
             // All the conditions are separated so we can observe them in code coverage.
-            if (rc != 0) {
+            if (rc != 0.toCInt()) {
                 return false
             }
-            check(len == sizeOfVal(localStorageL59C8.read(), typeLayoutT = PrimitiveLayouts.I32))
-            if (len != sizeOfVal(localStorageL59C8.read(), typeLayoutT = PrimitiveLayouts.I32)) {
+            check(localStorageL60C8.read() == sizeOfVal(localStorageL59C8.read(), typeLayoutT = PrimitiveLayouts.C_INT))
+            if (localStorageL60C8.read() != sizeOfVal(localStorageL59C8.read(), typeLayoutT = PrimitiveLayouts.C_INT)) {
                 return false
             }
-            return localStorageL59C8.read() != 0
+            localStorageL59C8.read() != 0.toCInt()
         }
     }
 
@@ -77,7 +80,7 @@ public fun detectFeatures(): UInt {
     check((CAPS_STATIC and Neon.mask()) == Neon.mask())
 
     // Note(MSRV 1.77): Use c"..." literal.
-    val SHA512_NAME: Ref = unwrapConstFromBytesWithNul("hw.optional.armv8_2_sha512\u0000".encodeToByteArray())
+    val SHA512_NAME: Ref = unwrapConstFromBytesWithNul("hw.optional.armv8_2_sha512\u0000".encodeToByteArray().map { it.toUByte() })
     var features = 0u
     if (detectFeature(SHA512_NAME)) {
         features = features or Sha512.mask()

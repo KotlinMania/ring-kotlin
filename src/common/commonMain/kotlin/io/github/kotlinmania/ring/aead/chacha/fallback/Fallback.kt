@@ -4,22 +4,22 @@
 package io.github.kotlinmania.ring.aead.chacha.fallback
 
 import io.github.kotlinmania.ring.aead.chacha.BLOCK_LEN
-import io.github.kotlinmania.ring.aead.chacha.BlockLen
 import io.github.kotlinmania.ring.aead.chacha.Counter
 import io.github.kotlinmania.ring.aead.chacha.Key
 import io.github.kotlinmania.ring.aead.chacha.Overlapping
+import io.github.kotlinmania.ring.aead.overlapping.array.Array
 import io.github.kotlinmania.ring.aead.overlapping.base.IndexError
 import io.github.kotlinmania.ring.bb.xorAssignAtStart
 import io.github.kotlinmania.ring.polyfill.sliceutil.overwriteAtStart
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.chunksExactMut
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.num.rotateLeft
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
-import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.slice.splitFirstChunk
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun chaCha20Ctr32(key: Key, counter: Counter, inOut: Overlapping) {
     var inOut1 = inOut
@@ -46,54 +46,65 @@ public fun chaCha20Ctr32(key: Key, counter: Counter, inOut: Overlapping) {
     val counter1 = counter.intoWordsLessSafe()
     val state = uintArrayOf(SIGMA[0], SIGMA[1], SIGMA[2], SIGMA[3], key1[0], key1[1], key1[2], key1[3], key1[4], key1[5], key1[6], key1[7], counter1[0], counter1[1], counter1[2], counter1[3])
     var inOutLen = inOut1.len()
-    val buf = UByteArray(BlockLen) { 0u.toUByte() }
-    while (inOutLen > 0) {
+    val buf = UByteArray(BLOCK_LEN.toIndex()) { 0u.toUByte() }
+    while (inOutLen > 0u) {
         chachaCore(buf, state)
         state[12] += 1u
         check(inOutLen == inOut1.len())
         // Both branches do the same thing, but the duplication helps the
         // compiler optimize (vectorize) the `BLOCK_LEN` case.
-        if (inOutLen >= BlockLen) {
+        if (inOutLen >= BLOCK_LEN) {
             inOut1 =
                 inOut1
-                    .splitFirstChunk({ inOut2 ->
-                        xorAssignAtStart(buf, inOut2.input())
-                        overwriteAtStart(inOut2.intoUnwrittenOutput().toMutableList(), buf)
+                    .splitFirstChunk({ inOut2: Array<UByte> ->
+                        xorAssignAtStart(buf.chunksExactMut((buf.size + 1).toUsize()).intoRemainder(), inOut2.input())
+                        overwriteAtStart(inOut2.intoUnwrittenOutput(), buf.toList())
                     }, BLOCK_LEN)
                     .unwrapOrElse({ param0: IndexError ->
                         // Since `inOutLen == inOut.len() && inOutLen >= BLOCK_LEN`.
                         error("unreachable")
                     })
         } else {
-            xorAssignAtStart(buf, inOut.input())
-            overwriteAtStart(inOut.intoUnwrittenOutput().toMutableList(), buf)
+            xorAssignAtStart(buf.chunksExactMut((buf.size + 1).toUsize()).intoRemainder(), inOut1.input())
+            overwriteAtStart(inOut1.intoUnwrittenOutput(), buf.toList())
             break
         }
-        inOutLen -= BlockLen
+        inOutLen -= BLOCK_LEN
     }
 }
 
 // Performs 20 rounds of ChaCha on `input`, storing the result in `output`.
 internal fun chachaCore(output: UByteArray, input: State) {
-    val x = input
-    for (unused in (0 until 20).stepBy(2)) {
-        quarterround(x, 0, 4, 8, 12)
-        quarterround(x, 1, 5, 9, 13)
-        quarterround(x, 2, 6, 10, 14)
-        quarterround(x, 3, 7, 11, 15)
-        quarterround(x, 0, 5, 10, 15)
-        quarterround(x, 1, 6, 11, 12)
-        quarterround(x, 2, 7, 8, 13)
-        quarterround(x, 3, 4, 9, 14)
+    val x = input.copyOf()
+    for (ignored in (0 until 20).step(2)) {
+        quarterround(x, 0u.toUsize(), 4u.toUsize(), 8u.toUsize(), 12u.toUsize())
+        quarterround(x, 1u.toUsize(), 5u.toUsize(), 9u.toUsize(), 13u.toUsize())
+        quarterround(x, 2u.toUsize(), 6u.toUsize(), 10u.toUsize(), 14u.toUsize())
+        quarterround(x, 3u.toUsize(), 7u.toUsize(), 11u.toUsize(), 15u.toUsize())
+        quarterround(x, 0u.toUsize(), 5u.toUsize(), 10u.toUsize(), 15u.toUsize())
+        quarterround(x, 1u.toUsize(), 6u.toUsize(), 11u.toUsize(), 12u.toUsize())
+        quarterround(x, 2u.toUsize(), 7u.toUsize(), 8u.toUsize(), 13u.toUsize())
+        quarterround(x, 3u.toUsize(), 4u.toUsize(), 9u.toUsize(), 14u.toUsize())
     }
-    for ((x1, input1) in (x.zip(input))) {
-        x1 = x1.wrappingAdd(input1)
+    for (i in 0 until minOf(x.size, input.size)) {
+        val input1 = input[i]
+        x[i] = x[i].wrappingAdd(input1)
     }
-    (output.chunksExactMut(sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32)).zip(x)).forEach({ (output1, x2) -> output1.copyFromSlice(x2.toLeBytes()) })
+    (output.chunksExactMut(sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32)).zip(x)).forEach({ (output1, x1) ->
+        run {
+            val srcTmp4 =
+                run {
+                    val rawBits = x1
+                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
+                }
+            check(srcTmp4.size == output1.size) { "source slice length (${srcTmp4.size}) does not match destination slice length (${output1.size})" }
+            for (idxTmp4 in srcTmp4.indices) output1[idxTmp4] = srcTmp4[idxTmp4]
+        }
+    })
 }
 
-internal fun quarterround(x: State, a: Int, b: Int, c: Int, d: Int) {
-    fun step(x1: State, a1: Int, b1: Int, c1: Int, rotation: UInt) {
+internal fun quarterround(x: State, a: Usize, b: Usize, c: Usize, d: Usize) {
+    fun step(x1: State, a1: Usize, b1: Usize, c1: Usize, rotation: UInt) {
         x1[a1] = x1[a1].wrappingAdd(x1[b1])
         x1[c1] = (x1[c1] xor x1[a1]).rotateLeft(rotation)
     }

@@ -50,11 +50,11 @@ import io.github.kotlinmania.ring.rand.SystemRandom
 // // derive `keyValue`.
 // val rng = SystemRandom.new()
 // val keyValue: UByteArray = when (val tryResult = generate(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }.expose()
-// val sKey = ring.hmac.Key.new(HMAC_SHA256, keyValue.asRef())
+// val sKey = ring.hmac.Key.new(HMAC_SHA256, keyValue.asList())
 // val tag = ring.hmac.sign(sKey, msg.encodeToByteArray().map { it.toUByte() })
 // // The receiver (somehow!) knows the key value, and uses it to verify the
 // // integrity of the message.
-// val vKey = ring.hmac.Key.new(HMAC_SHA256, keyValue.asRef())
+// val vKey = ring.hmac.Key.new(HMAC_SHA256, keyValue.asList())
 // when (val tryResult = ring.hmac.verify(vKey, msg.encodeToByteArray().map { it.toUByte() }, tag.asRef())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
 // return Result.Ok(Unit)
 // ```
@@ -73,7 +73,7 @@ import io.github.kotlinmania.ring.rand.SystemRandom
 // // derive `keyValue`.
 // val rng = SystemRandom.new()
 // var keyValue: UByteArray = when (val tryResult = generate(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }.expose()
-// val sKey = ring.hmac.Key.new(HMAC_SHA384, keyValue.asRef())
+// val sKey = ring.hmac.Key.new(HMAC_SHA384, keyValue.asList())
 // var sCtx = ring.hmac.Context.withKey(sKey)
 // for (part in parts) {
 //     sCtx.update(part.encodeToByteArray().map { it.toUByte() })
@@ -81,7 +81,7 @@ import io.github.kotlinmania.ring.rand.SystemRandom
 // val tag = sCtx.sign()
 // // The receiver (somehow!) knows the key value, and uses it to verify the
 // // integrity of the message.
-// val vKey = ring.hmac.Key.new(HMAC_SHA384, keyValue.asRef())
+// val vKey = ring.hmac.Key.new(HMAC_SHA384, keyValue.asList())
 // val msg = Vec.new()
 // for (part1 in parts) {
 //     msg.extend(part1.encodeToByteArray().map { it.toUByte() })

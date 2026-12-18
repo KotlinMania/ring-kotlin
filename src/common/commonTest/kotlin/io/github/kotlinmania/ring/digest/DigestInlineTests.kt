@@ -5,8 +5,8 @@ package io.github.kotlinmania.ring.digest
 
 import io.github.kotlinmania.ring.polyfill.u64FromUsize
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // SHA-2 and the legacy SHA-1 digest algorithm.
 //
@@ -16,7 +16,7 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 
 internal fun maxInputTest(alg: Algorithm) {
     val context = nearlyFullContext(alg)
-    val nextInput = Vec.fromElem(0u.toUByte(), alg.blockLen() - 1, PrimitiveLayouts.U8)
+    val nextInput = Vec.fromElem(0u.toUByte(), alg.blockLen() - 1u, PrimitiveLayouts.U8)
     context.update(nextInput.asSlice())
     context.finish()
     // no panic
@@ -32,7 +32,7 @@ internal fun tooLongInputTestBlock(alg: Algorithm) {
 
 internal fun tooLongInputTestByte(alg: Algorithm) {
     val context = nearlyFullContext(alg)
-    val nextInput = Vec.fromElem(0u.toUByte(), alg.blockLen() - 1, PrimitiveLayouts.U8)
+    val nextInput = Vec.fromElem(0u.toUByte(), alg.blockLen() - 1u, PrimitiveLayouts.U8)
     context.update(nextInput.asSlice())
     context.update(listOf(0u.toUByte()))
     context.finish()
@@ -46,7 +46,7 @@ internal fun nearlyFullContext(alg: Algorithm): Context {
     val maxBytes = 1uL shl (64 - 3).toInt()
     val maxBlocks = maxBytes / u64FromUsize(alg.blockLen())
     val completedBytes = (maxBlocks - 1uL) * u64FromUsize(alg.blockLen())
-    return Context(block = BlockContext(state = alg.initialState.clone(), completedBytes = completedBytes, algorithm = alg), pending = UByteArray((MAX_BLOCK_LEN).toInt()) { 0u.toUByte() }, numPending = 0)
+    return Context(block = BlockContext(state = alg.initialState.clone(), completedBytes = completedBytes, algorithm = alg), pending = UByteArray(MAX_BLOCK_LEN.toIndex()) { 0u.toUByte() }, numPending = 0u.toUsize())
 }
 
 public class DigestMaxInputSha1ForLegacyUseOnlyInlineTests {

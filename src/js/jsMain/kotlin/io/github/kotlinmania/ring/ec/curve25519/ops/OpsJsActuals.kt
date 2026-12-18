@@ -2,15 +2,16 @@
 
 package io.github.kotlinmania.ring.ec.curve25519.ops
 
-import io.github.kotlinmania.ring.bssl.Result
 import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAllocZeroed
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
+import io.github.kotlinmania.rustlang.core.result.Result
 
 private val ecCurve25519OpsNapiAddon: dynamic =
-    js("(function() { if (typeof globalThis !== 'undefined' && typeof globalThis.__km_napi_ring !== 'undefined') return globalThis.__km_napi_ring; if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null; var mod = process.getBuiltinModule ? process.getBuiltinModule('module') : (process.mainModule && process.mainModule.constructor); var req = (mod && mod.createRequire) ? mod.createRequire((process.cwd ? process.cwd() : '.') + '/package.json') : (process.mainModule ? process.mainModule.require : null); if (!req) return null; try { var pkg = req('@kotlinmania/ring-native-bindings'); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = pkg; return pkg; } catch (_) {} var fs = req('fs'); var path = req('path'); var dir = process.cwd ? process.cwd() : '.'; var rels = ['node-ring/index.js', 'kotlin/node-ring/index.js', 'src/js/node-ring/dist/index.js', 'ring_native.node', 'build/node-ffi/ring_native.node', 'build/node-ffi/release/ring_native.node', 'build/node-ffi/debug/ring_native.node', 'src/js/node-ring/build/Release/ring_native.node', 'src/js/node-ring/build/Debug/ring_native.node', 'src/js/node-ring/dist/build/Release/ring_native.node', 'src/js/node-ring/dist/build/Debug/ring_native.node']; for (var d = 0; d < 8; d++) { for (var i = 0; i < rels.length; i++) { var c = path.resolve(dir, rels[i]); if (fs.existsSync(c)) { var loaded = req(c); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = loaded; return loaded; } } var parent = path.dirname(dir); if (parent === dir) break; dir = parent; } if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = null; return null; })()")
+    js("(function() { if (typeof globalThis !== 'undefined' && typeof globalThis.__km_napi_ring !== 'undefined') return globalThis.__km_napi_ring; if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null; var mod = process.getBuiltinModule ? process.getBuiltinModule('module') : (process.mainModule && process.mainModule.constructor); var req = (mod && mod.createRequire) ? mod.createRequire((process.cwd ? process.cwd() : '.') + '/package.json') : (process.mainModule ? process.mainModule.require : null); if (!req) return null; try { var pkg = req('@kotlinmania/ring-native-bindings'); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = pkg; return pkg; } catch (_) {} try { var nested = req('@kotlinmania/ring-native-bindings/node-ring/index.js'); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = nested; return nested; } catch (_) {} var fs = req('fs'); var path = req('path'); var dir = process.cwd ? process.cwd() : '.'; var rels = ['node-ring/index.js', 'kotlin/node-ring/index.js', 'src/js/node-ring/dist/index.js', 'ring_native.node', 'build/node-ffi/ring_native.node', 'build/node-ffi/release/ring_native.node', 'build/node-ffi/debug/ring_native.node', 'src/js/node-ring/build/Release/ring_native.node', 'src/js/node-ring/build/Debug/ring_native.node', 'src/js/node-ring/dist/build/Release/ring_native.node', 'src/js/node-ring/dist/build/Debug/ring_native.node']; for (var d = 0; d < 8; d++) { for (var i = 0; i < rels.length; i++) { var c = path.resolve(dir, rels[i]); if (fs.existsSync(c)) { var loaded = req(c); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = loaded; return loaded; } } var parent = path.dirname(dir); if (parent === dir) break; dir = parent; } if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = null; return null; })()")
 
 internal actual fun fromScalarmultBaseExternX25519GeScalarmultBase(h: ExtPoint, a: Scalar, hasFe25519Adx: CInt) {
     val hLayout = ExtPoint.TYPE_LAYOUT
@@ -27,7 +28,7 @@ internal actual fun fromScalarmultBaseExternX25519GeScalarmultBase(h: ExtPoint, 
         hLayout.writeNative(hAddr, h)
         aAddr = kmAlloc(aSize, aAlign)
         aLayout.writeNative(aAddr, aValue)
-        ecCurve25519OpsNapiAddon.ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(hAddr.toString(), aAddr.toString(), hasFe25519Adx)
+        ecCurve25519OpsNapiAddon.ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(hAddr.toString(), aAddr.toString(), hasFe25519Adx.toInt())
         val hAfter = hLayout.readNative(hAddr)
         h.x = hAfter.x
         h.y = hAfter.y
@@ -149,7 +150,7 @@ public actual fun x25519FeTobytes(bytes: EncodedPoint, elem: Elem<T>) {
     }
 }
 
-public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result {
+public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): io.github.kotlinmania.ring.bssl.Result {
     val hLayout = ExtPoint.TYPE_LAYOUT
     val hSize = maxOf(1L, hLayout.sizeBytes)
     val hAlign = maxOf(1L, hLayout.alignBytes)
@@ -158,19 +159,28 @@ public actual fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result
     val sSize = maxOf(1L, sLayout.sizeBytes)
     val sAlign = maxOf(1L, sLayout.alignBytes)
     var sAddr = 0L
+    val kmRetLayout =
+        io.github.kotlinmania.ring.bssl.Result
+            .typeLayout()
+    val kmRetSize = maxOf(1L, kmRetLayout.sizeBytes)
+    val kmRetAlign = maxOf(1L, kmRetLayout.alignBytes)
+    var kmRetAddr = 0L
     try {
         hAddr = kmAlloc(hSize, hAlign)
         hLayout.writeNative(hAddr, h)
         sAddr = kmAlloc(sSize, sAlign)
         sLayout.writeNative(sAddr, s)
-        val kmResult = Result((ecCurve25519OpsNapiAddon.ringEcCurve25519OpsX25519GeFrombytesVartime(hAddr.toString(), sAddr.toString()) as Int))
+        kmRetAddr = kmAllocZeroed(kmRetSize, kmRetAlign)
+        ecCurve25519OpsNapiAddon.ringEcCurve25519OpsX25519GeFrombytesVartime(hAddr.toString(), sAddr.toString(), kmRetAddr.toString())
         val hAfter = hLayout.readNative(hAddr)
         h.x = hAfter.x
         h.y = hAfter.y
         h.z = hAfter.z
         h.t = hAfter.t
-        return kmResult
+        return io.github.kotlinmania.ring.bssl
+            .Result(kmRetLayout.readNative(kmRetAddr).value)
     } finally {
+        if (kmRetAddr != 0L) kmDealloc(kmRetAddr, kmRetSize, kmRetAlign)
         if (sAddr != 0L) kmDealloc(sAddr, sSize, sAlign)
         if (hAddr != 0L) kmDealloc(hAddr, hSize, hAlign)
     }
