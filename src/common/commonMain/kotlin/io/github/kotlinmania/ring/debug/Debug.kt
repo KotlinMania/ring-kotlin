@@ -38,7 +38,7 @@ public open class HexStr(
 
 public fun writeHexBytes(fmt: StringBuilder, bytes: List<UByte>): Result<Unit, Error> {
     for (byte in bytes) {
-        fmt.append("$byte")
+        fmt.append("${byte.toString(16).padStart(2, '0')}")
     }
     return Result.Ok<Unit, Error>(Unit)
 }

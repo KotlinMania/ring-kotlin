@@ -14,6 +14,7 @@ uint64_t ringLimbLimbIsZeroExternLimbIsZero(uint64_t limb);
 void ringLimbLimbsReduceOnceExternLimbsReduceOnce(void* r, void* m, uint64_t numLimbs);
 void ringLimbLimbsAddAssignModExternLimbsAddMod(void* r, void* a, void* b, void* m, uint64_t numLimbs);
 void ringLimbLimbsDoubleModExternLimbsShlMod(void* r, void* a, void* m, uint64_t numLimbs);
+uint64_t ringLimbLimbShr(uint64_t a, uint64_t shift);
 
 #ifdef __cplusplus
 }

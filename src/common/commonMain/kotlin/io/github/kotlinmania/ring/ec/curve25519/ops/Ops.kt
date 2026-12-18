@@ -3,17 +3,14 @@
 
 package io.github.kotlinmania.ring.ec.curve25519.ops
 
-import io.github.kotlinmania.ring.bssl.Result
+import io.github.kotlinmania.ring.bssl.fromResultUnspecified
 import io.github.kotlinmania.ring.cpu.Features
-import io.github.kotlinmania.ring.cpu.GetFeature
-import io.github.kotlinmania.ring.cpu.getFeature
-import io.github.kotlinmania.ring.cpu.intel.Adx
-import io.github.kotlinmania.ring.cpu.intel.Bmi1
-import io.github.kotlinmania.ring.cpu.intel.Bmi2
 import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.limb.LIMB_BITS
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -21,7 +18,10 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
-import io.github.kotlinmania.rustlang.core.result.Result as RustResult
+import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Elliptic curve operations on the birationally equivalent curves Curve25519
 // and Edwards25519.
@@ -53,12 +53,12 @@ public open class Elem<E : Encoding> internal constructor(
                 structLayout,
                 { addr ->
                     Elem(
-                        (PrimitiveArrayLayouts.uLongArray(ELEM_LIMBS)).readNative(addr),
+                        (PrimitiveArrayLayouts.uLongArray(ELEM_LIMBS.toIndex())).readNative(addr),
                         (PhantomData.typeLayout<E>()).readNative(addr + structLayout.offsetOf("encoding")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uLongArray(ELEM_LIMBS)).writeNative(addr, value.limbs)
+                    (PrimitiveArrayLayouts.uLongArray(ELEM_LIMBS.toIndex())).writeNative(addr, value.limbs)
                     (PhantomData.typeLayout<E>()).writeNative(addr + structLayout.offsetOf("encoding"), value.encoding)
                 },
             )
@@ -73,7 +73,7 @@ public open class Elem<E : Encoding> internal constructor(
                 encodingCtorArg = encoding,
             )
 
-        public fun <E : Encoding> zero(): Elem<E> = Elem<E>(limbs = Default.default(), encoding = PhantomData())
+        public fun <E : Encoding> zero(): Elem<E> = Elem<E>(limbs = ULongArray(ELEM_LIMBS.toIndex()) { 0uL }, encoding = PhantomData())
     }
 }
 
@@ -99,7 +99,7 @@ public open class T : Encoding {
     }
 }
 
-public val ELEM_LIMBS: Int = 5 * 64 / LIMB_BITS
+public val ELEM_LIMBS: Usize = 5u.toUsize() * 64u.toUsize() / LIMB_BITS
 
 public fun Elem<T>.negate() {
     run {
@@ -115,7 +115,7 @@ public fun Elem<T>.negate() {
 // [RFC 8032] https://tools.ietf.org/html/rfc8032#section-5.1.2
 public typealias EncodedPoint = UByteArray
 
-public val ELEM_LEN: Int = 32
+public val ELEM_LEN: Usize = 32u.toUsize()
 
 // Keep this in sync with `geP3` in curve25519/internal.h.
 public open class ExtPoint internal constructor(
@@ -191,16 +191,16 @@ public open class ExtPoint internal constructor(
         // Returns the result of multiplying the base point by the scalar in constant time.
         public fun fromScalarmultBase(scalar: Scalar, cpu: Features): ExtPoint {
             fun x25519GeScalarmultBase(h: ExtPoint, a: Scalar, hasFe25519Adx: CInt) = fromScalarmultBaseExternX25519GeScalarmultBase(h, a, hasFe25519Adx)
-            val r = ExtPoint(x = Elem.zero(), y = Elem.zero(), z = Elem.zero(), t = Elem.zero())
+            val r = ExtPoint(x = Elem.zero<T>(), y = Elem.zero<T>(), z = Elem.zero<T>(), t = Elem.zero<T>())
             run {
-                x25519GeScalarmultBase(r, scalar, hasFe25519Adx(cpu).into())
+                x25519GeScalarmultBase(r, scalar, (if (hasFe25519Adx(cpu)) 1.toCInt() else 0.toCInt()))
             }
             return r
         }
 
-        public fun fromEncodedPointVartime(encoded: EncodedPoint): RustResult<ExtPoint, Unspecified> {
-            val point = ExtPoint(x = Elem.zero(), y = Elem.zero(), z = Elem.zero(), t = Elem.zero())
-            return Result.from(x25519GeFrombytesVartime(point, encoded)).map({ point })
+        public fun fromEncodedPointVartime(encoded: EncodedPoint): Result<ExtPoint, Unspecified> {
+            val point = ExtPoint(x = Elem.zero<T>(), y = Elem.zero<T>(), z = Elem.zero<T>(), t = Elem.zero<T>())
+            return fromResultUnspecified(x25519GeFrombytesVartime(point, encoded)).map({ point })
         }
     }
 }
@@ -262,37 +262,30 @@ public open class Point internal constructor(
                 zCtorArg = z,
             )
 
-        public fun newAtInfinity(): Point = Point(x = Elem.zero(), y = Elem.zero(), z = Elem.zero())
+        public fun newAtInfinity(): Point = Point(x = Elem.zero<T>(), y = Elem.zero<T>(), z = Elem.zero<T>())
     }
 }
 
 internal fun encodePoint(x: Elem<T>, y: Elem<T>, z: Elem<T>, cpuFeatures: Features): EncodedPoint {
-    val bytes = MutableList(ELEM_LEN) { 0 }
+    val bytes = UByteArray(ELEM_LEN.toIndex()) { 0u.toUByte() }
     val signBit: UByte =
         run {
-            val recip = Elem.zero()
+            val recip = Elem.zero<T>()
             x25519FeInvert(recip, z)
-            val xOverZ = Elem.zero()
+            val xOverZ = Elem.zero<T>()
             x25519FeMulTtt(xOverZ, x, recip)
-            val yOverZ = Elem.zero()
+            val yOverZ = Elem.zero<T>()
             x25519FeMulTtt(yOverZ, y, recip)
             x25519FeTobytes(bytes, yOverZ)
             x25519FeIsnegative(xOverZ)
         }
     // The preceding computations must execute in constant time, but this
     // doesn't need to.
-    bytes[ELEM_LEN - 1] = bytes[ELEM_LEN - 1] xor ((signBit.toUInt() shl 7).toUByte())
+    bytes[ELEM_LEN - 1u] = bytes[ELEM_LEN - 1u] xor ((signBit.toUInt() shl 7).toUByte())
     return bytes
 }
 
-public fun hasFe25519Adx(cpu: Features): Boolean =
-    run {
-        val matchVal = cpu.getFeature()
-        when {
-            matchVal != null -> true
-            else -> false
-        }
-    }
+public expect fun hasFe25519Adx(cpu: Features): Boolean
 
 public expect fun x25519FeInvert(out: Elem<T>, z: Elem<T>)
 
@@ -304,6 +297,6 @@ public expect fun x25519FeNeg(f: Elem<T>)
 
 public expect fun x25519FeTobytes(bytes: EncodedPoint, elem: Elem<T>)
 
-public expect fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): Result
+public expect fun x25519GeFrombytesVartime(h: ExtPoint, s: EncodedPoint): io.github.kotlinmania.ring.bssl.Result
 
 internal expect fun fromScalarmultBaseExternX25519GeScalarmultBase(h: ExtPoint, a: Scalar, hasFe25519Adx: CInt)

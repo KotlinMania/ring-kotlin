@@ -4,9 +4,10 @@ package io.github.kotlinmania.ring.cpu.arm
 import io.github.kotlinmania.ring.cpu.CAPS_STATIC
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.Values
-import io.github.kotlinmania.ring.cpu.newAfterFeatureFlagsWrittenAndSyncedUnchecked
 import io.github.kotlinmania.ring.polyfill.oncecell.race.OnceNonZeroUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
@@ -16,24 +17,26 @@ import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Note: Support ARM64_32; see
 // https://github.com/briansmith/ring/issues/1832#issuecomment-1892928147. This also requires
 // replacing all `cfg(targetPointerWidth)` logic for non-pointer/reference things
 // (`N0`, `Limb`, `LimbMask`, `cryptoWordT` etc.).
-public val ASSUMED_POINTER_SIZE: Int = 8
+public val ASSUMED_POINTER_SIZE: Usize = 8u.toUsize()
 
-public val ASSUMED_USIZE_SIZE: Unit = check(sizeOf<Int>(typeLayoutT = PrimitiveLayouts.USIZE32) == ASSUMED_POINTER_SIZE)
+public val ASSUMED_USIZE_SIZE: Unit = check(sizeOf<Usize>(typeLayoutT = PrimitiveLayouts.USIZE) == ASSUMED_POINTER_SIZE)
 
-public val ASSUMED_REF_SIZE: Unit = check(sizeOf<UByte>(typeLayoutT = PrimitiveLayouts.U8) == ASSUMED_POINTER_SIZE)
+public val ASSUMED_REF_SIZE: Unit = check(PrimitiveLayouts.USIZE.sizeBytes.toUsize() == ASSUMED_POINTER_SIZE)
 
 // To support big-endian, we'd need to make several changes as described in
 // https://github.com/briansmith/ring/issues/1832.
 public val ASSUMED_ENDIANNESS: Unit = check(true)
 
-public val FORCE_DYNAMIC_DETECTION: UInt = 0u
+public expect val FORCE_DYNAMIC_DETECTION: UInt
 
-public fun detectFeatures(): UInt = 0u
+public expect fun detectFeatures(): UInt
 
 public open class Neon(
     public var value: Features,
@@ -44,7 +47,7 @@ public open class Neon(
             value = v
         }
 
-    public open fun clone(): Neon = Neon(value)
+    public open fun clone(): Neon = Neon(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Neon> =
@@ -73,7 +76,7 @@ public open class Neon(
     }
 }
 
-public fun Values.getFeature(): Neon? {
+public fun Values.getFeatureNeon(): Neon? {
     val MASK: UInt = Neon.mask()
     val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
     if (STATICALLY_DETECTED) {
@@ -95,7 +98,7 @@ public open class PMull(
             value = v
         }
 
-    public open fun clone(): PMull = PMull(value)
+    public open fun clone(): PMull = PMull(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<PMull> =
@@ -124,7 +127,7 @@ public open class PMull(
     }
 }
 
-public fun Values.getFeaturePMull(): PMull? {
+public fun Values.getFeaturePmull(): PMull? {
     val MASK: UInt = PMull.mask()
     val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
     if (STATICALLY_DETECTED) {
@@ -146,7 +149,7 @@ public open class Aes(
             value = v
         }
 
-    public open fun clone(): Aes = Aes(value)
+    public open fun clone(): Aes = Aes(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Aes> =
@@ -197,7 +200,7 @@ public open class Sha256(
             value = v
         }
 
-    public open fun clone(): Sha256 = Sha256(value)
+    public open fun clone(): Sha256 = Sha256(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Sha256> =
@@ -248,7 +251,7 @@ public open class Sha512(
             value = v
         }
 
-    public open fun clone(): Sha512 = Sha512(value)
+    public open fun clone(): Sha512 = Sha512(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Sha512> =
@@ -316,6 +319,10 @@ public sealed class Shift(
 
     public fun toULong(): ULong = value.toULong()
 
+    public fun toIsize(): Isize = value.toIsize()
+
+    public fun toUsize(): Usize = value.toUsize()
+
     public companion object {
         public fun fromValue(value: UInt): Shift =
             when (value) {
@@ -335,7 +342,7 @@ public sealed class Shift(
 
 public fun getOrInit(): Features {
     fun init(): NonZeroUsize {
-        val detected = detect.detectFeatures()
+        val detected = detectFeatures()
         val filtered =
             (
                 if (false) {
@@ -353,15 +360,15 @@ public fun getOrInit(): Features {
                 )
         val detected1 = detected and filtered.inv()
         val merged = CAPS_STATIC or detected1
-        val merged1 = usizeFromU32(merged) or (1 shl (6.toUInt()).toInt())
-        return NonZeroUsize.new(merged1).unwrap()
+        val merged1 = usizeFromU32(merged) or (1u.toUsize() shl (5.toUInt()).toInt())
+        return NonZeroUsize.new(merged1)!!
         // Can't fail because we just set a bit.
     }
     // SAFETY: This is the only caller. Any concurrent reading doesn't
     // affect the safety of the writing.
     run<NonZeroUsize> { FEATURES.getOrInit(::init) }
     // SAFETY: We initialized the CPU features as required.
-    return newAfterFeatureFlagsWrittenAndSyncedUnchecked()
+    return Features.newAfterFeatureFlagsWrittenAndSyncedUnchecked()
 }
 
 public fun get(cpuFeatures: Features): UInt {
@@ -371,58 +378,16 @@ public fun get(cpuFeatures: Features): UInt {
     //
     // Also, 0 means "no features detected" to users, which is designed to
     // be a safe configuration.
-    val features = (FEATURES.get()?.let(NonZeroUsize::get) ?: 0)
+    val features = (FEATURES.get()?.let(NonZeroUsize::get) ?: 0u.toUsize())
     // The truncation is lossless, as we set the value with a u32.
     val features1 = features.toUInt()
     return features1
 }
 
-public val FEATURES: OnceNonZeroUsize = OnceNonZeroUsize.new()
+public val FEATURES: OnceNonZeroUsize by lazy {
+    OnceNonZeroUsize.new()
+}
 
-// Note(MSRV): There is no "pmull" feature listed from
-// `rustc - - print cfg - - target = aarch64 - apple - darwin`. Originally ARMv8 tied
-// PMULL detection into AES detection, but later versions split it; see
-// https://developer.arm.com/downloads/-/exploration-tools/feature-names-for-a-profile
-// "Features introduced prior to 2020." Change this to use "pmull" when
-// that is supported.
-//
-// "sha3" is overloaded for both SHA-3 and SHA-512.
-public val STATIC_DETECTED: UInt =
-    0u or
-        (
-            if (false) {
-                Neon.mask()
-            } else {
-                0u
-            }
-        ) or
-        (
-            if (false) {
-                Aes.mask()
-            } else {
-                0u
-            }
-        ) or
-        (
-            if (false) {
-                PMull.mask()
-            } else {
-                0u
-            }
-        ) or
-        (
-            if (false) {
-                Sha256.mask()
-            } else {
-                0u
-            }
-        ) or
-        (
-            if (false) {
-                Sha512.mask()
-            } else {
-                0u
-            }
-        )
+public expect val STATIC_DETECTED: UInt
 
 public val AARCH64_HAS_NEON: Unit = check(((CAPS_STATIC and Neon.mask()) == Neon.mask()) || !true)

@@ -53,54 +53,8 @@ namespace {
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
-extern void ring_core_0_17_14__bn_mul4x_mont(void*, void*, void*, void*, void*, uint64_t);
-extern void ring_core_0_17_14__bn_mul_mont_nohw(void*, void*, void*, void*, void*, uint64_t);
-extern int32_t ring_core_0_17_14__bn_from_montgomery_in_place(void*, uint64_t, void*, uint64_t, void*, uint64_t, void*);
-extern uint64_t ring_core_0_17_14__limbs_mul_add_limb(void*, void*, uint64_t, uint64_t);
-}
-
-static Napi::Value ringArithmeticMontgomeryLimbsMulMontExternBnMul4xMont_napi(const Napi::CallbackInfo& km_info) {
-    Napi::Env km_env = km_info.Env();
-    void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
-    void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
-    void* b = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0));
-    void* n = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 3 ? km_napi_arg_u64(km_info[3]) : 0));
-    void* n0 = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 4 ? km_napi_arg_u64(km_info[4]) : 0));
-    uint64_t len = km_info.Length() > 5 ? km_napi_arg_u64(km_info[5]) : 0;
-#if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__x86_64__) || defined(_M_X64))
-    ring_core_0_17_14__bn_mul4x_mont(r, a, b, n, n0, len);
-#else
-    (void)r;
-    (void)a;
-    (void)b;
-    (void)n;
-    (void)n0;
-    (void)len;
-    errno = ENOSYS;
-#endif
-    return km_env.Undefined();
-}
-
-static Napi::Value ringArithmeticMontgomeryLimbsMulMontExternBnMulMontNohw_napi(const Napi::CallbackInfo& km_info) {
-    Napi::Env km_env = km_info.Env();
-    void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
-    void* a = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
-    void* b = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0));
-    void* n = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 3 ? km_napi_arg_u64(km_info[3]) : 0));
-    void* n0 = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 4 ? km_napi_arg_u64(km_info[4]) : 0));
-    uint64_t len = km_info.Length() > 5 ? km_napi_arg_u64(km_info[5]) : 0;
-#if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__arm__) || defined(_M_ARM)) || (defined(__x86_64__) || defined(_M_X64))
-    ring_core_0_17_14__bn_mul_mont_nohw(r, a, b, n, n0, len);
-#else
-    (void)r;
-    (void)a;
-    (void)b;
-    (void)n;
-    (void)n0;
-    (void)len;
-    errno = ENOSYS;
-#endif
-    return km_env.Undefined();
+extern int ring_core_0_17_14__bn_from_montgomery_in_place(void*, size_t, void*, size_t, void*, size_t, void*);
+extern uint64_t ring_core_0_17_14__limbs_mul_add_limb(void*, void*, uint64_t, size_t);
 }
 
 static Napi::Value ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace_napi(const Napi::CallbackInfo& km_info) {
@@ -112,8 +66,9 @@ static Napi::Value ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontg
     void* n = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 4 ? km_napi_arg_u64(km_info[4]) : 0));
     uint64_t numN = km_info.Length() > 5 ? km_napi_arg_u64(km_info[5]) : 0;
     void* n0 = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 6 ? km_napi_arg_u64(km_info[6]) : 0));
-    int32_t km_res = ring_core_0_17_14__bn_from_montgomery_in_place(r, numR, a, numA, n, numN, n0);
-    return Napi::Number::New(km_env, static_cast<int32_t>(km_res));
+    void* km_ret = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 7 ? km_napi_arg_u64(km_info[7]) : 0));
+    *(int*)km_ret = ring_core_0_17_14__bn_from_montgomery_in_place(r, numR, a, numA, n, numN, n0);
+    return km_env.Undefined();
 }
 
 static Napi::Value ringArithmeticMontgomeryLimbsMulAddLimb_napi(const Napi::CallbackInfo& km_info) {
@@ -127,8 +82,6 @@ static Napi::Value ringArithmeticMontgomeryLimbsMulAddLimb_napi(const Napi::Call
 }
 
 static void register_arithmetic_montgomery_napi(Napi::Env env, Napi::Object exports) {
-    exports.Set("ringArithmeticMontgomeryLimbsMulMontExternBnMul4xMont", Napi::Function::New(env, ringArithmeticMontgomeryLimbsMulMontExternBnMul4xMont_napi));
-    exports.Set("ringArithmeticMontgomeryLimbsMulMontExternBnMulMontNohw", Napi::Function::New(env, ringArithmeticMontgomeryLimbsMulMontExternBnMulMontNohw_napi));
     exports.Set("ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace", Napi::Function::New(env, ringArithmeticMontgomeryLimbsFromMontInPlaceExternBnFromMontgomeryInPlace_napi));
     exports.Set("ringArithmeticMontgomeryLimbsMulAddLimb", Napi::Function::New(env, ringArithmeticMontgomeryLimbsMulAddLimb_napi));
 }

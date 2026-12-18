@@ -4,7 +4,7 @@
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern void ring_core_0_17_14__gcm_init_avx(void*, void*);
-extern void ring_core_0_17_14__gcm_ghash_avx(void*, void*, void*, uint64_t);
+extern void ring_core_0_17_14__gcm_ghash_avx(void*, void*, void*, size_t);
 
 void ringAeadGcmClmulavxmovbeX8664mainNewExternGcmInitAvx(void* hTable, void* h) {
 #if (defined(__x86_64__) || defined(_M_X64))

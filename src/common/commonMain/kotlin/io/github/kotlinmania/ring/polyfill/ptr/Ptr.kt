@@ -4,7 +4,6 @@ package io.github.kotlinmania.ring.polyfill.ptr
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
-import io.github.kotlinmania.rustlang.core.slice.asPtr
 
 // Copyright 2024 Brian Smith.
 //

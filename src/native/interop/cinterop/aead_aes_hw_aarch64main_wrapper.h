@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-int32_t ringAeadAesHwAarch64mainNewExternAesHwSetEncryptKey(void* userKey, void* bits, void* key);
+int32_t ringAeadAesHwAarch64mainNewExternAesHwSetEncryptKey(void* userKey, int32_t bits, void* key);
 void ringAeadAesHwAarch64mainCtr32EncryptWithinExternAesHwCtr32EncryptBlocks(void* input, void* output, uint64_t blocks, void* key, void* ivec);
 
 #ifdef __cplusplus

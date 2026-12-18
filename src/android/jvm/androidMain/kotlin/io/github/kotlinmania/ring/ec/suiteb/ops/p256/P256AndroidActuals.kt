@@ -15,9 +15,6 @@ private object EcSuitebOpsP256JniBridge {
     external fun ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(r: Long, gScalar1: Long)
 
     @JvmStatic
-    external fun ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(r: Long, gScalar1: Long)
-
-    @JvmStatic
     external fun ringEcSuitebOpsP256P256MulMont(r: Long, a: Long, b: Long)
 
     @JvmStatic
@@ -38,10 +35,6 @@ private object EcSuitebOpsP256JniBridge {
 
 internal actual fun p256PointMulBaseImplExternP256PointMulBase(r: MutPtr, gScalar1: ConstPtr) {
     EcSuitebOpsP256JniBridge.ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(r.rawAddress, gScalar1.rawAddress)
-}
-
-internal actual fun pointMulBaseVartimeExternP256PointMulBaseVartime(r: MutPtr, gScalar1: ConstPtr) {
-    EcSuitebOpsP256JniBridge.ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(r.rawAddress, gScalar1.rawAddress)
 }
 
 public actual fun p256MulMont(r: MutPtr, a: ConstPtr, b: ConstPtr) {

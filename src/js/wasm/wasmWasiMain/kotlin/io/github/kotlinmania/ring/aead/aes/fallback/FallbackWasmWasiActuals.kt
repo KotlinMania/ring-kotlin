@@ -7,31 +7,21 @@ import io.github.kotlinmania.ring.aead.aes.ffi.AesKey
 import io.github.kotlinmania.ring.aead.aes.ffi.Counter
 import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringAeadAesFallbackNewExternAesNohwSetEncryptKey")
 private external fun wasiRingAeadAesFallbackNewExternAesNohwSetEncryptKey(p0: Int, p1: Int, p2: Int): Int
 
-internal actual fun newExternAesNohwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt {
-    val bitsLayout = BitLength.typeLayout<CInt>(PrimitiveLayouts.I32)
-    val bitsSize = maxOf(1L, bitsLayout.sizeBytes)
-    val bitsAlign = maxOf(1L, bitsLayout.alignBytes)
-    var bitsAddr = 0L
-    try {
-        bitsAddr = kmAlloc(bitsSize, bitsAlign)
-        bitsLayout.writeNative(bitsAddr, bits)
-        val kmResult = wasiRingAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey.rawAddress.toInt(), bitsAddr.toInt(), key.rawAddress.toInt())
-        return kmResult
-    } finally {
-        if (bitsAddr != 0L) kmDealloc(bitsAddr, bitsSize, bitsAlign)
-    }
-}
+internal actual fun newExternAesNohwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt =
+    withFunctionsCalledByC { wasiRingAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey.rawAddress.toInt(), bits.value.toInt(), key.rawAddress.toInt()) }.toCInt()
 
 @kotlin.wasm.WasmImport("ring", "ringAeadAesFallbackEncryptBlockExternAesNohwEncrypt")
 private external fun wasiRingAeadAesFallbackEncryptBlockExternAesNohwEncrypt(p0: Int, p1: Int, p2: Int)
@@ -50,7 +40,7 @@ internal actual fun encryptBlockExternAesNohwEncrypt(a: Block, r: MutPtr, key: A
         aLayout.writeNative(aAddr, a)
         keyAddr = kmAlloc(keySize, keyAlign)
         keyLayout.writeNative(keyAddr, key)
-        wasiRingAeadAesFallbackEncryptBlockExternAesNohwEncrypt(aAddr.toInt(), r.rawAddress.toInt(), keyAddr.toInt())
+        withFunctionsCalledByC { wasiRingAeadAesFallbackEncryptBlockExternAesNohwEncrypt(aAddr.toInt(), r.rawAddress.toInt(), keyAddr.toInt()) }
     } finally {
         if (keyAddr != 0L) kmDealloc(keyAddr, keySize, keyAlign)
         if (aAddr != 0L) kmDealloc(aAddr, aSize, aAlign)
@@ -75,7 +65,7 @@ internal actual fun ctr32EncryptWithinExternAesNohwCtr32EncryptBlocks(input: Con
         keyLayout.writeNative(keyAddr, key)
         ivecAddr = kmAlloc(ivecSize, ivecAlign)
         ivecLayout.writeNative(ivecAddr, ivecValue)
-        wasiRingAeadAesFallbackCtr32EncryptWithinExternAesNohwCtr32EncryptBlocks(input.rawAddress.toInt(), output.rawAddress.toInt(), blocks.get().toLong(), keyAddr.toInt(), ivecAddr.toInt())
+        withFunctionsCalledByC { wasiRingAeadAesFallbackCtr32EncryptWithinExternAesNohwCtr32EncryptBlocks(input.rawAddress.toInt(), output.rawAddress.toInt(), blocks.get().toLong(), keyAddr.toInt(), ivecAddr.toInt()) }
     } finally {
         if (ivecAddr != 0L) kmDealloc(ivecAddr, ivecSize, ivecAlign)
         if (keyAddr != 0L) kmDealloc(keyAddr, keySize, keyAlign)

@@ -3,21 +3,30 @@
 
 package io.github.kotlinmania.ring.ec.suiteb.ecdh
 
+import io.github.kotlinmania.ring.agreement.Algorithm
 import io.github.kotlinmania.ring.agreement.EphemeralPrivateKey
+import io.github.kotlinmania.ring.agreement.bytesForTest
+import io.github.kotlinmania.ring.ec.Curve
 import io.github.kotlinmania.ring.ec.SCALAR_MAX_BYTES
 import io.github.kotlinmania.ring.ec.suiteb.curve.P256
 import io.github.kotlinmania.ring.ec.suiteb.curve.P384
+import io.github.kotlinmania.ring.ec.suiteb.ops.CommonOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.nLimbs
+import io.github.kotlinmania.ring.ec.suiteb.ops.p256.COMMON_OPS
 import io.github.kotlinmania.ring.limb.bigEndianFromLimbs
-import io.github.kotlinmania.ring.testutil.FixedByteRandom
-import io.github.kotlinmania.ring.testutil.FixedSliceRandom
-import io.github.kotlinmania.ring.testutil.FixedSliceSequenceRandom
-import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // ECDH key agreement using the P-256 and P-384 curves.
 //
 // A key agreement algorithm.
 
-public val SUPPORTED_SUITE_B_ALGS: List<List<Any?>> = listOf(listOf("P-256", ECDH_P256, P256, P256.COMMON_OPS), listOf("P-384", ECDH_P384, P384, P384.COMMON_OPS))
+public val SUPPORTED_SUITE_B_ALGS: List<List<Any?>> = listOf(listOf("P-256", ECDH_P256, P256, COMMON_OPS), listOf("P-384", ECDH_P384, P384, io.github.kotlinmania.ring.ec.suiteb.ops.p384.COMMON_OPS))
 
 public class EcdhInlineTests {
     @kotlin.test.Test
@@ -32,7 +41,10 @@ public class EcdhInlineTests {
         val randomFf =
             io.github.kotlinmania.ring.deprecatedtest
                 .FixedByteRandom(byte = 0xffu.toUByte())
-        for ((_, alg, curve, ops) in ArrayDeque(SUPPORTED_SUITE_B_ALGS)) {
+        for (part0 in ArrayDeque(SUPPORTED_SUITE_B_ALGS)) {
+            val alg = part0[1] as Algorithm
+            val curve = part0[2] as Curve
+            val ops = part0[3] as CommonOps
             // Test that the private key value zero is rejected and that
             // `generate` gives up after a while of only getting zeros.
             check(EphemeralPrivateKey.generate(alg, random00).isErr())
@@ -43,18 +55,18 @@ public class EcdhInlineTests {
             // Test that a private key value exactly equal to the group order
             // is rejected and that `generate` gives up after a while of only
             // getting that value from the PRNG.
-            val nBytes = UByteArray((SCALAR_MAX_BYTES).toInt()) { 0u.toUByte() }
+            val nBytes = UByteArray(SCALAR_MAX_BYTES.toIndex()) { 0u.toUByte() }
             val numBytes = curve.elemScalarSeedLen
             run {
-                val subSlice1 = nBytes.sliceArray(0 until numBytes)
+                val subSlice1 = nBytes.slice(0 until numBytes.toIndex()).toMutableList()
                 try {
                     bigEndianFromLimbs(ops.nLimbs(), subSlice1)
                 } finally {
-                    subSlice1.copyInto(nBytes, destinationOffset = 0)
+                    for (subIdx1 in subSlice1.indices) nBytes[subIdx1] = subSlice1[subIdx1]
                 }
             }
             run {
-                val nBytes1 = ((nBytes).sliceArray(0 until numBytes))
+                val nBytes1 = nBytes.chunksExactMut((nBytes.size + 1).toUsize()).intoRemainder().subList(0, numBytes.toIndex())
                 val rng =
                     io.github.kotlinmania.ring.deprecatedtest
                         .FixedSliceRandom(bytes = nBytes1)
@@ -62,10 +74,10 @@ public class EcdhInlineTests {
             }
             // Test that a private key value exactly equal to the group order
             // minus 1 is accepted.
-            val nMinus1Bytes = nBytes
+            val nMinus1Bytes = nBytes.copyOf()
             run {
-                val nMinus1Bytes1 = ((nMinus1Bytes).sliceArray(0 until numBytes))
-                nMinus1Bytes1[numBytes - 1] -= 1u.toUByte()
+                val nMinus1Bytes1 = nMinus1Bytes.chunksExactMut((nMinus1Bytes.size + 1).toUsize()).intoRemainder().subList(0, numBytes.toIndex())
+                nMinus1Bytes1[numBytes - 1u] = (nMinus1Bytes1[numBytes - 1u] - 1u.toUByte()).toUByte()
                 val rng1 =
                     io.github.kotlinmania.ring.deprecatedtest
                         .FixedSliceRandom(bytes = nMinus1Bytes1)
@@ -73,10 +85,10 @@ public class EcdhInlineTests {
                 check(nMinus1Bytes1 == key.bytesForTest())
             }
             // Test that n + 1 also fails.
-            val nPlus1Bytes = nBytes
+            val nPlus1Bytes = nBytes.copyOf()
             run {
-                val nPlus1Bytes1 = ((nPlus1Bytes).sliceArray(0 until numBytes))
-                nPlus1Bytes1[numBytes - 1] += 1u.toUByte()
+                val nPlus1Bytes1 = nPlus1Bytes.chunksExactMut((nPlus1Bytes.size + 1).toUsize()).intoRemainder().subList(0, numBytes.toIndex())
+                nPlus1Bytes1[numBytes - 1u] = (nPlus1Bytes1[numBytes - 1u] + 1u.toUByte()).toUByte()
                 val rng2 =
                     io.github.kotlinmania.ring.deprecatedtest
                         .FixedSliceRandom(bytes = nPlus1Bytes1)
@@ -88,16 +100,16 @@ public class EcdhInlineTests {
             run {
                 val bytes =
                     listOf(
-                        ((nBytes).sliceArray(0 until numBytes)),
-                        ((nPlus1Bytes).sliceArray(0 until numBytes)),
-                        ((UByteArray((SCALAR_MAX_BYTES).toInt()) { 0u.toUByte() }).sliceArray(0 until numBytes)),
-                        ((nMinus1Bytes).sliceArray(0 until numBytes)),
+                        ((nBytes).sliceArray(0 until numBytes.toIndex())).asList(),
+                        ((nPlus1Bytes).sliceArray(0 until numBytes.toIndex())).asList(),
+                        ((UByteArray(SCALAR_MAX_BYTES.toIndex()) { 0u.toUByte() }).sliceArray(0 until numBytes.toIndex())).asList(),
+                        ((nMinus1Bytes).sliceArray(0 until numBytes.toIndex())).asList(),
                     )
                 val rng3 =
                     io.github.kotlinmania.ring.deprecatedtest
-                        .FixedSliceSequenceRandom(bytes = bytes, current = UnsafeCell.new(0))
+                        .FixedSliceSequenceRandom(bytes = bytes, current = AddressableLocal<Usize>(0u.toUsize(), PrimitiveLayouts.USIZE))
                 val key1 = EphemeralPrivateKey.generate(alg, rng3).unwrap()
-                check(((nMinus1Bytes).sliceArray(0 until numBytes)) == key1.bytesForTest())
+                check(((nMinus1Bytes).sliceArray(0 until numBytes.toIndex())).asList() == key1.bytesForTest())
             }
         }
     }

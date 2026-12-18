@@ -19,8 +19,8 @@ import org.gradle.api.tasks.options.Option;
 /// fails the task; other return values are ignored. Helper filesystem, process and network
 /// effects happen in the Gradle process's environment.
 ///
-/// The template calls `invoke` directly for `NodeFfiBuilder` and when preparing generated Swift
-/// manifests. Callers still declare task dependencies and outputs;
+/// The template registers this task type for `NodeFfiBuilder` and calls `invoke` directly when
+/// preparing generated Swift manifests. Callers still declare task dependencies and outputs;
 /// this adapter only declares the class name and arguments as task inputs. It neither makes a
 /// helper cacheable nor supplies a sandbox. Extracted verifiers use the standalone tools launcher.
 public abstract class BuildToolTask extends DefaultTask {

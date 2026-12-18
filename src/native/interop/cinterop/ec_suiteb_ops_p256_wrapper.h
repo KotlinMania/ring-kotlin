@@ -10,7 +10,6 @@ extern "C" {
 #endif
 
 void ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase(void* r, void* gScalar);
-void ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime(void* r, void* gScalar);
 void ringEcSuitebOpsP256P256MulMont(void* r, void* a, void* b);
 void ringEcSuitebOpsP256P256SqrMont(void* r, void* a);
 void ringEcSuitebOpsP256P256PointAdd(void* r, void* a, void* b);

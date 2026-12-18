@@ -53,8 +53,8 @@ namespace {
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
-extern void ring_core_0_17_14__LIMBS_sub_mod(void*, void*, void*, void*, uint64_t);
-extern int32_t ring_core_0_17_14__LIMBS_select_512_32(void*, void*, uint64_t, uint64_t);
+extern void ring_core_0_17_14__LIMBS_sub_mod(void*, void*, void*, void*, size_t);
+extern int ring_core_0_17_14__LIMBS_select_512_32(void*, void*, size_t, uint64_t);
 }
 
 static Napi::Value ringArithmeticBigintElemSubExternLimbsSubMod_napi(const Napi::CallbackInfo& km_info) {
@@ -74,8 +74,9 @@ static Napi::Value ringArithmeticBigintGatherExternLimbsSelect51232_napi(const N
     void* table = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
     uint64_t numLimbs = km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0;
     uint64_t i = km_info.Length() > 3 ? km_napi_arg_u64(km_info[3]) : 0;
-    int32_t km_res = ring_core_0_17_14__LIMBS_select_512_32(r, table, numLimbs, i);
-    return Napi::Number::New(km_env, static_cast<int32_t>(km_res));
+    void* km_ret = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 4 ? km_napi_arg_u64(km_info[4]) : 0));
+    *(int*)km_ret = ring_core_0_17_14__LIMBS_select_512_32(r, table, numLimbs, i);
+    return km_env.Undefined();
 }
 
 static void register_arithmetic_bigint_napi(Napi::Env env, Napi::Object exports) {

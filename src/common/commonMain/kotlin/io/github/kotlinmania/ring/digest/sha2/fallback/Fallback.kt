@@ -5,126 +5,157 @@ package io.github.kotlinmania.ring.digest.sha2.fallback
 
 import io.github.kotlinmania.ring.polyfill.slice.aschunks.AsChunks
 import io.github.kotlinmania.ring.polyfill.slice.aschunks.asChunks
-import io.github.kotlinmania.rustlang.core.convert.AsMut
-import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.num.rotateRight
 import io.github.kotlinmania.rustlang.core.num.wrapping.Wrapping
-import io.github.kotlinmania.rustlang.core.ops.arith.Add
-import io.github.kotlinmania.rustlang.core.ops.arith.AddAssign
-import io.github.kotlinmania.rustlang.core.ops.bit.BitAnd
-import io.github.kotlinmania.rustlang.core.ops.bit.BitOr
-import io.github.kotlinmania.rustlang.core.ops.bit.BitXor
-import io.github.kotlinmania.rustlang.core.ops.bit.Not
-import io.github.kotlinmania.rustlang.core.ops.bit.Shr
-import io.github.kotlinmania.rustlang.core.slice.rotateRight
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
-public fun <W, InputBytes, S : Sha2<S, W, InputBytes>> blockDataOrder(h: List<S>, m: AsChunks<UByte>, blockLen: Int = 0, bytesLen: Int, fromBeBytesSFn: (InputBytes) -> S, zeroWSFn: () -> W): List<S> where W : AsRef<List<S>>, W : AsMut<List<S>> {
-    for (M in m.intoIter()) {
-        val (m: AsChunks<UByte>, remainder: List<UByte>) = asChunks(m)
+public fun blockDataOrderWrappingU32(upperH: MutableList<Wrapping<UInt>>, m: AsChunks<UByte>, blockLen: Usize): MutableList<Wrapping<UInt>> {
+    val upperH1 = upperH.toMutableList()
+    for (m1 in m.intoIter()) {
+        val (m2: AsChunks<UByte>, remainder: List<UByte>) = asChunks(m1, 4u.toUsize())
         check(remainder.isEmpty())
         // FIPS 180-4 (6.2.2, 6.4.2) Step 1
         //
         // Note(MSRV): Use `val W: [S.from(0); S.ROUNDS]` instead; depends on
         // https://github.com/rust-lang/rust/issues/43408.
-        val w = zeroWSFn()
-        val w1 = w.asMut()
-        (w1.iterMut().zip(m)).forEach({ (wt, mt) ->
-            val mt1: InputBytes = mt.into()
-            wt = fromBeBytesSFn(mt1)
-        })
-        for (t in 16 until S.ROUNDS) {
-            w1[t] = sigma1(w1[t - 2]) + w1[t - 7] + sigma0(w1[t - 15]) + w1[t - 16]
+        val w = sha2ZeroWWrappingU32().toMutableList()
+        val w1 = w
+        run {
+            val zipIter1 = m2.iterator()
+            for (i in w1.indices) {
+                if (!zipIter1.hasNext()) break
+                val mt = zipIter1.next()
+                val mt1: UByteArray = mt.toUByteArray()
+                w1[i] = wordFromBeBytesWrappingU32(mt1)
+            }
+        }
+        for (t in 16u.toUsize() until SHA2_ROUNDS_WRAPPING_U32) {
+            w1[t] = Wrapping(((sigma1WrappingU32(w1[t - 2u]).value + w1[t - 7u].value) + sigma0WrappingU32(w1[t - 15u]).value) + w1[t - 16u].value)
         }
         // FIPS 180-4 (6.2.2, 6.4.2) Step 2
-        var a = h[0]
-        var b = h[1]
-        var c = h[2]
-        var d = h[3]
-        var e = h[4]
-        var f = h[5]
-        var g = h[6]
-        var h1 = h[7]
+        var a = upperH1[0]
+        var b = upperH1[1]
+        var c = upperH1[2]
+        var d = upperH1[3]
+        var e = upperH1[4]
+        var f = upperH1[5]
+        var g = upperH1[6]
+        var h = upperH1[7]
         // FIPS 180-4 (6.2.2, 6.4.2) Step 3
-        for ((Kt, Wt) in (
-            S.K
-                .asRef()
-                .iter()
-                .zip(w1.iter())
-        )) {
-            val t1 = h1 + sigma1(e) + ch(e, f, g) + Kt + Wt
-            val t2 = sigma0(a) + maj(a, b, c)
-            h1 = g
+        for ((kt, wt) in (SHA2_K_WRAPPING_U32.zip(w1))) {
+            val t1 = Wrapping((((h.value + upperSigma1WrappingU32(e).value) + chWrappingU32(e, f, g).value) + kt.value) + wt.value)
+            val t2 = Wrapping(upperSigma0WrappingU32(a).value + majWrappingU32(a, b, c).value)
+            h = g
             g = f
             f = e
-            e = d + t1
+            e = Wrapping(d.value + t1.value)
             d = c
             c = b
             b = a
-            a = t1 + t2
+            a = Wrapping(t1.value + t2.value)
         }
         // FIPS 180-4 (6.2.2, 6.4.2) Step 4
-        h[0] += a
-        h[1] += b
-        h[2] += c
-        h[3] += d
-        h[4] += e
-        h[5] += f
-        h[6] += g
-        h[7] += h1
+        upperH1[0] = Wrapping(upperH1[0].value + a.value)
+        upperH1[1] = Wrapping(upperH1[1].value + b.value)
+        upperH1[2] = Wrapping(upperH1[2].value + c.value)
+        upperH1[3] = Wrapping(upperH1[3].value + d.value)
+        upperH1[4] = Wrapping(upperH1[4].value + e.value)
+        upperH1[5] = Wrapping(upperH1[5].value + f.value)
+        upperH1[6] = Wrapping(upperH1[6].value + g.value)
+        upperH1[7] = Wrapping(upperH1[7].value + h.value)
     }
-    return h
+    return upperH1
+}
+
+public fun blockDataOrderWrappingU64(upperH: MutableList<Wrapping<ULong>>, m: AsChunks<UByte>, blockLen: Usize): MutableList<Wrapping<ULong>> {
+    val upperH1 = upperH.toMutableList()
+    for (m1 in m.intoIter()) {
+        val (m2: AsChunks<UByte>, remainder: List<UByte>) = asChunks(m1, 8u.toUsize())
+        check(remainder.isEmpty())
+        val w = sha2ZeroWWrappingU64().toMutableList()
+        val w1 = w
+        run {
+            val zipIter1 = m2.iterator()
+            for (i in w1.indices) {
+                if (!zipIter1.hasNext()) break
+                val mt = zipIter1.next()
+                val mt1: UByteArray = mt.toUByteArray()
+                w1[i] = wordFromBeBytesWrappingU64(mt1)
+            }
+        }
+        for (t in 16u.toUsize() until SHA2_ROUNDS_WRAPPING_U64) {
+            w1[t] = Wrapping(((sigma1WrappingU64(w1[t - 2u]).value + w1[t - 7u].value) + sigma0WrappingU64(w1[t - 15u]).value) + w1[t - 16u].value)
+        }
+        var a = upperH1[0]
+        var b = upperH1[1]
+        var c = upperH1[2]
+        var d = upperH1[3]
+        var e = upperH1[4]
+        var f = upperH1[5]
+        var g = upperH1[6]
+        var h = upperH1[7]
+        for ((kt, wt) in (SHA2_K_WRAPPING_U64.zip(w1))) {
+            val t1 = Wrapping((((h.value + upperSigma1WrappingU64(e).value) + chWrappingU64(e, f, g).value) + kt.value) + wt.value)
+            val t2 = Wrapping(upperSigma0WrappingU64(a).value + majWrappingU64(a, b, c).value)
+            h = g
+            g = f
+            f = e
+            e = Wrapping(d.value + t1.value)
+            d = c
+            c = b
+            b = a
+            a = Wrapping(t1.value + t2.value)
+        }
+        upperH1[0] = Wrapping(upperH1[0].value + a.value)
+        upperH1[1] = Wrapping(upperH1[1].value + b.value)
+        upperH1[2] = Wrapping(upperH1[2].value + c.value)
+        upperH1[3] = Wrapping(upperH1[3].value + d.value)
+        upperH1[4] = Wrapping(upperH1[4].value + e.value)
+        upperH1[5] = Wrapping(upperH1[5].value + f.value)
+        upperH1[6] = Wrapping(upperH1[6].value + g.value)
+        upperH1[7] = Wrapping(upperH1[7].value + h.value)
+    }
+    return upperH1
 }
 
 // FIPS 180-4 (4.1.1, 4.1.2, 4.1.3)
-public fun <InputBytes, W : Word<W, InputBytes>> ch(x: W, y: W, z: W): W = (x and y) or (x.inv() and z)
+public fun chWrappingU32(x: Wrapping<UInt>, y: Wrapping<UInt>, z: Wrapping<UInt>): Wrapping<UInt> = Wrapping((x.value and y.value) or (x.value.inv() and z.value))
+
+public fun chWrappingU64(x: Wrapping<ULong>, y: Wrapping<ULong>, z: Wrapping<ULong>): Wrapping<ULong> = Wrapping((x.value and y.value) or (x.value.inv() and z.value))
 
 // FIPS 180-4 (4.1.1, 4.1.2, 4.1.3)
-public fun <InputBytes, W : Word<W, InputBytes>> maj(x: W, y: W, z: W): W = (x and y) or (x and z) or (y and z)
+public fun majWrappingU32(x: Wrapping<UInt>, y: Wrapping<UInt>, z: Wrapping<UInt>): Wrapping<UInt> = Wrapping(((x.value and y.value) or (x.value and z.value)) or (y.value and z.value))
+
+public fun majWrappingU64(x: Wrapping<ULong>, y: Wrapping<ULong>, z: Wrapping<ULong>): Wrapping<ULong> = Wrapping(((x.value and y.value) or (x.value and z.value)) or (y.value and z.value))
 
 // FIPS 180-4 (4.1.2, 4.1.3)
-internal fun <W, InputBytes, S : Sha2<S, W, InputBytes>> sigma0(x: S): S where W : AsRef<List<S>>, W : AsMut<List<S>> = x.rotr(x.BIG_SIGMA_0.first) xor x.rotr(x.BIG_SIGMA_0.second) xor x.rotr(x.BIG_SIGMA_0.third)
+internal fun upperSigma0WrappingU32(x: Wrapping<UInt>): Wrapping<UInt> = Wrapping((wordRotrWrappingU32(x, SHA2_BIG_SIGMA_0_WRAPPING_U32.first).value xor wordRotrWrappingU32(x, SHA2_BIG_SIGMA_0_WRAPPING_U32.second).value) xor wordRotrWrappingU32(x, SHA2_BIG_SIGMA_0_WRAPPING_U32.third).value)
+
+internal fun upperSigma0WrappingU64(x: Wrapping<ULong>): Wrapping<ULong> = Wrapping((wordRotrWrappingU64(x, SHA2_BIG_SIGMA_0_WRAPPING_U64.first).value xor wordRotrWrappingU64(x, SHA2_BIG_SIGMA_0_WRAPPING_U64.second).value) xor wordRotrWrappingU64(x, SHA2_BIG_SIGMA_0_WRAPPING_U64.third).value)
 
 // FIPS 180-4 (4.1.2, 4.1.3)
-internal fun <W, InputBytes, S : Sha2<S, W, InputBytes>> sigma1(x: S): S where W : AsRef<List<S>>, W : AsMut<List<S>> = x.rotr(x.BIG_SIGMA_1.first) xor x.rotr(x.BIG_SIGMA_1.second) xor x.rotr(x.BIG_SIGMA_1.third)
+internal fun upperSigma1WrappingU32(x: Wrapping<UInt>): Wrapping<UInt> = Wrapping((wordRotrWrappingU32(x, SHA2_BIG_SIGMA_1_WRAPPING_U32.first).value xor wordRotrWrappingU32(x, SHA2_BIG_SIGMA_1_WRAPPING_U32.second).value) xor wordRotrWrappingU32(x, SHA2_BIG_SIGMA_1_WRAPPING_U32.third).value)
+
+internal fun upperSigma1WrappingU64(x: Wrapping<ULong>): Wrapping<ULong> = Wrapping((wordRotrWrappingU64(x, SHA2_BIG_SIGMA_1_WRAPPING_U64.first).value xor wordRotrWrappingU64(x, SHA2_BIG_SIGMA_1_WRAPPING_U64.second).value) xor wordRotrWrappingU64(x, SHA2_BIG_SIGMA_1_WRAPPING_U64.third).value)
+
+// FIPS 180-4 (4.1.2, 4.1.3)
+internal fun sigma0WrappingU32(x: Wrapping<UInt>): Wrapping<UInt> = Wrapping((wordRotrWrappingU32(x, SHA2_SMALL_SIGMA_0_WRAPPING_U32.first).value xor wordRotrWrappingU32(x, SHA2_SMALL_SIGMA_0_WRAPPING_U32.second).value) xor (x.value shr SHA2_SMALL_SIGMA_0_WRAPPING_U32.third.toInt()))
+
+internal fun sigma0WrappingU64(x: Wrapping<ULong>): Wrapping<ULong> = Wrapping((wordRotrWrappingU64(x, SHA2_SMALL_SIGMA_0_WRAPPING_U64.first).value xor wordRotrWrappingU64(x, SHA2_SMALL_SIGMA_0_WRAPPING_U64.second).value) xor (x.value shr SHA2_SMALL_SIGMA_0_WRAPPING_U64.third.toInt()))
+
+// FIPS 180-4 (4.1.2, 4.1.3)
+internal fun sigma1WrappingU32(x: Wrapping<UInt>): Wrapping<UInt> = Wrapping((wordRotrWrappingU32(x, SHA2_SMALL_SIGMA_1_WRAPPING_U32.first).value xor wordRotrWrappingU32(x, SHA2_SMALL_SIGMA_1_WRAPPING_U32.second).value) xor (x.value shr SHA2_SMALL_SIGMA_1_WRAPPING_U32.third.toInt()))
+
+internal fun sigma1WrappingU64(x: Wrapping<ULong>): Wrapping<ULong> = Wrapping((wordRotrWrappingU64(x, SHA2_SMALL_SIGMA_1_WRAPPING_U64.first).value xor wordRotrWrappingU64(x, SHA2_SMALL_SIGMA_1_WRAPPING_U64.second).value) xor (x.value shr SHA2_SMALL_SIGMA_1_WRAPPING_U64.third.toInt()))
+
+// FIPS 180-4 4.1.2
+public val SHA2_BIG_SIGMA_0_WRAPPING_U32: Triple<UInt, UInt, UInt> = Triple(2u, 13u, 22u)
 
 // Commonality between SHA-1 and SHA-2 words.
-public interface Word<T, InputBytes> :
-    Add<T, T>,
-    AddAssign<T>,
-    BitAnd<T, T>,
-    BitOr<T, T>,
-    Not<T> {
-    public val ZERO: T
-
-    public fun fromBeBytes(input: InputBytes): T
-
-    public fun rotr(count: UInt): T
-}
-
-/**
- * A SHA-2 input word.
- */
-public interface Sha2<T : Sha2<T, W, InputBytes>, out W, InputBytes> :
-    Word<T, InputBytes>,
-    BitXor<T, T>,
-    Shr<Int, T> {
-    public val BIG_SIGMA_0: Triple<UInt, UInt, UInt>
-
-    public val BIG_SIGMA_1: Triple<UInt, UInt, UInt>
-
-    public val SMALL_SIGMA_0: Triple<UInt, UInt, Int>
-
-    public val SMALL_SIGMA_1: Triple<UInt, UInt, Int>
-
-    public val ROUNDS: Int
-
-    public fun zeroW(): W
-
-    public val K: W
-}
-
-public val ZERO: Wrapping<UInt> = Wrapping(0)
-
-public fun wordFromBeBytesWrappingUInt(input: UByteArray): Wrapping<UInt> =
+public fun wordFromBeBytesWrappingU32(input: UByteArray): Wrapping<UInt> =
     Wrapping(
         run {
             val bytesTmp0 = input
@@ -132,95 +163,27 @@ public fun wordFromBeBytesWrappingUInt(input: UByteArray): Wrapping<UInt> =
         },
     )
 
-public fun Wrapping<UInt>.rotr(count: UInt): Wrapping<UInt> = Wrapping(this.value.rotateRight(count))
+public fun wordRotrWrappingU32(value: Wrapping<UInt>, count: UInt): Wrapping<UInt> = Wrapping(value.value.rotateRight(count))
 
-// SHA-256
-// FIPS 180-4 4.1.2
-public val BIG_SIGMA_0: Triple<UInt, UInt, UInt> = Triple(2, 13, 22)
+public val SHA2_BIG_SIGMA_1_WRAPPING_U32: Triple<UInt, UInt, UInt> = Triple(6u, 11u, 25u)
 
-public val BIG_SIGMA_1: Triple<UInt, UInt, UInt> = Triple(6, 11, 25)
+public val SHA2_SMALL_SIGMA_0_WRAPPING_U32: Triple<UInt, UInt, Usize> = Triple(7u, 18u, 3u.toUsize())
 
-public val SMALL_SIGMA_0: Triple<UInt, UInt, Int> = Triple(7, 18, 3)
-
-public val SMALL_SIGMA_1: Triple<UInt, UInt, Int> = Triple(17, 19, 10)
+public val SHA2_SMALL_SIGMA_1_WRAPPING_U32: Triple<UInt, UInt, Usize> = Triple(17u, 19u, 10u.toUsize())
 
 // FIPS 180-4 (6.2.2) Step 1
-public val ROUNDS: Int = 64
+public val SHA2_ROUNDS_WRAPPING_U32: Usize = 64u.toUsize()
 
-public fun sha2ZeroWWrappingUInt(): List<Wrapping<UInt>> = List(Wrapping.ROUNDS) { Wrapping.ZERO }
+// FIPS 180-4 4.1.3
+public val SHA2_BIG_SIGMA_0_WRAPPING_U64: Triple<UInt, UInt, UInt> = Triple(28u, 34u, 39u)
 
-// FIPS 180-4 4.2.2
-public val K: List<Wrapping<UInt>> =
-    listOf(
-        Wrapping(0x428a2f98),
-        Wrapping(0x71374491),
-        Wrapping(0xb5c0fbcf),
-        Wrapping(0xe9b5dba5),
-        Wrapping(0x3956c25b),
-        Wrapping(0x59f111f1),
-        Wrapping(0x923f82a4),
-        Wrapping(0xab1c5ed5),
-        Wrapping(0xd807aa98),
-        Wrapping(0x12835b01),
-        Wrapping(0x243185be),
-        Wrapping(0x550c7dc3),
-        Wrapping(0x72be5d74),
-        Wrapping(0x80deb1fe),
-        Wrapping(0x9bdc06a7),
-        Wrapping(0xc19bf174),
-        Wrapping(0xe49b69c1),
-        Wrapping(0xefbe4786),
-        Wrapping(0x0fc19dc6),
-        Wrapping(0x240ca1cc),
-        Wrapping(0x2de92c6f),
-        Wrapping(0x4a7484aa),
-        Wrapping(0x5cb0a9dc),
-        Wrapping(0x76f988da),
-        Wrapping(0x983e5152),
-        Wrapping(0xa831c66d),
-        Wrapping(0xb00327c8),
-        Wrapping(0xbf597fc7),
-        Wrapping(0xc6e00bf3),
-        Wrapping(0xd5a79147),
-        Wrapping(0x06ca6351),
-        Wrapping(0x14292967),
-        Wrapping(0x27b70a85),
-        Wrapping(0x2e1b2138),
-        Wrapping(0x4d2c6dfc),
-        Wrapping(0x53380d13),
-        Wrapping(0x650a7354),
-        Wrapping(0x766a0abb),
-        Wrapping(0x81c2c92e),
-        Wrapping(0x92722c85),
-        Wrapping(0xa2bfe8a1),
-        Wrapping(0xa81a664b),
-        Wrapping(0xc24b8b70),
-        Wrapping(0xc76c51a3),
-        Wrapping(0xd192e819),
-        Wrapping(0xd6990624),
-        Wrapping(0xf40e3585),
-        Wrapping(0x106aa070),
-        Wrapping(0x19a4c116),
-        Wrapping(0x1e376c08),
-        Wrapping(0x2748774c),
-        Wrapping(0x34b0bcb5),
-        Wrapping(0x391c0cb3),
-        Wrapping(0x4ed8aa4a),
-        Wrapping(0x5b9cca4f),
-        Wrapping(0x682e6ff3),
-        Wrapping(0x748f82ee),
-        Wrapping(0x78a5636f),
-        Wrapping(0x84c87814),
-        Wrapping(0x8cc70208),
-        Wrapping(0x90befffa),
-        Wrapping(0xa4506ceb),
-        Wrapping(0xbef9a3f7),
-        Wrapping(0xc67178f2),
-    )
+public fun sha2ZeroWWrappingU32(): MutableList<Wrapping<UInt>> = MutableList(SHA2_ROUNDS_WRAPPING_U32.toIndex()) { WORD_ZERO_WRAPPING_U32 }
 
-public val ZERO1: Wrapping<ULong> = Wrapping(0)
+public val SHA2_BIG_SIGMA_1_WRAPPING_U64: Triple<UInt, UInt, UInt> = Triple(14u, 18u, 41u)
 
-public fun wordFromBeBytesWrappingULong(input: UByteArray): Wrapping<ULong> =
+public val SHA2_SMALL_SIGMA_0_WRAPPING_U64: Triple<UInt, UInt, Usize> = Triple(1u, 8u, 7u.toUsize())
+
+public fun wordFromBeBytesWrappingU64(input: UByteArray): Wrapping<ULong> =
     Wrapping(
         run {
             val bytesTmp1 = input
@@ -228,65 +191,129 @@ public fun wordFromBeBytesWrappingULong(input: UByteArray): Wrapping<ULong> =
         },
     )
 
-@kotlin.jvm.JvmName("WrappingRotrOverload2")
-public fun Wrapping<ULong>.rotr(count: UInt): Wrapping<ULong> = Wrapping(this.value.rotateRight(count))
+public fun wordRotrWrappingU64(value: Wrapping<ULong>, count: UInt): Wrapping<ULong> = Wrapping(value.value.rotateRight(count))
 
-// SHA-384 and SHA-512
-// FIPS 180-4 4.1.3
-public val BIG_SIGMA_01: Triple<UInt, UInt, UInt> = Triple(28, 34, 39)
-
-public val BIG_SIGMA_11: Triple<UInt, UInt, UInt> = Triple(14, 18, 41)
-
-public val SMALL_SIGMA_01: Triple<UInt, UInt, Int> = Triple(1, 8, 7)
-
-public val SMALL_SIGMA_11: Triple<UInt, UInt, Int> = Triple(19, 61, 6)
+public val SHA2_SMALL_SIGMA_1_WRAPPING_U64: Triple<UInt, UInt, Usize> = Triple(19u, 61u, 6u.toUsize())
 
 // FIPS 180-4 (6.4.2) Step 1
-public val ROUNDS1: Int = 80
+public val SHA2_ROUNDS_WRAPPING_U64: Usize = 80u.toUsize()
 
-public fun sha2ZeroWWrappingULong(): List<Wrapping<ULong>> = List(Wrapping.ROUNDS) { Wrapping.ZERO }
+public val WORD_ZERO_WRAPPING_U32: Wrapping<UInt> = Wrapping(0u)
+
+// FIPS 180-4 4.2.2
+public val SHA2_K_WRAPPING_U32: MutableList<Wrapping<UInt>> =
+    mutableListOf(
+        Wrapping(0x428a2f98u),
+        Wrapping(0x71374491u),
+        Wrapping(0xb5c0fbcfu),
+        Wrapping(0xe9b5dba5u),
+        Wrapping(0x3956c25bu),
+        Wrapping(0x59f111f1u),
+        Wrapping(0x923f82a4u),
+        Wrapping(0xab1c5ed5u),
+        Wrapping(0xd807aa98u),
+        Wrapping(0x12835b01u),
+        Wrapping(0x243185beu),
+        Wrapping(0x550c7dc3u),
+        Wrapping(0x72be5d74u),
+        Wrapping(0x80deb1feu),
+        Wrapping(0x9bdc06a7u),
+        Wrapping(0xc19bf174u),
+        Wrapping(0xe49b69c1u),
+        Wrapping(0xefbe4786u),
+        Wrapping(0x0fc19dc6u),
+        Wrapping(0x240ca1ccu),
+        Wrapping(0x2de92c6fu),
+        Wrapping(0x4a7484aau),
+        Wrapping(0x5cb0a9dcu),
+        Wrapping(0x76f988dau),
+        Wrapping(0x983e5152u),
+        Wrapping(0xa831c66du),
+        Wrapping(0xb00327c8u),
+        Wrapping(0xbf597fc7u),
+        Wrapping(0xc6e00bf3u),
+        Wrapping(0xd5a79147u),
+        Wrapping(0x06ca6351u),
+        Wrapping(0x14292967u),
+        Wrapping(0x27b70a85u),
+        Wrapping(0x2e1b2138u),
+        Wrapping(0x4d2c6dfcu),
+        Wrapping(0x53380d13u),
+        Wrapping(0x650a7354u),
+        Wrapping(0x766a0abbu),
+        Wrapping(0x81c2c92eu),
+        Wrapping(0x92722c85u),
+        Wrapping(0xa2bfe8a1u),
+        Wrapping(0xa81a664bu),
+        Wrapping(0xc24b8b70u),
+        Wrapping(0xc76c51a3u),
+        Wrapping(0xd192e819u),
+        Wrapping(0xd6990624u),
+        Wrapping(0xf40e3585u),
+        Wrapping(0x106aa070u),
+        Wrapping(0x19a4c116u),
+        Wrapping(0x1e376c08u),
+        Wrapping(0x2748774cu),
+        Wrapping(0x34b0bcb5u),
+        Wrapping(0x391c0cb3u),
+        Wrapping(0x4ed8aa4au),
+        Wrapping(0x5b9cca4fu),
+        Wrapping(0x682e6ff3u),
+        Wrapping(0x748f82eeu),
+        Wrapping(0x78a5636fu),
+        Wrapping(0x84c87814u),
+        Wrapping(0x8cc70208u),
+        Wrapping(0x90befffau),
+        Wrapping(0xa4506cebu),
+        Wrapping(0xbef9a3f7u),
+        Wrapping(0xc67178f2u),
+    )
+
+public val WORD_ZERO_WRAPPING_U64: Wrapping<ULong> = Wrapping(0uL)
+
+public fun sha2ZeroWWrappingU64(): MutableList<Wrapping<ULong>> = MutableList(SHA2_ROUNDS_WRAPPING_U64.toIndex()) { WORD_ZERO_WRAPPING_U64 }
 
 // FIPS 180-4 4.2.3
-public val K1: List<Wrapping<ULong>> =
-    listOf(
-        Wrapping(0x428a2f98d728ae22),
-        Wrapping(0x7137449123ef65cd),
+public val SHA2_K_WRAPPING_U64: MutableList<Wrapping<ULong>> =
+    mutableListOf(
+        Wrapping(0x428a2f98d728ae22uL),
+        Wrapping(0x7137449123ef65cduL),
         Wrapping(0xb5c0fbcfec4d3b2fuL),
         Wrapping(0xe9b5dba58189dbbcuL),
-        Wrapping(0x3956c25bf348b538),
-        Wrapping(0x59f111f1b605d019),
+        Wrapping(0x3956c25bf348b538uL),
+        Wrapping(0x59f111f1b605d019uL),
         Wrapping(0x923f82a4af194f9buL),
         Wrapping(0xab1c5ed5da6d8118uL),
         Wrapping(0xd807aa98a3030242uL),
-        Wrapping(0x12835b0145706fbe),
-        Wrapping(0x243185be4ee4b28c),
-        Wrapping(0x550c7dc3d5ffb4e2),
-        Wrapping(0x72be5d74f27b896f),
+        Wrapping(0x12835b0145706fbeuL),
+        Wrapping(0x243185be4ee4b28cuL),
+        Wrapping(0x550c7dc3d5ffb4e2uL),
+        Wrapping(0x72be5d74f27b896fuL),
         Wrapping(0x80deb1fe3b1696b1uL),
         Wrapping(0x9bdc06a725c71235uL),
         Wrapping(0xc19bf174cf692694uL),
         Wrapping(0xe49b69c19ef14ad2uL),
         Wrapping(0xefbe4786384f25e3uL),
-        Wrapping(0x0fc19dc68b8cd5b5),
-        Wrapping(0x240ca1cc77ac9c65),
-        Wrapping(0x2de92c6f592b0275),
-        Wrapping(0x4a7484aa6ea6e483),
-        Wrapping(0x5cb0a9dcbd41fbd4),
-        Wrapping(0x76f988da831153b5),
+        Wrapping(0x0fc19dc68b8cd5b5uL),
+        Wrapping(0x240ca1cc77ac9c65uL),
+        Wrapping(0x2de92c6f592b0275uL),
+        Wrapping(0x4a7484aa6ea6e483uL),
+        Wrapping(0x5cb0a9dcbd41fbd4uL),
+        Wrapping(0x76f988da831153b5uL),
         Wrapping(0x983e5152ee66dfabuL),
         Wrapping(0xa831c66d2db43210uL),
         Wrapping(0xb00327c898fb213fuL),
         Wrapping(0xbf597fc7beef0ee4uL),
         Wrapping(0xc6e00bf33da88fc2uL),
         Wrapping(0xd5a79147930aa725uL),
-        Wrapping(0x06ca6351e003826f),
-        Wrapping(0x142929670a0e6e70),
-        Wrapping(0x27b70a8546d22ffc),
-        Wrapping(0x2e1b21385c26c926),
-        Wrapping(0x4d2c6dfc5ac42aed),
-        Wrapping(0x53380d139d95b3df),
-        Wrapping(0x650a73548baf63de),
-        Wrapping(0x766a0abb3c77b2a8),
+        Wrapping(0x06ca6351e003826fuL),
+        Wrapping(0x142929670a0e6e70uL),
+        Wrapping(0x27b70a8546d22ffcuL),
+        Wrapping(0x2e1b21385c26c926uL),
+        Wrapping(0x4d2c6dfc5ac42aeduL),
+        Wrapping(0x53380d139d95b3dfuL),
+        Wrapping(0x650a73548baf63deuL),
+        Wrapping(0x766a0abb3c77b2a8uL),
         Wrapping(0x81c2c92e47edaee6uL),
         Wrapping(0x92722c851482353buL),
         Wrapping(0xa2bfe8a14cf10364uL),
@@ -296,17 +323,17 @@ public val K1: List<Wrapping<ULong>> =
         Wrapping(0xd192e819d6ef5218uL),
         Wrapping(0xd69906245565a910uL),
         Wrapping(0xf40e35855771202auL),
-        Wrapping(0x106aa07032bbd1b8),
-        Wrapping(0x19a4c116b8d2d0c8),
-        Wrapping(0x1e376c085141ab53),
-        Wrapping(0x2748774cdf8eeb99),
-        Wrapping(0x34b0bcb5e19b48a8),
-        Wrapping(0x391c0cb3c5c95a63),
-        Wrapping(0x4ed8aa4ae3418acb),
-        Wrapping(0x5b9cca4f7763e373),
-        Wrapping(0x682e6ff3d6b2b8a3),
-        Wrapping(0x748f82ee5defb2fc),
-        Wrapping(0x78a5636f43172f60),
+        Wrapping(0x106aa07032bbd1b8uL),
+        Wrapping(0x19a4c116b8d2d0c8uL),
+        Wrapping(0x1e376c085141ab53uL),
+        Wrapping(0x2748774cdf8eeb99uL),
+        Wrapping(0x34b0bcb5e19b48a8uL),
+        Wrapping(0x391c0cb3c5c95a63uL),
+        Wrapping(0x4ed8aa4ae3418acbuL),
+        Wrapping(0x5b9cca4f7763e373uL),
+        Wrapping(0x682e6ff3d6b2b8a3uL),
+        Wrapping(0x748f82ee5defb2fcuL),
+        Wrapping(0x78a5636f43172f60uL),
         Wrapping(0x84c87814a1f0ab72uL),
         Wrapping(0x8cc702081a6439ecuL),
         Wrapping(0x90befffa23631e28uL),
@@ -317,16 +344,16 @@ public val K1: List<Wrapping<ULong>> =
         Wrapping(0xd186b8c721c0c207uL),
         Wrapping(0xeada7dd6cde0eb1euL),
         Wrapping(0xf57d4f7fee6ed178uL),
-        Wrapping(0x06f067aa72176fba),
-        Wrapping(0x0a637dc5a2c898a6),
-        Wrapping(0x113f9804bef90dae),
-        Wrapping(0x1b710b35131c471b),
-        Wrapping(0x28db77f523047d84),
-        Wrapping(0x32caab7b40c72493),
-        Wrapping(0x3c9ebe0a15c9bebc),
-        Wrapping(0x431d67c49c100d4c),
-        Wrapping(0x4cc5d4becb3e42b6),
-        Wrapping(0x597f299cfc657e2a),
-        Wrapping(0x5fcb6fab3ad6faec),
-        Wrapping(0x6c44198c4a475817),
+        Wrapping(0x06f067aa72176fbauL),
+        Wrapping(0x0a637dc5a2c898a6uL),
+        Wrapping(0x113f9804bef90daeuL),
+        Wrapping(0x1b710b35131c471buL),
+        Wrapping(0x28db77f523047d84uL),
+        Wrapping(0x32caab7b40c72493uL),
+        Wrapping(0x3c9ebe0a15c9bebcuL),
+        Wrapping(0x431d67c49c100d4cuL),
+        Wrapping(0x4cc5d4becb3e42b6uL),
+        Wrapping(0x597f299cfc657e2auL),
+        Wrapping(0x5fcb6fab3ad6faecuL),
+        Wrapping(0x6c44198c4a475817uL),
     )

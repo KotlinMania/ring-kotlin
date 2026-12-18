@@ -23,7 +23,7 @@ public open class Key(
     public var hTable: HTable,
 ) : UpdateBlock,
     UpdateBlocks {
-    public open fun clone(): Key = Key(hTable)
+    public open fun clone(): Key = Key(hTable.clone())
 
     public override fun updateBlock(xi: Xi, a: UByteArray) {
         fun gcmGmultNeon(xi1: Xi, htable: HTable) = updateBlockExternGcmGmultNeon(xi1, htable)
@@ -34,7 +34,7 @@ public open class Key(
     public override fun updateBlocks(xi: Xi, input: AsChunks<UByte>) {
         run {
             fun gcmGhashNeon(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT) = updateBlocksExternGcmGhashNeon(xi1, htable, inp, len)
-            this.hTable.ghash(::gcmGhashNeon, xi, input)
+            (this.hTable).ghash(::gcmGhashNeon, xi, input)
         }
     }
 
@@ -49,3 +49,9 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitNeon(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlockExternGcmGmultNeon(xi1: Xi, htable: HTable)
+
+internal expect fun updateBlocksExternGcmGhashNeon(xi1: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)

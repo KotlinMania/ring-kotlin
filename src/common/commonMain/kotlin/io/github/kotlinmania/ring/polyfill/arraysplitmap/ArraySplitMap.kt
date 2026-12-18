@@ -1,4 +1,6 @@
 // port-lint: source polyfill/array_split_map.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.ring.polyfill.arraysplitmap
 
 // Copyright 2023 Brian Smith.
@@ -117,4 +119,79 @@ public fun <I, O> List<I>.arraySplitMapIOFromIArray16IOFromIArray16(f: (List<I>)
     val b6 = this[14]
     val b7 = this[15]
     return listOf(f(listOf(a0, a1, a2, a3, a4, a5, a6, a7)), f(listOf(b0, b1, b2, b3, b4, b5, b6, b7)))
+}
+
+public fun arraySplitMapU8x32ToU32x8(array: UByteArray, f: (UByteArray) -> UInt): UIntArray {
+    val a0 = array[0]
+    val a1 = array[1]
+    val a2 = array[2]
+    val a3 = array[3]
+    val b0 = array[4]
+    val b1 = array[5]
+    val b2 = array[6]
+    val b3 = array[7]
+    val c0 = array[8]
+    val c1 = array[9]
+    val c2 = array[10]
+    val c3 = array[11]
+    val d0 = array[12]
+    val d1 = array[13]
+    val d2 = array[14]
+    val d3 = array[15]
+    val e0 = array[16]
+    val e1 = array[17]
+    val e2 = array[18]
+    val e3 = array[19]
+    val f0 = array[20]
+    val f1 = array[21]
+    val f2 = array[22]
+    val f3 = array[23]
+    val g0 = array[24]
+    val g1 = array[25]
+    val g2 = array[26]
+    val g3 = array[27]
+    val h0 = array[28]
+    val h1 = array[29]
+    val h2 = array[30]
+    val h3 = array[31]
+    return uintArrayOf(f(ubyteArrayOf(a0, a1, a2, a3)), f(ubyteArrayOf(b0, b1, b2, b3)), f(ubyteArrayOf(c0, c1, c2, c3)), f(ubyteArrayOf(d0, d1, d2, d3)), f(ubyteArrayOf(e0, e1, e2, e3)), f(ubyteArrayOf(f0, f1, f2, f3)), f(ubyteArrayOf(g0, g1, g2, g3)), f(ubyteArrayOf(h0, h1, h2, h3)))
+}
+
+public fun arraySplitMapU8x12ToU32x3(array: UByteArray, f: (UByteArray) -> UInt): UIntArray {
+    val a0 = array[0]
+    val a1 = array[1]
+    val a2 = array[2]
+    val a3 = array[3]
+    val b0 = array[4]
+    val b1 = array[5]
+    val b2 = array[6]
+    val b3 = array[7]
+    val c0 = array[8]
+    val c1 = array[9]
+    val c2 = array[10]
+    val c3 = array[11]
+    return uintArrayOf(f(ubyteArrayOf(a0, a1, a2, a3)), f(ubyteArrayOf(b0, b1, b2, b3)), f(ubyteArrayOf(c0, c1, c2, c3)))
+}
+
+public fun arraySplitMapU8x16ToU64x2(array: UByteArray, f: (UByteArray) -> ULong): ULongArray {
+    val a0 = array[0]
+    val a1 = array[1]
+    val a2 = array[2]
+    val a3 = array[3]
+    val a4 = array[4]
+    val a5 = array[5]
+    val a6 = array[6]
+    val a7 = array[7]
+    val b0 = array[8]
+    val b1 = array[9]
+    val b2 = array[10]
+    val b3 = array[11]
+    val b4 = array[12]
+    val b5 = array[13]
+    val b6 = array[14]
+    val b7 = array[15]
+    return ULongArray(2).also { elems0 ->
+        elems0[0] = f(ubyteArrayOf(a0, a1, a2, a3, a4, a5, a6, a7))
+        elems0[1] = f(ubyteArrayOf(b0, b1, b2, b3, b4, b5, b6, b7))
+    }
 }

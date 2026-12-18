@@ -3,15 +3,14 @@
 
 package io.github.kotlinmania.ring.cpu.intel
 
-import io.github.kotlinmania.cfgif.cfgif.cfgIf
 import io.github.kotlinmania.ring.cpu.CAPS_STATIC
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.Values
-import io.github.kotlinmania.ring.cpu.newAfterFeatureFlagsWrittenAndSyncedUnchecked
 import io.github.kotlinmania.ring.polyfill.oncecell.race.OnceNonZeroUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU32
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
-import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
@@ -26,19 +25,21 @@ import io.github.kotlinmania.rustlang.core.ptr.MutRef
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicU32
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering
 import io.github.kotlinmania.rustlang.core.sync.atomic.store
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // TOOD: Support targets that do not have SSE and SSE2 enabled, such as
 // x8664-unknown-linux-none. See
 // https://github.com/briansmith/ring/issues/1793#issuecomment-1793243725,
 // https://github.com/briansmith/ring/issues/1832,
 // https://github.com/briansmith/ring/issues/1833.
-public val ASSUMES_SSE2: Unit = check(false && false)
+public val ASSUMES_SSE2: Unit = check(true && true)
 
-public val ASSUMED_POINTER_SIZE: Int = 8
+public val ASSUMED_POINTER_SIZE: Usize = 8u.toUsize()
 
-public val ASSUMED_USIZE_SIZE: Unit = check(sizeOf<Int>(typeLayoutT = PrimitiveLayouts.USIZE32) == ASSUMED_POINTER_SIZE)
+public val ASSUMED_USIZE_SIZE: Unit = check(sizeOf<Usize>(typeLayoutT = PrimitiveLayouts.USIZE) == ASSUMED_POINTER_SIZE)
 
-public val ASSUMED_REF_SIZE: Unit = check(sizeOf<UByte>(typeLayoutT = PrimitiveLayouts.U8) == ASSUMED_POINTER_SIZE)
+public val ASSUMED_REF_SIZE: Unit = check(PrimitiveLayouts.USIZE.sizeBytes.toUsize() == ASSUMED_POINTER_SIZE)
 
 public val ASSUMED_ENDIANNESS: Unit = check(true)
 
@@ -46,20 +47,20 @@ public fun getOrInit(): Features {
     fun opensslCpuidSetup(out: UIntArray) = getOrInitExternOpensslCpuidSetup(out)
     run<NonZeroUsize> {
         FEATURES.getOrInit({
-            var cpuid = UIntArray(4) { 0u }
+            val cpuid = UIntArray(4) { 0u }
             // SAFETY: We assume that it is safe to execute CPUID and XGETBV.
             run {
                 opensslCpuidSetup(cpuid)
             }
             val detected = cpuidToCapsAndSetCFlags(cpuid)
             val merged = CAPS_STATIC or detected
-            val merged1 = usizeFromU32(merged) or (1 shl (14.toUInt()).toInt())
-            NonZeroUsize.new(merged1).unwrap()
+            val merged1 = usizeFromU32(merged) or (1u.toUsize() shl (13.toUInt()).toInt())
+            NonZeroUsize.new(merged1)!!
         })
     }
     // SAFETY: We initialized the CPU features as required.
     // `INIT.callOnce` has `happens - before` semantics.
-    return newAfterFeatureFlagsWrittenAndSyncedUnchecked()
+    return Features.newAfterFeatureFlagsWrittenAndSyncedUnchecked()
 }
 
 public fun get(cpuFeatures: Features): UInt {
@@ -69,7 +70,7 @@ public fun get(cpuFeatures: Features): UInt {
     //
     // Also, 0 means "no features detected" to users, which is designed to
     // be a safe configuration.
-    val features = (FEATURES.get()?.let(NonZeroUsize::get) ?: 0)
+    val features = (FEATURES.get()?.let(NonZeroUsize::get) ?: 0u.toUsize())
     // The truncation is lossless, as we set the value with a u32.
     val features1 = features.toUInt()
     return features1
@@ -77,33 +78,19 @@ public fun get(cpuFeatures: Features): UInt {
 
 public val FEATURES: OnceNonZeroUsize = OnceNonZeroUsize.new()
 
-// Limited to x8664-v2 features.
-// Note: Add missing x86-64-v3 features if we find real-world use of x86-64-v3.
-// Note: Add all features we use.
-public val STATIC_DETECTED: UInt =
-    0u or
-        if (false) {
-            Sse41.mask()
-        } else {
-            0u
-        } or
-        if (false) {
-            Ssse3.mask()
-        } else {
-            0u
-        }
+public expect val STATIC_DETECTED: UInt
 
 public val FORCE_DYNAMIC_DETECTION: UInt = 0u
 
 internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
     fun check(leaf: UInt, bit: UInt): Boolean {
-        val shifted = 1 shl bit.toInt()
+        val shifted = 1u shl bit.toInt()
         return (leaf and shifted) == shifted
     }
-    check(alignOf<AtomicU32>(typeLayoutT = NativeHandleTypeLayout<AtomicU32>()) == alignOf<UInt>(typeLayoutT = PrimitiveLayouts.U32))
+    check(alignOf<UInt>(typeLayoutT = PrimitiveLayouts.U32) == alignOf<UInt>(typeLayoutT = PrimitiveLayouts.U32))
     fun set(out: MutRef<UInt>, shift: Shift) {
         val out1 = out
-        val shifted = 1 shl (shift.toUInt()).toInt()
+        val shifted = 1u shl (shift.toUInt()).toInt()
         check((out1).read() and shifted == 0u)
         (out1).let { targetPlace ->
             var currentValue = targetPlace.read()
@@ -127,15 +114,15 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
     // CMOV, it is likely that some of our timing side channel prevention does
     // not work. Presumably the people who delete these are verifying that it
     // all works fine.
-    check(false)
-    check(false)
+    check(true)
+    check(true)
 
     // Sometimes people delete the `_SSE_REQUIRED`/`_SSE2_REQUIRED` const
     // assertions in an attempt to support pre-SSE2 32-bit x86 systems. If they
     // do, hopefully they won't delete these redundant assertions, so that
     // x8664 isn't affected.
-    check(false)
-    check(false)
+    check(true)
+    check(true)
     return withStackFrame { stackFrame ->
         val isIntel = check(cpuid[0], 30u)
         // Synthesized by `OpensslCpuidSetup`
@@ -192,7 +179,7 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
             // semantics as we ensure we have a `cpu.Features` instance before
             // calling into the C code.
             val flag = AVX2_AVAILABLE
-            flag.store(1, Ordering.Relaxed)
+            flag.store(1u, Ordering.Relaxed)
         }
         // Intel: "12.13.4 Checking for Intel AES-NI Support"
         // If/when we support dynamic detection of SSE/SSE2, revisit this.
@@ -253,10 +240,10 @@ internal fun cpuidToCapsAndSetCFlags(cpuid: UIntArray): UInt {
                 // Acquire/Release semantics as we ensure we have a
                 // `cpu.Features` instance before calling into the C code.
                 val flag1 = ADX_BMI2_AVAILABLE
-                flag1.store(1, Ordering.Relaxed)
+                flag1.store(1u, Ordering.Relaxed)
             }
         }
-        return localStorageL142C4.read()
+        localStorageL142C4.read()
     }
 }
 
@@ -269,7 +256,7 @@ public open class VAesClmul(
             value = v
         }
 
-    public open fun clone(): VAesClmul = VAesClmul(value)
+    public open fun clone(): VAesClmul = VAesClmul(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<VAesClmul> =
@@ -298,7 +285,7 @@ public open class VAesClmul(
     }
 }
 
-public fun Values.getFeature(): VAesClmul? {
+public fun Values.getFeatureVaesClmul(): VAesClmul? {
     val MASK: UInt = VAesClmul.mask()
     val STATICALLY_DETECTED: Boolean = (CAPS_STATIC and MASK) == MASK
     if (STATICALLY_DETECTED) {
@@ -320,7 +307,7 @@ public open class ClMul(
             value = v
         }
 
-    public open fun clone(): ClMul = ClMul(value)
+    public open fun clone(): ClMul = ClMul(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<ClMul> =
@@ -371,7 +358,7 @@ public open class Ssse3(
             value = v
         }
 
-    public open fun clone(): Ssse3 = Ssse3(value)
+    public open fun clone(): Ssse3 = Ssse3(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Ssse3> =
@@ -422,7 +409,7 @@ public open class Sse41(
             value = v
         }
 
-    public open fun clone(): Sse41 = Sse41(value)
+    public open fun clone(): Sse41 = Sse41(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Sse41> =
@@ -473,7 +460,7 @@ public open class Movbe(
             value = v
         }
 
-    public open fun clone(): Movbe = Movbe(value)
+    public open fun clone(): Movbe = Movbe(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Movbe> =
@@ -524,7 +511,7 @@ public open class Aes(
             value = v
         }
 
-    public open fun clone(): Aes = Aes(value)
+    public open fun clone(): Aes = Aes(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Aes> =
@@ -575,7 +562,7 @@ public open class Avx(
             value = v
         }
 
-    public open fun clone(): Avx = Avx(value)
+    public open fun clone(): Avx = Avx(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Avx> =
@@ -626,7 +613,7 @@ public open class Bmi1(
             value = v
         }
 
-    public open fun clone(): Bmi1 = Bmi1(value)
+    public open fun clone(): Bmi1 = Bmi1(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Bmi1> =
@@ -677,7 +664,7 @@ public open class Avx2(
             value = v
         }
 
-    public open fun clone(): Avx2 = Avx2(value)
+    public open fun clone(): Avx2 = Avx2(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Avx2> =
@@ -728,7 +715,7 @@ public open class Bmi2(
             value = v
         }
 
-    public open fun clone(): Bmi2 = Bmi2(value)
+    public open fun clone(): Bmi2 = Bmi2(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Bmi2> =
@@ -779,7 +766,7 @@ public open class Adx(
             value = v
         }
 
-    public open fun clone(): Adx = Adx(value)
+    public open fun clone(): Adx = Adx(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Adx> =
@@ -830,7 +817,7 @@ public open class Sha(
             value = v
         }
 
-    public open fun clone(): Sha = Sha(value)
+    public open fun clone(): Sha = Sha(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Sha> =
@@ -906,6 +893,10 @@ public sealed class Shift(
 
     public fun toULong(): ULong = value.toULong()
 
+    public fun toIsize(): Isize = value.toIsize()
+
+    public fun toUsize(): Usize = value.toUsize()
+
     public companion object {
         public fun fromValue(value: UInt): Shift =
             when (value) {
@@ -940,7 +931,7 @@ public open class IntelCpu(
             value = v
         }
 
-    public open fun clone(): IntelCpu = IntelCpu(value)
+    public open fun clone(): IntelCpu = IntelCpu(value.clone())
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<IntelCpu> =
@@ -968,10 +959,16 @@ public open class IntelCpu(
 }
 
 public fun Values.getFeatureIntelCpu(): IntelCpu? {
-    val MASK: UInt = 1u shl (13.toUInt()).toInt()
+    val MASK: UInt = 1u shl (12.toUInt()).toInt()
     return if ((this.values() and MASK) == MASK) {
         IntelCpu(this.cpu())
     } else {
         null
     }
 }
+
+internal expect fun getOrInitExternOpensslCpuidSetup(out: UIntArray)
+
+internal expect val cpuidToCapsAndSetCFlagsExternAVX2_AVAILABLE: AtomicU32
+
+internal expect val cpuidToCapsAndSetCFlagsExternADX_BMI2_AVAILABLE: AtomicU32

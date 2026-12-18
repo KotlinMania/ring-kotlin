@@ -23,13 +23,13 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.hkdf.KeyType
 import io.github.kotlinmania.ring.hkdf.Okm
 import io.github.kotlinmania.ring.rand.SecureRandom
-import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // HMAC is specified in [RFC 2104].
 //
@@ -88,11 +88,11 @@ import io.github.kotlinmania.rustlang.core.str.len
 // // derive `keyValue`.
 // val rng = SystemRandom.new()
 // val keyValue: UByteArray = when (val tryResult = generate(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }.expose()
-// val sKey = Key.new(HMAC_SHA256, keyValue.asRef())
+// val sKey = Key.new(HMAC_SHA256, keyValue)
 // val tag = sign(sKey, msg.encodeToByteArray().map { it.toUByte() })
 // // The receiver (somehow!) knows the key value, and uses it to verify the
 // // integrity of the message.
-// val vKey = Key.new(HMAC_SHA256, keyValue.asRef())
+// val vKey = Key.new(HMAC_SHA256, keyValue)
 // when (val tryResult = verify(vKey, msg.encodeToByteArray().map { it.toUByte() }, tag.asRef())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
 // return Result.Ok(Unit)
 // ```
@@ -117,7 +117,7 @@ import io.github.kotlinmania.rustlang.core.str.len
 // // derive `keyValue`.
 // val rng = SystemRandom.new()
 // var keyValue: UByteArray = when (val tryResult = generate(rng)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }.expose()
-// val sKey = Key.new(HMAC_SHA384, keyValue.asRef())
+// val sKey = Key.new(HMAC_SHA384, keyValue)
 // var sCtx = Context.withKey(sKey)
 // for (part in parts) {
 //     sCtx.update(part.encodeToByteArray().map { it.toUByte() })
@@ -125,7 +125,7 @@ import io.github.kotlinmania.rustlang.core.str.len
 // val tag = sCtx.sign()
 // // The receiver (somehow!) knows the key value, and uses it to verify the
 // // integrity of the message.
-// val vKey = Key.new(HMAC_SHA384, keyValue.asRef())
+// val vKey = Key.new(HMAC_SHA384, keyValue)
 // val msg = Vec.new()
 // for (part1 in parts) {
 //     msg.extend(part1.encodeToByteArray().map { it.toUByte() })
@@ -159,14 +159,14 @@ public open class Algorithm(
 
     override fun hashCode(): Int = this.value.hashCode()
 
-    override fun toString(): String = "Algorithm(value=$value)"
+    override fun toString(): String = "Algorithm($value)"
 
     /**
      * The digest algorithm this HMAC algorithm is based on.
      */
     public open fun digestAlgorithm(): io.github.kotlinmania.ring.digest.Algorithm = this.value
 
-    public override fun len(): Int = this.digestAlgorithm().outputLen()
+    public override fun len(): Usize = this.digestAlgorithm().outputLen()
 
     public companion object
 }
@@ -205,9 +205,9 @@ public open class Tag(
             value = v
         }
 
-    public open fun clone(): Tag = Tag(value)
+    public open fun clone(): Tag = Tag(value.clone())
 
-    override fun toString(): String = "Tag(value=$value)"
+    override fun toString(): String = "Tag($value)"
 
     public override fun asRef(): List<UByte> = this.value.asRef()
 
@@ -221,7 +221,7 @@ public open class Key(
     public var inner: BlockContext,
     public var outer: BlockContext,
 ) {
-    public open fun clone(): Key = Key(inner, outer)
+    public open fun clone(): Key = Key(inner.clone(), outer.clone())
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
@@ -234,7 +234,7 @@ public open class Key(
      */
     public open fun algorithm(): Algorithm = Algorithm(this.inner.algorithm)
 
-    public open fun sign(data: List<UByte>, cpu: Features): Result<Tag, InputTooLongError<Int>> {
+    public open fun sign(data: List<UByte>, cpu: Features): Result<Tag, InputTooLongError> {
         val ctx = Context.withKey(this)
         ctx.update(data)
         return ctx.trySign(cpu)
@@ -264,13 +264,13 @@ public open class Key(
         public fun generate(algorithm: Algorithm, rng: SecureRandom): Result<Key, Unspecified> = Key.construct(algorithm, { buf: MutableList<UByte> -> rng.fill(buf) }, features())
 
         public fun construct(algorithm: Algorithm, fill: (MutableList<UByte>) -> Result<Unit, Unspecified>, cpu: Features): Result<Key, Unspecified> {
-            val keyBytes = MutableList((MAX_OUTPUT_LEN).toInt()) { 0u.toUByte() }
-            val keyBytes1 = keyBytes.subList(0, algorithm.value.outputLen())
+            val keyBytes = MutableList(MAX_OUTPUT_LEN.toIndex()) { 0u.toUByte() }
+            val keyBytes1 = keyBytes.subList(0, algorithm.value.outputLen().toIndex())
             when (val tryResult = fill(keyBytes1)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Key, Unspecified>(tryResult.errValue())
             }
-            return Key.tryNew(algorithm, keyBytes1, cpu).mapErr({ erase<InputTooLongError<Int>>(it) })
+            return Key.tryNew(algorithm, keyBytes1, cpu).mapErr({ erase<InputTooLongError>(it) })
         }
 
         /**
@@ -294,9 +294,9 @@ public open class Key(
          * `digestAlg.outputLen * 8` bits. Support for such keys is likely to be
          * removed in a future version of *ring*.
          */
-        public fun new(algorithm: Algorithm, keyValue: List<UByte>): Key = Key.tryNew(algorithm, keyValue, features()).mapErr({ erase<InputTooLongError<Int>>(it) }).unwrap()
+        public fun new(algorithm: Algorithm, keyValue: List<UByte>): Key = Key.tryNew(algorithm, keyValue, features()).mapErr({ erase<InputTooLongError>(it) }).unwrap()
 
-        public fun tryNew(algorithm: Algorithm, keyValue: List<UByte>, cpuFeatures: Features): Result<Key, InputTooLongError<Int>> {
+        public fun tryNew(algorithm: Algorithm, keyValue: List<UByte>, cpuFeatures: Features): Result<Key, InputTooLongError> {
             val IPAD: UByte = 0x36u.toUByte()
             val OPAD: UByte = 0x5Cu.toUByte()
             val digestAlg = algorithm.value
@@ -304,30 +304,30 @@ public open class Key(
             val blockLen = digestAlg.blockLen()
             val keyHash: Digest
             val keyValue1 =
-                if (keyValue.size <= blockLen) {
+                if (keyValue.size.toUsize() <= blockLen) {
                     keyValue
                 } else {
                     keyHash =
                         when (val tryResult = Digest.computeFrom(digestAlg, keyValue, cpuFeatures)) {
                             is Result.Ok<*, *> -> tryResult.okValue()
-                            is Result.Err<*, *> -> return Result.Err<Key, InputTooLongError<Int>>(tryResult.errValue())
+                            is Result.Err<*, *> -> return Result.Err<Key, InputTooLongError>(tryResult.errValue())
                         }
                     keyHash.asRef()
                 }
-            val paddedKey = UByteArray((MAX_BLOCK_LEN).toInt()) { IPAD }
-            val paddedKey1 = ((paddedKey).sliceArray(0 until blockLen))
+            val paddedKey = UByteArray(MAX_BLOCK_LEN.toIndex()) { IPAD }
+            val paddedKey1 = paddedKey.chunksExactMut((paddedKey.size + 1).toUsize()).intoRemainder().subList(0, blockLen.toIndex())
             // If the key is shorter than one block then we're supposed to act like
             // it is padded with zero bytes up to the block length. `x ^ 0 == x` so
             // we can just leave the trailing bytes of `paddedKey` untouched.
             xorAssignAtStart(paddedKey1, keyValue1)
-            val leftover = key.inner.update(paddedKey1.asList(), cpuFeatures)
-            check(leftover.size == 0)
+            val leftover = key.inner.update(paddedKey1, cpuFeatures)
+            check(leftover.size.toUsize() == 0u.toUsize())
             // Remove the `IPAD` masking, leaving the unmasked padded key, then
             // mask with `OPAD`, all in one step.
             xorAssign(paddedKey1, IPAD xor OPAD)
-            val leftover1 = key.outer.update(paddedKey1.asList(), cpuFeatures)
-            check(leftover1.size == 0)
-            return Result.Ok<Key, InputTooLongError<Int>>(key)
+            val leftover1 = key.outer.update(paddedKey1, cpuFeatures)
+            check(leftover1.size.toUsize() == 0u.toUsize())
+            return Result.Ok<Key, InputTooLongError>(key)
         }
 
         public fun from(okm: Okm<Algorithm>): Key = Key.construct(okm.len(), { buf: MutableList<UByte> -> okm.fill(buf) }, features()).unwrap()
@@ -343,7 +343,7 @@ public open class Context(
     public var inner: io.github.kotlinmania.ring.digest.Context,
     public var outer: BlockContext,
 ) {
-    public open fun clone(): Context = Context(inner, outer)
+    public open fun clone(): Context = Context(inner.clone(), outer.clone())
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
@@ -368,9 +368,9 @@ public open class Context(
      * the return value of `sign` to a tag. Use `verify` for verification
      * instead.
      */
-    public open fun sign(): Tag = this.trySign(features()).mapErr({ erase<InputTooLongError<Int>>(it) }).unwrap()
+    public open fun sign(): Tag = this.trySign(features()).mapErr({ erase<InputTooLongError>(it) }).unwrap()
 
-    public open fun trySign(cpuFeatures: Features): Result<Tag, InputTooLongError<Int>> {
+    public open fun trySign(cpuFeatures: Features): Result<Tag, InputTooLongError> {
         check(MAX_OUTPUT_LEN < MAX_BLOCK_LEN)
         // Consequently, `numPending` is valid.
         check(this.inner.algorithm() == this.outer.algorithm)
@@ -378,15 +378,17 @@ public open class Context(
         val inner =
             when (val tryResult = this.inner.tryFinish(cpuFeatures)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError<Int>>(tryResult.errValue())
+                is Result.Err<*, *> -> return Result.Err<Tag, InputTooLongError>(tryResult.errValue())
             }
         val inner1 = inner.asRef()
-        val numPending = inner1.size
-        val buffer = MutableList((MAX_BLOCK_LEN).toInt()) { 0u.toUByte() }
+        val numPending = inner1.size.toUsize()
+        val buffer = UByteArray(MAX_BLOCK_LEN.toIndex()) { 0u.toUByte() }
         run {
-            val dstTmp0 = buffer
+            val copyLen0 = buffer.size
+            val copyEnd0 = numPending.toIndex()
             val srcTmp0 = inner1
-            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+            check(0 in 0..copyEnd0 && copyEnd0 <= copyLen0 && srcTmp0.size == copyEnd0 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${copyEnd0 - 0})" }
+            for (idxTmp0 in srcTmp0.indices) buffer[idxTmp0] = srcTmp0[idxTmp0]
         }
         return this.outer.tryFinish(buffer, numPending, cpuFeatures).map({ Tag(it) }).mapErr({ err ->
             when (err) {
@@ -432,7 +434,7 @@ public open class Context(
  * It is generally not safe to implement HMAC verification by comparing the
  * return value of `sign` to a tag. Use `verify` for verification instead.
  */
-public fun sign(key: Key, data: List<UByte>): Tag = key.sign(data, features()).mapErr({ erase<InputTooLongError<Int>>(it) }).unwrap()
+public fun sign(key: Key, data: List<UByte>): Tag = key.sign(data, features()).mapErr({ erase<InputTooLongError>(it) }).unwrap()
 
 /**
  * Calculates the HMAC of `data` using the signing key `key`, and verifies
@@ -451,33 +453,8 @@ public sealed class VerifyError {
     // valid input length, for *every* digest algorithm, then we could argue
     // that hitting the input length limit implies a mismatch since nobody
     // could have calculated such a tag with the given input.
-    public class InputTooLongError internal constructor(
-        valueCtorArg: io.github.kotlinmania.ring.digest.InputTooLongError<Int>,
-    ) : VerifyError() {
-        public var value: io.github.kotlinmania.ring.digest.InputTooLongError<Int> = valueCtorArg
-            internal set
-
-        public operator fun component1(): io.github.kotlinmania.ring.digest.InputTooLongError<Int> = this.value
-
-        public fun copy(value: io.github.kotlinmania.ring.digest.InputTooLongError<Int> = this.value): InputTooLongError = InputTooLongError(valueCtorArg = value)
-
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (other !is InputTooLongError) return false
-            if (this.value != other.value) return false
-            return true
-        }
-
-        override fun hashCode(): Int = this.value.hashCode()
-
-        public companion object {
-            public operator fun invoke(
-                value: io.github.kotlinmania.ring.digest.InputTooLongError<Int>,
-            ): InputTooLongError =
-                InputTooLongError(
-                    valueCtorArg = value,
-                )
-        }
-    }
+    public data class InputTooLongError(
+        public var value: io.github.kotlinmania.ring.digest.InputTooLongError,
+    ) : VerifyError()
     public data object Mismatch : VerifyError()
 }

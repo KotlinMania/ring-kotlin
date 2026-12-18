@@ -9,10 +9,12 @@ import io.github.kotlinmania.ring.hmac.HMAC_SHA384
 import io.github.kotlinmania.ring.hmac.HMAC_SHA512
 import io.github.kotlinmania.ring.hmac.Key
 import io.github.kotlinmania.ring.hmac.sign
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // HMAC-based Extract-and-Expand Key Derivation Function.
@@ -33,7 +35,7 @@ public open class Algorithm(
             value = v
         }
 
-    public open fun clone(): Algorithm = Algorithm(value)
+    public open fun clone(): Algorithm = Algorithm(value.clone())
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -44,14 +46,14 @@ public open class Algorithm(
 
     override fun hashCode(): Int = this.value.hashCode()
 
-    override fun toString(): String = "Algorithm(value=$value)"
+    override fun toString(): String = "Algorithm($value)"
 
     /**
      * The underlying HMAC algorithm.
      */
     public open fun hmacAlgorithm(): io.github.kotlinmania.ring.hmac.Algorithm = this.value
 
-    public override fun len(): Int = this.value.digestAlgorithm().outputLen()
+    public override fun len(): Usize = this.value.digestAlgorithm().outputLen()
 
     public companion object
 }
@@ -88,7 +90,7 @@ public open class Salt(
             value = v
         }
 
-    override fun toString(): String = "Salt(value=$value)"
+    override fun toString(): String = "Salt($value)"
 
     /**
      * The [HKDF-Extract] operation.
@@ -133,7 +135,7 @@ public interface KeyType {
     /**
      * The length that `Prk.expand()` should expand its input to.
      */
-    public fun len(): Int
+    public fun len(): Usize
 }
 
 /**
@@ -148,9 +150,9 @@ public open class Prk(
             value = v
         }
 
-    public open fun clone(): Prk = Prk(value)
+    public open fun clone(): Prk = Prk(value.clone())
 
-    override fun toString(): String = "Prk(value=$value)"
+    override fun toString(): String = "Prk($value)"
 
     /**
      * The [HKDF-Expand] operation.
@@ -161,7 +163,7 @@ public open class Prk(
      */
     public open fun <L : KeyType> expand(info: List<List<UByte>>, len: L): RustResult<Okm<L>, Unspecified> {
         val lenCached = len.len()
-        if (lenCached > 255 *
+        if (lenCached > 255u.toUsize() *
             this.value
                 .algorithm()
                 .digestAlgorithm()
@@ -196,9 +198,9 @@ public open class Okm<L : KeyType>(
     public var prk: Prk,
     public var info: List<List<UByte>>,
     internal var len: L,
-    public var lenCached: Int,
+    public var lenCached: Usize,
 ) {
-    override fun toString(): String = "Okm(prk=$prk, info=$info, len=$len, lenCached=$lenCached)"
+    override fun toString(): String = "Okm { prk: $prk, info: $info, len: $len, len_cached: $lenCached }"
 
     /**
      * The `OkmLength` given to `Prk.expand()`.
@@ -219,9 +221,9 @@ public open class Okm<L : KeyType>(
     public companion object
 }
 
-internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>, len: Int): RustResult<Unit, Unspecified> {
+internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>, len: Usize): RustResult<Unit, Unspecified> {
     val out1 = out
-    if (out1.size != len) {
+    if (out1.size.toUsize() != len) {
         return RustResult.Err<Unit, Unspecified>(Unspecified())
     }
     val digestAlg = prk.value.algorithm().digestAlgorithm()
@@ -238,20 +240,20 @@ internal fun fillOkm(prk: Prk, info: List<List<UByte>>, out: MutableList<UByte>,
         val t1 = t.asRef()
         // Append `t` to the output.
         out2 =
-            if (out2.size < digestAlg.outputLen()) {
-                val len1 = out2.size
+            if (out2.size.toUsize() < digestAlg.outputLen()) {
+                val len1 = out2.size.toUsize()
                 run {
-                    val dstTmp0 = out2
-                    val srcTmp0 = ((t1).subList(0, len1))
-                    for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+                    val srcTmp0 = ((t1).subList(0, len1.toIndex()))
+                    check(srcTmp0.size == out2.size) { "source slice length (${srcTmp0.size}) does not match destination slice length (${out2.size})" }
+                    for (idxTmp0 in srcTmp0.indices) out2[idxTmp0] = srcTmp0[idxTmp0]
                 }
                 mutableListOf()
             } else {
                 val (thisChunk, rest) = out2.splitAtMut(digestAlg.outputLen())
                 run {
-                    val dstTmp1 = thisChunk
                     val srcTmp1 = t1
-                    for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+                    check(srcTmp1.size == thisChunk.size) { "source slice length (${srcTmp1.size}) does not match destination slice length (${thisChunk.size})" }
+                    for (idxTmp1 in srcTmp1.indices) thisChunk[idxTmp1] = srcTmp1[idxTmp1]
                 }
                 rest
             }

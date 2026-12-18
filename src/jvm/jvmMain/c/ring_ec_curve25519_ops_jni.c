@@ -62,7 +62,7 @@ extern uint8_t ring_core_0_17_14__x25519_fe_isnegative(void*);
 extern void ring_core_0_17_14__x25519_fe_mul_ttt(void*, void*, void*);
 extern void ring_core_0_17_14__x25519_fe_neg(void*);
 extern void ring_core_0_17_14__x25519_fe_tobytes(void*, void*);
-extern int32_t ring_core_0_17_14__x25519_ge_frombytes_vartime(void*, void*);
+extern int ring_core_0_17_14__x25519_ge_frombytes_vartime(void*, void*);
 
 JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_ops_EcCurve25519OpsJniBridge_ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase(JNIEnv* km_env, jclass km_clazz, jlong h, jlong a, jint hasFe25519Adx) {
     (void)km_env;
@@ -101,10 +101,9 @@ JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_ops_EcCurve
     ring_core_0_17_14__x25519_fe_tobytes((void*)(uintptr_t)bytes, (void*)(uintptr_t)elem);
 }
 
-JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_ops_EcCurve25519OpsJniBridge_ringEcCurve25519OpsX25519GeFrombytesVartime(JNIEnv* km_env, jclass km_clazz, jlong h, jlong s) {
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_ec_curve25519_ops_EcCurve25519OpsJniBridge_ringEcCurve25519OpsX25519GeFrombytesVartime(JNIEnv* km_env, jclass km_clazz, jlong h, jlong s, jlong km_ret) {
     (void)km_env;
     (void)km_clazz;
-    int32_t km_res = ring_core_0_17_14__x25519_ge_frombytes_vartime((void*)(uintptr_t)h, (void*)(uintptr_t)s);
-    return (jint)km_res;
+    *(int*)(void*)(uintptr_t)km_ret = ring_core_0_17_14__x25519_ge_frombytes_vartime((void*)(uintptr_t)h, (void*)(uintptr_t)s);
 }
 

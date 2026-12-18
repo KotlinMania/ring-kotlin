@@ -11,6 +11,7 @@ import io.github.kotlinmania.ring.aead.aes.ffi.Counter
 import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.c.NonZeroSizeT
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -20,20 +21,8 @@ import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toCPointer
 
-internal actual fun newExternAesNohwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt {
-    val bitsLayout = BitLength.typeLayout<CInt>(PrimitiveLayouts.I32)
-    val bitsSize = maxOf(1L, bitsLayout.sizeBytes)
-    val bitsAlign = maxOf(1L, bitsLayout.alignBytes)
-    var bitsAddr = 0L
-    try {
-        bitsAddr = kmAlloc(bitsSize, bitsAlign)
-        bitsLayout.writeNative(bitsAddr, bits)
-        val kmResult = ringAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey.rawAddress.toCPointer<ByteVar>(), bitsAddr.toCPointer<ByteVar>(), key.rawAddress.toCPointer<ByteVar>())
-        return kmResult
-    } finally {
-        if (bitsAddr != 0L) kmDealloc(bitsAddr, bitsSize, bitsAlign)
-    }
-}
+internal actual fun newExternAesNohwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt =
+    ringAeadAesFallbackNewExternAesNohwSetEncryptKey(userKey.rawAddress.toCPointer<ByteVar>(), bits.value.toInt(), key.rawAddress.toCPointer<ByteVar>()).toCInt()
 
 internal actual fun encryptBlockExternAesNohwEncrypt(a: Block, r: MutPtr, key: AesKey) {
     val aLayout = PrimitiveArrayLayouts.uByteArray(a.size)

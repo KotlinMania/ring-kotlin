@@ -4,11 +4,9 @@
 package io.github.kotlinmania.ring.aead.gcm.ffi
 
 import io.github.kotlinmania.ring.bb.xor16
-import io.github.kotlinmania.ring.c.NonZeroSizeT
-import io.github.kotlinmania.ring.polyfill.slice.aschunks.AsChunks
-import io.github.kotlinmania.rustlang.core.mem.AlignedTypeLayout
+import io.github.kotlinmania.ring.polyfill.arraysplitmap.arraySplitMapU8x16ToU64x2
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
-import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
@@ -18,32 +16,14 @@ import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.mem.fixedListTypeLayout
-import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
-// SAFETY:
-//  * The function `$ name` must meet the contract of the `f` paramweter of
-//    `ghash()`.
-
-public fun interface NewInitCallback {
-    public operator fun invoke(hTable: HTable, arg1: ULongArray)
-}
-
-public fun interface GmultFCallback {
-    public operator fun invoke(xi: Xi, hTable: HTable)
-}
-
-public fun interface GhashFCallback {
-    public operator fun invoke(xi: Xi, htable: HTable, inp: ConstPtr, len: NonZeroSizeT)
-}
-
-public val BLOCK_LEN: Int = 16
+public val BLOCK_LEN: Usize = 16u.toUsize()
 
 public typealias Block = UByteArray
 
-public val ZERO_BLOCK: Block = UByteArray(BLOCK_LEN) { 0u.toUByte() }
+public val ZERO_BLOCK: Block = UByteArray(BLOCK_LEN.toIndex()) { 0u.toUByte() }
 
 public open class KeyValue(
     public var value: ULongArray,
@@ -79,77 +59,23 @@ public open class KeyValue(
 
         public fun typeLayout(): StructTypeLayout<KeyValue> = TYPE_LAYOUT
 
-        public fun new(value: Block): KeyValue = KeyValue(value.arraySplitMap(ULong::fromBeBytes))
+        public fun new(value: Block): KeyValue = KeyValue(arraySplitMapU8x16ToU64x2(value, { bytes: UByteArray -> ((bytes[0].toULong() shl 56) or (bytes[1].toULong() shl 48) or (bytes[2].toULong() shl 40) or (bytes[3].toULong() shl 32) or (bytes[4].toULong() shl 24) or (bytes[5].toULong() shl 16) or (bytes[6].toULong() shl 8) or bytes[7].toULong()) }))
     }
 }
 
-// The alignment is required by some assembly code, such as `ghash - ssse3 - *`.
-public open class HTable internal constructor(
-    public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout(),
-) {
+public expect class HTable {
     public var htable: List<U128>
-        get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) {
-            fieldLayout.writeNative(fieldStorage.rawAddress, value)
-        }
 
-    internal constructor(htable: List<U128>, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()) : this(allocateNativeCell(htable, AlignedTypeLayout(fieldLayout, 16L)), AlignedTypeLayout(fieldLayout, 16L))
+    public fun pointerLayout(): TypeLayout<HTable>
 
-    public fun pointerLayout(): TypeLayout<HTable> = TransparentTypeLayout(fieldLayout, { ptr, layout -> HTable(ptr, layout) }, { it.htable })
-
-    public open fun clone(): HTable = HTable(htable, fieldLayout)
-
-    /**
-     * SAFETY:
-     *   * `f` must read `len` bytes from `inp`; it may assume
-     *     that `len` is a (non-zero) multiple of `BLOCK_LEN`.
-     *   * `f` may inspect CPU features.
-     */
-    public open fun gmult(f: GmultFCallback, xi: Xi) {
-        f(xi, this)
-    }
-
-    public open fun ghash(f: GhashFCallback, xi: Xi, input: AsChunks<UByte>) {
-        val input1 = input.asFlattened()
-        val inputLen =
-            when (val matchVal = NonZeroUsize.new(input1.size)) {
-                null -> {
-                    return
-                }
-                else -> {
-                    val len = matchVal
-                    len
-                }
-            }
-        // SAFETY:
-        // * There are `inputLen: NonZeroUsize` bytes available at `input` for
-        // `f` to read.
-        run {
-            f(xi, this, input1.asPtr(), inputLen)
-        }
-    }
+    public fun clone(): HTable
 
     public companion object {
-        public operator fun invoke(htable: List<U128>, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable = HTable(htable, fieldLayout)
+        public operator fun invoke(htable: List<U128>, fieldLayout: TypeLayout<List<U128>> = fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN.toIndex())): HTable
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable = HTable(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<List<U128>> = fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN.toIndex())): HTable
 
-        public fun typeLayout(): TypeLayout<HTable> = TransparentTypeLayout(AlignedTypeLayout(fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN), 16L), { ptr, layout -> HTable(ptr, layout) }, { it.htable })
-
-        public fun new(init: NewInitCallback, value: KeyValue, fieldLayout: TypeLayout<List<U128>> = NativeHandleTypeLayout()): HTable {
-            val r =
-                HTable(
-                    htable =
-                        run {
-                            val repeatElem0 = U128(hi = 0uL, lo = 0uL)
-                            List(HTABLE_LEN) { repeatElem0 }
-                        },
-                    fieldLayout = fixedListTypeLayout(U128.typeLayout(), HTABLE_LEN),
-                )
-            init(r, value.value)
-            return r
-        }
+        public fun typeLayout(): TypeLayout<HTable>
     }
 }
 
@@ -187,11 +113,11 @@ public open class U128(
     }
 }
 
-public val HTABLE_LEN: Int = 16
+public val HTABLE_LEN: Usize = 16u.toUsize()
 
 public open class Xi internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout(),
+    public val fieldLayout: TypeLayout<Block> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex()),
 ) {
     public var field0: Block
         get() = value
@@ -205,7 +131,7 @@ public open class Xi internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    internal constructor(value: Block, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: Block, fieldLayout: TypeLayout<Block> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<Xi> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Xi(ptr, layout) }, { it.value })
 
@@ -214,10 +140,10 @@ public open class Xi internal constructor(
     }
 
     public companion object {
-        public operator fun invoke(value: Block, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()): Xi = Xi(value, fieldLayout)
+        public operator fun invoke(value: Block, fieldLayout: TypeLayout<Block> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())): Xi = Xi(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Block> = NativeHandleTypeLayout()): Xi = Xi(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Block> = PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex())): Xi = Xi(fieldStorage, fieldLayout)
 
-        public fun typeLayout(): TypeLayout<Xi> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN), { ptr, layout -> Xi(ptr, layout) }, { it.value })
+        public fun typeLayout(): TypeLayout<Xi> = TransparentTypeLayout(PrimitiveArrayLayouts.uByteArray(BLOCK_LEN.toIndex()), { ptr, layout -> Xi(ptr, layout) }, { it.value })
     }
 }

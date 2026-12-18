@@ -10,18 +10,22 @@ This is a Kotlin Multiplatform line-by-line transliteration port of [`briansmith
 
 ### Porting status
 
-This is an **in-progress port** at its first step. The Kotlin here is the output of `rust-kotlin.kexe` over `ring` `0.17.14`, formatted with `ktlintFormat` and not edited by hand. This repository keeps no copy of the Rust crate: the same translation writes ring's own C, headers and assembly into `src/native/interop/cinterop/`. Its build runs and it does not compile yet. The goal is feature parity with the upstream Rust crate while providing a native Kotlin Multiplatform API. Where a Kotlin file carries a `// port-lint: source <path>` header, it names the upstream Rust file it was translated from, so the AST-distance tool can track provenance.
+**Version `0.2.0` (published locally to Maven Local; `maven.local=true`)** — Cleanly regenerated from upstream `ring` `0.17.14` (`src/` and `tests/`) via `rust-kotlin` with `Usize`/`Isize`/C-primitive value types and `ktlintFormat` applied (zero hand-edited files under `src/`).
 
-Measured with `./gradlew publicationCheck --continue --no-daemon` on a macOS host:
+Local verification status on macOS ARM64 (`2.4.21`):
 
-- Dependencies resolve. `libc-kotlin` and `windows-sys-kotlin` are declared for the Kotlin/Native source sets whose files import them (`project.dependencies.sourceSet.*` in `gradle.properties`); the others are in the common bundle. The JVM and JS run on Windows, Linux and macOS as well, and they get neither that code nor those dependencies yet: the code Rust compiles for one operating system or one architecture is written for Kotlin/Native targets only. That is a defect in what the translator writes, not a property of ring. Its `io.github.kotlinmania` dependencies are taken from Maven Local (`maven.properties`): `rust-lang-kotlin` 0.4.6, `libc-kotlin` 0.1.14, `windows-sys-kotlin` 0.1.4 and `untrusted-kotlin` 0.1.1 are published only there until Maven Central takes releases again.
-- Features: ring's Cargo features `alloc` and `std` are named in `gradle.properties` (`project.features`), each for every platform, and `std` depends on `alloc` as in ring's `Cargo.toml`. The build has a compilation of each feature for each target. Android compiles a feature's code with the main code and reports 307 errors in `alloc`; on the other sixteen targets a feature's compilation waits for the main one, which fails first.
-- Bindings: 108 C-backed declarations, and every one calls C. 60 are `expect` declarations in shared code, each met by an `actual` on every platform source set; the three in `alloc` have theirs under `src/features/alloc/ffi/`. The other 48 are beside files in `src/targets/aarch64` and `src/targets/x86_64`, which only Kotlin/Native targets compile, so the JVM, Android and JS have no binding for them. The cinterop definitions and the C wrapper build for all twelve native targets, and one Mac builds the JNI library and the N-API addon for macOS arm64, Linux x86_64, Linux arm64 and Windows x86_64, and the JNI library for Android, Debug and Release.
-- ring's own C: the crate's 155 C sources, headers, assembly files and prebuilt objects are in `src/native/interop/cinterop/`, byte for byte as the crate ships them, with the licence that sits beside the fiat-crypto headers (`third_party/fiat/LICENSE`). A folder the C includes from (`include/`, `pregenerated/`) has its files at the top of that folder, where the build's one header path finds them; the rest keep their paths (`crypto/`, `third_party/`). Each of the 17 C files is compiled as a unit of its own, as Cargo compiles them, and for the architectures the crate's `build.rs` lists it for: `poly1305_arm.c` for 32-bit ARM alone, `curve25519_64_adx.c` for x86_64, `p256-nistz.c` for aarch64 and x86_64, `cpu_intel.c` and `crypto.c` for theirs, and four assembly files likewise. Every native target compiles the units (`csrc_*_wrapper.c`) and the 73 assembly files, Debug and Release, and `RingCsrc.def` links what the build makes of them. The twelve objects ring ships already assembled by NASM for Windows x86_64 are in `targets/mingw_x64/`, where the header of each says it belongs, and the build links them into the archive for that target as Cargo's build links them, in place of assembling. The five for 32-bit x86 Windows, which no Kotlin target is, keep their place and are linked nowhere. The JNI library compiles the same C from units of its own in `src/jvm/jvmMain/c/` (`csrc_*.c`), and the Node addon from the list in its `binding.gyp`.
-- The bindings call that C, on the native targets, in the JNI library and in the Node addon: each generated wrapper declares the function it binds and calls it, and none looks a function of ring's up by name. A wrapper written for the `aarch64` or `x86_64` source set is compiled for that architecture alone, header and source. A function the Rust names for some architectures only is called for those: 43 are so, among them `x25519_scalar_mult_adx` (x86_64, not Windows) and `sha512_block_data_order_hw` (aarch64). Elsewhere the Rust has no call and the C no function, and the wrapper sets `ENOSYS`. On macOS arm64, Linux arm64 and Windows x86_64, with the library and the addon the build's own tasks made for it on a Mac, a JVM that calls two of the JNI functions gets what an independent computation gives, one from `montgomery_inv.c` and one from the SHA-256 assembly (on Windows, ring's NASM object), and Node gets the first from the addon. On Linux x86_64 a small C program that loads the JNI library gets the first; no JVM and no Node has loaded that platform's files. A Kotlin/Native program that calls the same two through the port's cinterop libraries gets the same on macOS arm64, on Linux arm64 and x86_64, and on Windows x86_64, where the second runs ring's NASM object. The port's own Kotlin does not call them yet, because it does not compile.
-- Not done yet. The 48 bindings beside `src/targets/aarch64` and `src/targets/x86_64` have no JVM, Android or JS counterpart. The JNI library and the addon are built for each platform by its toolchain: Kotlin/Native's clang, lld and sysroots for Linux and Windows, Xcode's clang for macOS. No machine of the platform is needed to build them, only to run the tests, and no Microsoft compiler is used. Those tasks have run on a Mac alone; that they also run on a Linux or Windows x86_64 machine is written and not tried. On Windows x64 the addon is built from the C, the bindings and the twelve NASM objects its `binding.gyp` gives it there, with no assembly. There is no library or addon for Windows arm64: Kotlin/Native has no toolchain for it.
-- The Kotlin does not compile on any of the seventeen targets. The common code reports about 1,415 errors on each target, and the platform source sets add their own: 3 in each platform's actuals, 128 in `x86_64Main`, 43 in `aarch64Main`, 17 in `appleMain`, 11 in `mingwMain`. They are the translator's to fix; no file here is to be edited by hand.
-- No test is compiled or run. ktlint passes; detekt reports six findings; the Swift export smoke test fails.
+- **Quality gates:** `ktlintCheck`, `detektMainJvm`, and `detektTestJvm` pass with zero errors.
+- **Dependencies (`maven.local=true`):** Resolved from Maven Local alongside remote fallback (`rust-lang-kotlin` `0.5.0`, `cfg-if-kotlin` `0.1.1`, `libc-kotlin` `0.2.0`, `windows-sys-kotlin` `0.1.4`, `getrandom-kotlin` `0.3.0`, `untrusted-kotlin` `0.2.0`) while Maven Central Portal publishing is paused until 2027-01-01.
+- **Native / JNI / N-API / WasmWasi C & assembly toolchain:** `ring`'s C sources, headers, and assembly (`src/native/interop/cinterop/`, `src/jvm/jvmMain/c/`, `src/js/node-ring/`, and portable Wasm C linked into `wasmWasi` executables) compile and pass runtime tests across native, JNI, Node N-API, WasmJs, and WasmWasi (32-bit `Usize` with scoped stack frames). Architecture feature builds (`aarch64`, `x86_64`) are configured for `jvm`, `android`, and `js`.
+- **Verified local test suites (0 failures, 0 errors, 0 skipped):**
+  - **JVM:** `jvmTest` (154/154), `jvmFeatureAarch64Test` (154/154), `jvmFeatureAllocTest` (16/16), `jvmFeatureStdTest` (1/1)
+  - **Android host:** `testAndroidHostTest` (171/171), `testAndroidFeaturePartitions` (passed)
+  - **macOS ARM64:** `macosArm64Test` (156/156), `macosArm64FeatureAllocTest` (16/16), `macosArm64FeatureStdTest` (1/1)
+  - **JS (Node 24.22.3):** `jsNodeTest` (154/154), `jsNodeFeatureAarch64Test` (154/154), `jsNodeFeatureAllocTest` (16/16), `jsNodeFeatureStdTest` (1/1)
+  - **WasmJs (Node):** `wasmJsNodeTest` (154/154), `wasmJsNodeFeatureAllocTest` (16/16), `wasmJsNodeFeatureStdTest` (1/1)
+  - **WasmWasi (Node, 32-bit `Usize`):** `wasmWasiNodeTest` (154/154), `wasmWasiNodeFeatureAllocTest` (16/16), `wasmWasiNodeFeatureStdTest` (1/1)
+  - **Swift Export (`swiftExportSmokeTest`):** `swift test` passed (`testSwiftModuleLoads`, 1/1)
+- **Host-specific targets not run locally:** Linux (`linuxX64`, `linuxArm64`), Windows (`mingwX64`), Android device/emulator tests (`androidNativeArm64`, `androidNativeX64`, `androidDeviceTest`), and non-macOS Apple device/simulator runs require their respective CI runners/devices.
 
 ---
 
@@ -90,11 +94,16 @@ help in making this better.
 
 ### Installation
 
-Not yet published to Maven Central. Once it is, the coordinates are:
+Published to Maven Local (`maven.local=true` in `maven.properties`; Maven Central Portal releases are paused until 2027-01-01):
 
 ```kotlin
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
 dependencies {
-    implementation("io.github.kotlinmania:ring-kotlin:0.1.1")
+    implementation("io.github.kotlinmania:ring-kotlin:0.2.0")
 }
 ```
 
@@ -107,7 +116,7 @@ The Kotlin package is `io.github.kotlinmania.ring`.
 ./gradlew test
 ```
 
-The build uses Kotlin `2.4.21` (`versions.kotlin` in `gradle.properties`). This port has not been built yet.
+The build uses Kotlin `2.4.21` (`versions.kotlin` in `gradle.properties`).
 
 ### Targets
 

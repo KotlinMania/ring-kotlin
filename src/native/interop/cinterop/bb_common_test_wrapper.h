@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-int32_t ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(void);
+void ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(void* km_ret);
 void ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(void* dst, void* src, uint64_t b);
 void ringBbCommonTestConstantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(void* dst, void* src, uint64_t b);
 

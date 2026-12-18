@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-int32_t ringAeadAesVpX8664mainNewExternVpaesSetEncryptKey(void* userKey, void* bits, void* key);
+int32_t ringAeadAesVpX8664mainNewExternVpaesSetEncryptKey(void* userKey, int32_t bits, void* key);
 void ringAeadAesVpX8664mainCtr32EncryptWithinExternVpaesCtr32EncryptBlocks(void* input, void* output, uint64_t blocks, void* key, void* ivec);
 
 #ifdef __cplusplus

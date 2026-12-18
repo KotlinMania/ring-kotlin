@@ -3,8 +3,8 @@
 #include <errno.h>
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern void ring_core_0_17_14__chacha20_poly1305_seal(void*, void*, uint64_t, void*, uint64_t, void*);
-extern void ring_core_0_17_14__chacha20_poly1305_open(void*, void*, uint64_t, void*, uint64_t, void*);
+extern void ring_core_0_17_14__chacha20_poly1305_seal(void*, void*, size_t, void*, size_t, void*);
+extern void ring_core_0_17_14__chacha20_poly1305_open(void*, void*, size_t, void*, size_t, void*);
 
 void ringAeadChacha20poly1305IntegratedAarch64mainSealExternChacha20Poly1305Seal(void* outCiphertext, void* plaintext, uint64_t plaintextLen, void* ad, uint64_t adLen, void* data) {
     ring_core_0_17_14__chacha20_poly1305_seal(outCiphertext, plaintext, plaintextLen, ad, adLen, data);

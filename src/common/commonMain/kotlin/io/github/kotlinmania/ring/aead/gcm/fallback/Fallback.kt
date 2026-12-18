@@ -3,28 +3,26 @@
 
 package io.github.kotlinmania.ring.aead.gcm.fallback
 
-import io.github.kotlinmania.ring.BlockLen
 import io.github.kotlinmania.ring.aead.gcm.UpdateBlock
 import io.github.kotlinmania.ring.aead.gcm.UpdateBlocks
+import io.github.kotlinmania.ring.aead.gcm.ffi.BLOCK_LEN
 import io.github.kotlinmania.ring.aead.gcm.ffi.KeyValue
-import io.github.kotlinmania.ring.aead.gcm.ffi.U128
 import io.github.kotlinmania.ring.aead.gcm.ffi.Xi
+import io.github.kotlinmania.ring.polyfill.arraysplitmap.arraySplitMapU8x16ToU64x2
 import io.github.kotlinmania.ring.polyfill.slice.aschunks.AsChunks
+import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.convert.num.from
-import io.github.kotlinmania.rustlang.core.mem.FieldSpec
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.ReprKind
-import io.github.kotlinmania.rustlang.core.mem.StructLayout
-import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
-import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toUsize
+import io.github.kotlinmania.ring.aead.gcm.ffi.U128 as FfiU128
 
 public open class Key(
-    public var h: U128,
+    public var h: FfiU128,
 ) : UpdateBlock,
     UpdateBlocks {
-    public open fun clone(): Key = Key(h)
+    public open fun clone(): Key = Key(h.clone())
 
     public override fun updateBlock(xi: Xi, a: UByteArray) {
         xi.bitxorAssign(a)
@@ -36,28 +34,6 @@ public open class Key(
     }
 
     public companion object {
-        public val TYPE_LAYOUT: StructTypeLayout<Key> =
-            StructTypeLayout(
-                StructLayout.compute(
-                    name = "Key",
-                    fields =
-                        listOf(
-                            FieldSpec("h", 16L, 16L),
-                        ),
-                    repr = ReprKind.RUST,
-                ),
-                { addr ->
-                    Key(
-                        (PrimitiveLayouts.U128).readNative(addr),
-                    )
-                },
-                { addr, value ->
-                    (PrimitiveLayouts.U128).writeNative(addr, value.h)
-                },
-            )
-
-        public fun typeLayout(): StructTypeLayout<Key> = TYPE_LAYOUT
-
         public fun new(value: KeyValue): Key = Key(h = init(value))
     }
 }
@@ -94,7 +70,7 @@ internal fun gcmMul64Nohw(a: ULong, b: ULong): Pair<ULong, ULong> {
     return Pair(lo, hi)
 }
 
-internal fun init(value: KeyValue): U128 {
+internal fun init(value: KeyValue): FfiU128 {
     val xi = value.intoInner()
     // We implement GHASH in terms of POLYVAL, as described in RFC 8452. This
     // avoids a shift by 1 in the multiplication, needed to account for bit
@@ -118,11 +94,11 @@ internal fun init(value: KeyValue): U128 {
     lo = lo xor (carry and 1uL)
     hi = hi xor (carry and 0xc200000000000000uL)
     // This implementation does not use the rest of |Htable|.
-    return U128(hi = hi, lo = lo)
+    return FfiU128(hi = hi, lo = lo)
 }
 
-internal fun gcmPolyvalNohw(xi: ULongArray, h: U128) {
-    var xi1 = xi
+internal fun gcmPolyvalNohw(xi: ULongArray, h: FfiU128) {
+    val xi1 = xi
     // Karatsuba multiplication. The product of |Xi| and |H| is stored in |r0|
     // through |r3|. Note there is no byte or bit reversal because we are
     // evaluating POLYVAL.
@@ -161,19 +137,19 @@ internal fun gcmPolyvalNohw(xi: ULongArray, h: U128) {
     r2 = r2 xor (r0 shr 7)
     r2 = r2 xor (r1 shl 57)
     r3 = r3 xor (r1 shr 7)
-    xi1 = ulongArrayOf(r2, r3)
+    (ulongArrayOf(r2, r3)).copyInto(xi1)
 }
 
-internal fun gmult(xi: Xi, h: U128) {
+internal fun gmult(xi: Xi, h: FfiU128) {
     withSwappedXi(xi, { swapped ->
         gcmPolyvalNohw(swapped, h)
     })
 }
 
-internal fun ghash(xi: Xi, h: U128, input: AsChunks<UByte>) {
+internal fun ghash(xi: Xi, h: FfiU128, input: AsChunks<UByte>) {
     withSwappedXi(xi, { swapped ->
-        input.intoIter().forEach({ input1 ->
-            val input2 = input1.arraySplitMap(ULong::fromBeBytes)
+        input.forEach({ input1 ->
+            val input2 = arraySplitMapU8x16ToU64x2(input1.toUByteArray(), { bytes: UByteArray -> ((bytes[0].toULong() shl 56) or (bytes[1].toULong() shl 48) or (bytes[2].toULong() shl 40) or (bytes[3].toULong() shl 32) or (bytes[4].toULong() shl 24) or (bytes[5].toULong() shl 16) or (bytes[6].toULong() shl 8) or bytes[7].toULong()) })
             swapped[0] = swapped[0] xor input2[1]
             swapped[1] = swapped[1] xor input2[0]
             gcmPolyvalNohw(swapped, h)
@@ -183,10 +159,27 @@ internal fun ghash(xi: Xi, h: U128, input: AsChunks<UByte>) {
 
 internal fun withSwappedXi(destructuredArg0: Xi, f: (ULongArray) -> Unit) {
     val xi = destructuredArg0.value
-    val unswapped: ULongArray = xi.arraySplitMap(ULong::fromBeBytes)
+    val unswapped: ULongArray = arraySplitMapU8x16ToU64x2(xi, { bytes: UByteArray -> ((bytes[0].toULong() shl 56) or (bytes[1].toULong() shl 48) or (bytes[2].toULong() shl 40) or (bytes[3].toULong() shl 32) or (bytes[4].toULong() shl 24) or (bytes[5].toULong() shl 16) or (bytes[6].toULong() shl 8) or bytes[7].toULong()) })
     val swapped: ULongArray = ulongArrayOf(unswapped[1], unswapped[0])
     f(swapped)
-    val (xi0, xi1) = xi.splitAtMut(BlockLen / 2)
-    xi0.copyFromSlice(ULong.toBeBytes(swapped[1]))
-    xi1.copyFromSlice(ULong.toBeBytes(swapped[0]))
+    val (xi0, xi1) = xi.chunksExactMut((xi.size + 1).toUsize()).intoRemainder().splitAtMut(BLOCK_LEN / 2u)
+    run {
+        val srcTmp0 =
+            run {
+                val rawBits = swapped[1]
+                ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+            }
+        check(srcTmp0.size == xi0.size) { "source slice length (${srcTmp0.size}) does not match destination slice length (${xi0.size})" }
+        for (idxTmp0 in srcTmp0.indices) xi0[idxTmp0] = srcTmp0[idxTmp0]
+    }
+    run {
+        val srcTmp1 =
+            run {
+                val rawBits = swapped[0]
+                ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+            }
+        check(srcTmp1.size == xi1.size) { "source slice length (${srcTmp1.size}) does not match destination slice length (${xi1.size})" }
+        for (idxTmp1 in srcTmp1.indices) xi1[idxTmp1] = srcTmp1[idxTmp1]
+    }
+    destructuredArg0.value = xi
 }

@@ -63,38 +63,48 @@ public val BAD_NONNEGATIVE_INTEGERS: List<List<UByte>> =
 public class DerInlineTests {
     @kotlin.test.Test
     public fun testSmallNonnegativeInteger() {
-        val zero = Pair(ZERO_INTEGER, 0x00)
-        for ((testIn, testOut) in listOf(zero).chain(ArrayDeque(GOOD_POSITIVE_INTEGERS_SMALL))) {
+        val zero = Pair(ZERO_INTEGER, 0x00u.toUByte())
+        for ((testIn, testOut) in (listOf(zero) + ArrayDeque(GOOD_POSITIVE_INTEGERS_SMALL))) {
             val result =
                 withI(
                     testIn,
                     closure1@{ input: Reader ->
-                        check(smallNonnegativeInteger(input) == testOut)
-                        Result.Ok<Unit, Any?>(Unit)
+                        check(
+                            when (val tryResult = smallNonnegativeInteger(input)) {
+                                is Result.Ok<*, *> -> tryResult.okValue()
+                                is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(tryResult.errValue())
+                            } == testOut,
+                        )
+                        Result.Ok<Unit, Unspecified>(Unit)
                     },
                 )
-            check((result).rustEquals(Result.Ok<R, Unspecified>(Unit)))
+            check((result).rustEquals(Result.Ok<Unit, Unspecified>(Unit)))
         }
         for (testIn1 in ArrayDeque((ArrayDeque(BAD_NONNEGATIVE_INTEGERS)) + (GOOD_POSITIVE_INTEGERS_LARGE.map({ (input, _) -> input })))) {
             val result1 = withI(testIn1, ::smallNonnegativeInteger)
-            check((result1).rustEquals(Result.Err<R, Unspecified>(Unspecified())))
+            check((result1).rustEquals(Result.Err<UByte, Unspecified>(Unspecified())))
         }
     }
 
     @kotlin.test.Test
     public fun testPositiveInteger() {
-        for ((testIn, testOut) in GOOD_POSITIVE_INTEGERS_SMALL.map({ (testIn, testOut) -> Pair(testIn, fromRef(testOut)) }).chain(ArrayDeque(GOOD_POSITIVE_INTEGERS_LARGE))) {
+        for ((testIn, testOut) in (GOOD_POSITIVE_INTEGERS_SMALL.map({ (testIn, testOut) -> Pair(testIn, fromRef(testOut)) }) + ArrayDeque(GOOD_POSITIVE_INTEGERS_LARGE))) {
             val result =
                 withI(
                     testIn,
                     closure3@{ input: Reader ->
-                        check(positiveInteger(input).bigEndianWithoutLeadingZero() == testOut)
-                        Result.Ok<Unit, Any?>(Unit)
+                        check(
+                            when (val tryResult = positiveInteger(input)) {
+                                is Result.Ok<*, *> -> tryResult.okValue()
+                                is Result.Err<*, *> -> return@closure3 Result.Err<Unit, Unspecified>(tryResult.errValue())
+                            }.bigEndianWithoutLeadingZero() == testOut,
+                        )
+                        Result.Ok<Unit, Unspecified>(Unit)
                     },
                 )
-            check((result).rustEquals(Result.Ok<R, Unspecified>(Unit)))
+            check((result).rustEquals(Result.Ok<Unit, Unspecified>(Unit)))
         }
-        for (testIn1 in listOf(ZERO_INTEGER).chain(ArrayDeque(BAD_NONNEGATIVE_INTEGERS))) {
+        for (testIn1 in (listOf(ZERO_INTEGER) + ArrayDeque(BAD_NONNEGATIVE_INTEGERS))) {
             val result1 = withI(testIn1, ::positiveInteger)
             check(
                 when {

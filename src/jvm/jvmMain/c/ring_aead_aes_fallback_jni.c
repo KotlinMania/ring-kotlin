@@ -56,14 +56,14 @@ struct JNINativeInterface_ {
 #endif
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern int32_t ring_core_0_17_14__aes_nohw_set_encrypt_key(void*, int, void*);
+extern int32_t ring_core_0_17_14__aes_nohw_set_encrypt_key(void*, int32_t, void*);
 extern void ring_core_0_17_14__aes_nohw_encrypt(void*, void*, void*);
-extern void ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks(void*, void*, uint64_t, void*, void*);
+extern void ring_core_0_17_14__aes_nohw_ctr32_encrypt_blocks(void*, void*, size_t, void*, void*);
 
-JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_aead_aes_fallback_AeadAesFallbackJniBridge_ringAeadAesFallbackNewExternAesNohwSetEncryptKey(JNIEnv* km_env, jclass km_clazz, jlong userKey, jlong bits, jlong key) {
+JNIEXPORT jint JNICALL Java_io_github_kotlinmania_ring_aead_aes_fallback_AeadAesFallbackJniBridge_ringAeadAesFallbackNewExternAesNohwSetEncryptKey(JNIEnv* km_env, jclass km_clazz, jlong userKey, jint bits, jlong key) {
     (void)km_env;
     (void)km_clazz;
-    int32_t km_res = ring_core_0_17_14__aes_nohw_set_encrypt_key((void*)(uintptr_t)userKey, *(int*)(void*)(uintptr_t)bits, (void*)(uintptr_t)key);
+    int32_t km_res = ring_core_0_17_14__aes_nohw_set_encrypt_key((void*)(uintptr_t)userKey, (int32_t)bits, (void*)(uintptr_t)key);
     return (jint)km_res;
 }
 

@@ -2,7 +2,9 @@
 package io.github.kotlinmania.ring.testutil
 
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Testing framework.
 //
@@ -111,8 +113,8 @@ import io.github.kotlinmania.rustlang.core.result.Result
 //
 // References a test input file.
 
-internal fun errOne(testToFail: Int) {
-    var n = 0
+internal fun errOne(testToFail: Usize) {
+    var n = 0u.toUsize()
     run(File(fileName = "test_3_tests.txt", contents = "Key = 0\n\nKey = 1\n\nKey = 2\n"), { _, testCase: TestCase ->
         testCase.consumeString("Key")
         val result =
@@ -121,19 +123,19 @@ internal fun errOne(testToFail: Int) {
             } else {
                 Result.Err<Unit, Unspecified>(Unspecified())
             }
-        n += 1
+        n += 1u
         result
     })
 }
 
-internal fun panicOne(testToFail: Int) {
-    var n = 0
+internal fun panicOne(testToFail: Usize) {
+    var n = 0u.toUsize()
     run(File(fileName = "test_3_tests.txt", contents = "Key = 0\n\nKey = 1\n\nKey = 2\n"), { _, testCase: TestCase ->
         testCase.consumeString("Key")
         if (n == testToFail) {
             error("Oh Noes!")
         }
-        n += 1
+        n += 1u
         Result.Ok<Unit, Unspecified>(Unit)
     })
 }
@@ -175,7 +177,7 @@ public class TestutilInlineTests {
     public fun firstErr() {
         val panic =
             kotlin.test.assertFails(block = fun() {
-                errOne(0)
+                errOne(0u.toUsize())
             })
         kotlin.test.assertTrue(panic.message?.contains("Test failed.") == true)
     }
@@ -184,7 +186,7 @@ public class TestutilInlineTests {
     public fun middleErr() {
         val panic =
             kotlin.test.assertFails(block = fun() {
-                errOne(1)
+                errOne(1u.toUsize())
             })
         kotlin.test.assertTrue(panic.message?.contains("Test failed.") == true)
     }
@@ -193,7 +195,7 @@ public class TestutilInlineTests {
     public fun lastErr() {
         val panic =
             kotlin.test.assertFails(block = fun() {
-                errOne(2)
+                errOne(2u.toUsize())
             })
         kotlin.test.assertTrue(panic.message?.contains("Test failed.") == true)
     }
@@ -202,7 +204,7 @@ public class TestutilInlineTests {
     public fun firstPanic() {
         val panic =
             kotlin.test.assertFails(block = fun() {
-                panicOne(0)
+                panicOne(0u.toUsize())
             })
         kotlin.test.assertTrue(panic.message?.contains("Oh Noes!") == true)
     }
@@ -211,7 +213,7 @@ public class TestutilInlineTests {
     public fun middlePanic() {
         val panic =
             kotlin.test.assertFails(block = fun() {
-                panicOne(1)
+                panicOne(1u.toUsize())
             })
         kotlin.test.assertTrue(panic.message?.contains("Oh Noes!") == true)
     }
@@ -220,7 +222,7 @@ public class TestutilInlineTests {
     public fun lastPanic() {
         val panic =
             kotlin.test.assertFails(block = fun() {
-                panicOne(2)
+                panicOne(2u.toUsize())
             })
         kotlin.test.assertTrue(panic.message?.contains("Oh Noes!") == true)
     }

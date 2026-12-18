@@ -2,21 +2,26 @@
 package io.github.kotlinmania.ring.ec.suiteb.ops.p384
 
 import io.github.kotlinmania.ring.arithmetic.constant.limbsFromHex
+import io.github.kotlinmania.ring.arithmetic.montgomery.R
+import io.github.kotlinmania.ring.arithmetic.montgomery.RR
+import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
 import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.ec.suiteb.ops.CommonOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.Elem
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
+import io.github.kotlinmania.ring.ec.suiteb.ops.N
 import io.github.kotlinmania.ring.ec.suiteb.ops.Point
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateKeyOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateScalarOps
-import io.github.kotlinmania.ring.ec.suiteb.ops.PublicElem
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicKeyOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicModulus
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicScalarOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.Q
 import io.github.kotlinmania.ring.ec.suiteb.ops.Scalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.ScalarOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.NumLimbs
+import io.github.kotlinmania.ring.ec.suiteb.ops.elem.PublicElem
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.binaryOp
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.binaryOpAssign
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOpFromBinaryOpAssign
@@ -25,20 +30,32 @@ import io.github.kotlinmania.ring.ec.suiteb.ops.elemSqrMulAcc
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemSquare
 import io.github.kotlinmania.ring.ec.suiteb.ops.twinMulInefficient
 import io.github.kotlinmania.ring.limb.LIMB_BITS
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun interface FnCallback {
     public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr)
 }
 
-public val NUM_LIMBS: Int = 384 / LIMB_BITS
+public val NUM_LIMBS: Usize by lazy {
+    384u.toUsize() / LIMB_BITS
+}
 
-public val COMMON_OPS: CommonOps = CommonOps(numLimbs = Elem.NumLimbs.P384, q = PublicModulus(p = limbsFromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"), rr = PublicElem.fromHex("10000000200000000fffffffe000000000000000200000000fffffffe00000001")), n = PublicElem.fromHex("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"), a = PublicElem.fromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffc0000000000000003fffffffc"), b = PublicElem.fromHex("cd08114b604fbff9b62b21f41f022094e3374bee94938ae277f2209b1920022ef729add87a4c32ec081188719d412dcc"), elemMulMont = ::p384ElemMulMont, elemSqrMont = ::p384ElemSqrMont)
+public val COMMON_OPS: CommonOps by lazy {
+    CommonOps(numLimbs = NumLimbs.P384, q = PublicModulus(p = limbsFromHex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff", NumLimbs.MAX), rr = PublicElem.fromHex<Q, RR>("10000000200000000fffffffe000000000000000200000000fffffffe00000001")), n = PublicElem.fromHex<Q, Unencoded>("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"), a = PublicElem.fromHex<Q, R>("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffc0000000000000003fffffffc"), b = PublicElem.fromHex<Q, R>("cd08114b604fbff9b62b21f41f022094e3374bee94938ae277f2209b1920022ef729add87a4c32ec081188719d412dcc"), elemMulMont = ::p384ElemMulMont, elemSqrMont = ::p384ElemSqrMont)
+}
 
-public val GENERATOR: Pair<PublicElem<R>, PublicElem<R>> = Pair(PublicElem.fromHex("4d3aadc2299e1513812ff723614ede2b6454868459a30eff879c3afc541b4d6e20e378e2a0d6ce383dd0756649c0b528"), PublicElem.fromHex("2b78abc25a15c5e9dd8002263969a840c6c3521968f4ffd98bade7562e83b050a1bfa8bf7bb4a9ac23043dad4b03a4fe"))
+public val PRIVATE_KEY_OPS: PrivateKeyOps by lazy {
+    PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p384ElemInvSquared, pointMulBaseImpl = ::p384PointMulBaseImpl, pointMulImpl = ::p384PointMul, pointAddJacobianImpl = ::p384PointAdd)
+}
 
-public val PRIVATE_KEY_OPS: PrivateKeyOps = PrivateKeyOps(common = COMMON_OPS, elemInvSquared = ::p384ElemInvSquared, pointMulBaseImpl = ::p384PointMulBaseImpl, pointMulImpl = ::p384PointMul, pointAddJacobianImpl = ::p384PointAdd)
+public val PUBLIC_KEY_OPS: PublicKeyOps by lazy {
+    PublicKeyOps(common = COMMON_OPS)
+}
 
 internal fun p384ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
     // Calculate a**-2 (mod q) == a**(q - 3) (mod q)
@@ -77,22 +94,29 @@ internal fun p384ElemInvSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> {
     return acc
 }
 
-internal fun p384PointMulBaseImpl(a: Scalar, cpu: Features): Point {
+internal fun p384PointMulBaseImpl(a: Scalar<Unencoded>, cpu: Features): Point {
     // Note: Not efficient. Note: Precompute multiples of the generator.
     val generator = Pair(Elem.from(GENERATOR.first), Elem.from(GENERATOR.second))
     return PRIVATE_KEY_OPS.pointMul(a, generator, cpu)
 }
 
-public val PUBLIC_KEY_OPS: PublicKeyOps = PublicKeyOps(common = COMMON_OPS)
+public val SCALAR_OPS: ScalarOps by lazy {
+    ScalarOps(common = COMMON_OPS, scalarMulMont = ::p384ScalarMulMont)
+}
 
-public val SCALAR_OPS: ScalarOps = ScalarOps(common = COMMON_OPS, scalarMulMont = ::p384ScalarMulMont)
+public val GENERATOR: Pair<io.github.kotlinmania.ring.ec.suiteb.ops.PublicElem<R>, io.github.kotlinmania.ring.ec.suiteb.ops.PublicElem<R>> by lazy {
+    Pair(PublicElem.fromHex<Q, R>("4d3aadc2299e1513812ff723614ede2b6454868459a30eff879c3afc541b4d6e20e378e2a0d6ce383dd0756649c0b528"), PublicElem.fromHex<Q, R>("2b78abc25a15c5e9dd8002263969a840c6c3521968f4ffd98bade7562e83b050a1bfa8bf7bb4a9ac23043dad4b03a4fe"))
+}
 
-public val PUBLIC_SCALAR_OPS: PublicScalarOps =
+public val PRIVATE_SCALAR_OPS: PrivateScalarOps by lazy {
+    PrivateScalarOps(scalarOps = SCALAR_OPS, oneRrModN = PublicElem.fromHex<N, RR>("c84ee012b39bf213fb05b7a28266895d40d49174aab1cc5bc3e483afcb82947ff3d81e5df1aa4192d319b2419b409a9"), scalarInvToMont = ::p384ScalarInvToMont)
+}
+
+public val PUBLIC_SCALAR_OPS: PublicScalarOps by lazy {
     PublicScalarOps(scalarOps = SCALAR_OPS, publicKeyOps = PUBLIC_KEY_OPS, twinMul = { gScalar, pScalar, pXy, cpu ->
         twinMulInefficient(PRIVATE_KEY_OPS, gScalar, pScalar, pXy, cpu)
-    }, qMinusN = PublicElem.fromHex("389cb27e0bc8d21fa7e5f24cb74f58851313e696333ad68c"), scalarInvToMontVartime = { s, cpu -> PRIVATE_SCALAR_OPS.scalarInvToMont(s, cpu) })
-
-public val PRIVATE_SCALAR_OPS: PrivateScalarOps = PrivateScalarOps(scalarOps = SCALAR_OPS, oneRrModN = PublicElem.fromHex("c84ee012b39bf213fb05b7a28266895d40d49174aab1cc5bc3e483afcb82947ff3d81e5df1aa4192d319b2419b409a9"), scalarInvToMont = ::p384ScalarInvToMont)
+    }, qMinusN = PublicElem.fromHex<Q, Unencoded>("389cb27e0bc8d21fa7e5f24cb74f58851313e696333ad68c"), scalarInvToMontVartime = { s, cpu -> PRIVATE_SCALAR_OPS.scalarInvToMont(s, cpu) })
+}
 
 internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // Calculate the modular inverse of scalar |a| using Fermat's Little
@@ -104,8 +128,8 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     //
     // 0xffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf\
     // 581a0db248b0a77aecec196accc52971
-    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp(::p384ScalarMulMont, a1, b)
-    fun sqr(a1: Scalar<R>): Scalar<R> = binaryOp(::p384ScalarMulMont, a1, a1)
+    fun mul(a1: Scalar<R>, b: Scalar<R>): Scalar<R> = binaryOp<N, R, R, R>(::p384ScalarMulMont, a1, b)
+    fun sqr(a1: Scalar<R>): Scalar<R> = binaryOp<N, R, R, R>(::p384ScalarMulMont, a1, a1)
     fun sqrMut(a1: Scalar<R>) {
         unaryOpFromBinaryOpAssign(::p384ScalarMulMont, a1)
     }
@@ -114,7 +138,7 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     fun sqrMul(a1: Scalar<R>, squarings: LeakyWord, b: Scalar<R>): Scalar<R> {
         check(squarings >= 1uL)
         val tmp = sqr(a1)
-        for (unused in 1uL until squarings) {
+        for (ignored in 1uL until squarings) {
             sqrMut(tmp)
         }
         return mul(tmp, b)
@@ -123,22 +147,22 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // Sets `acc` = (`acc` squared `squarings` times) * `b`.
     fun sqrMulAcc(acc: Scalar<R>, squarings: LeakyWord, b: Scalar<R>) {
         check(squarings >= 1uL)
-        for (unused in 0uL until squarings) {
+        for (ignored in 0uL until squarings) {
             sqrMut(acc)
         }
         binaryOpAssign(::p384ScalarMulMont, acc, b)
     }
 
     // Indexes into `d`.
-    val B_1: Int = 0
-    val B_11: Int = 1
-    val B_101: Int = 2
-    val B_111: Int = 3
-    val B_1001: Int = 4
-    val B_1011: Int = 5
-    val B_1101: Int = 6
-    val B_1111: Int = 7
-    val DIGIT_COUNT: Int = 8
+    val B_1: Usize = 0u.toUsize()
+    val B_11: Usize = 1u.toUsize()
+    val B_101: Usize = 2u.toUsize()
+    val B_111: Usize = 3u.toUsize()
+    val B_1001: Usize = 4u.toUsize()
+    val B_1011: Usize = 5u.toUsize()
+    val B_1101: Usize = 6u.toUsize()
+    val B_1111: Usize = 7u.toUsize()
+    val DIGIT_COUNT: Usize = 8u.toUsize()
 
     // The rest of the exponent, in binary, is:
     //
@@ -189,13 +213,15 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
         )
     val d =
         run {
-            val repeatElem0 = Elem.zero()
-            MutableList(DIGIT_COUNT) { repeatElem0 }
+            val repeatElem0 =
+                io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+                    .zero<N, R>()
+            MutableList(DIGIT_COUNT.toIndex()) { repeatElem0.clone() }
         }
-    d[B_1] = a
+    d[B_1] = a.clone()
     val b10 = sqr(d[B_1])
     for (i in B_11 until DIGIT_COUNT) {
-        d[i] = mul(d[i - 1], b10)
+        d[i] = mul(d[i - 1u], b10)
     }
     val ff = sqrMul(d[B_1111], 0uL + 4uL, d[B_1111])
     val ffff = sqrMul(ff, 0uL + 8uL, ff)
@@ -205,7 +231,7 @@ internal fun p384ScalarInvToMont(a: Scalar<R>, cpu: Features): Scalar<R> {
     // ffffffffffffffffffffffffffffffffffffffffffffffff
     val acc = sqrMul(ffffffffffffffffffffffff, 0uL + 96uL, ffffffffffffffffffffffff)
     for ((squarings, digit) in REMAINING_WINDOWS) {
-        sqrMulAcc(acc, LeakyWord.from(squarings), d[digit.toInt()])
+        sqrMulAcc(acc, squarings.toULong(), d[digit.toUsize()])
     }
     return acc
 }

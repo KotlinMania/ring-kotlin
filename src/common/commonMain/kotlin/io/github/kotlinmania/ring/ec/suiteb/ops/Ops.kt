@@ -3,18 +3,20 @@
 
 package io.github.kotlinmania.ring.ec.suiteb.ops
 
+import io.github.kotlinmania.ring.arithmetic.montgomery.Encoding
+import io.github.kotlinmania.ring.arithmetic.montgomery.R
+import io.github.kotlinmania.ring.arithmetic.montgomery.RR
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
+import io.github.kotlinmania.ring.bb.boolmask.BoolMask
 import io.github.kotlinmania.ring.bb.leaky.LeakyWord
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
-import io.github.kotlinmania.ring.ec.curve25519.ops.Encoding
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.NumLimbs
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.binaryOpAssign
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.mulMont
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.one
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOp
 import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOpAssign
-import io.github.kotlinmania.ring.ec.suiteb.ops.elem.unaryOpFromBinaryOpAssign
 import io.github.kotlinmania.ring.error.LenMismatchError
 import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
@@ -29,6 +31,7 @@ import io.github.kotlinmania.ring.limb.limbsLessThanLimbsVartime
 import io.github.kotlinmania.ring.limb.limbsReduceOnce
 import io.github.kotlinmania.ring.limb.parseBigEndianAndPadConsttime
 import io.github.kotlinmania.ring.limb.parseBigEndianInRangeAndPadConsttime
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -36,17 +39,10 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.asMutPtr
-import io.github.kotlinmania.rustlang.core.mem.asPtr
-import io.github.kotlinmania.rustlang.core.mem.get
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 import io.github.kotlinmania.untrusted.reader.Reader
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
@@ -59,12 +55,28 @@ public fun interface CommonOpsElemSqrMontCallback {
     public operator fun invoke(r: MutPtr, a: ConstPtr)
 }
 
+public fun interface PrivateKeyOpsElemInvSquaredCallback {
+    public operator fun invoke(q: Modulus<Q>, a: Elem<R>): Elem<R>
+}
+
 public fun interface PrivateKeyOpsPointMulBaseImplCallback {
-    public operator fun invoke(a: Scalar, cpu: Features): Point
+    public operator fun invoke(a: Scalar<Unencoded>, cpu: Features): Point
 }
 
 public fun interface PrivateKeyOpsPointMulImplCallback {
     public operator fun invoke(r: MutPtr, pScalar: ConstPtr, pX: ConstPtr, pY: ConstPtr)
+}
+
+public fun interface PublicScalarOpsTwinMulCallback {
+    public operator fun invoke(gScalar: Scalar<Unencoded>, pScalar: Scalar<Unencoded>, pXy: Pair<Elem<R>, Elem<R>>, cpu: Features): Point
+}
+
+public fun interface PublicScalarOpsScalarInvToMontVartimeCallback {
+    public operator fun invoke(s: Scalar<Unencoded>, cpu: Features): Scalar<R>
+}
+
+public fun interface PrivateScalarOpsScalarInvToMontCallback {
+    public operator fun invoke(a: Scalar<R>, cpu: Features): Scalar<R>
 }
 
 /**
@@ -112,18 +124,18 @@ public open class Modulus<M>(
     public open fun cpu(): Features = this.cpu
 
     // Keep in sync with `CommonOps.len()`.
-    public open fun bytesLen(): Int = this.numLimbs.into() * LIMB_BYTES
+    public open fun bytesLen(): Usize = this.numLimbs.into() * LIMB_BYTES
 
     public open fun <E : Encoding> addAssign(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>, b: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>) {
         val numLimbs = this.numLimbs.into()
         run {
-            val subSlice0 = a.limbs.sliceArray(0 until numLimbs)
+            val subSlice0 = a.limbs.slice(0 until numLimbs.toIndex()).toMutableList()
             try {
-                limbsAddAssignMod(subSlice0, ((b.limbs).sliceArray(0 until numLimbs)), ((this.limbs).sliceArray(0 until numLimbs)))
+                limbsAddAssignMod(subSlice0, ((b.limbs).sliceArray(0 until numLimbs.toIndex())).asList(), ((this.limbs).sliceArray(0 until numLimbs.toIndex())).asList())
             } finally {
-                subSlice0.copyInto(a.limbs, destinationOffset = 0)
+                for (subIdx0 in subSlice0.indices) a.limbs[subIdx0] = subSlice0[subIdx0]
             }
-        }.unwrapOrElse(::unwrapImpossibleLenMismatchError)
+        }.unwrapOrElse({ arg0: LenMismatchError -> unwrapImpossibleLenMismatchError<Unit>(arg0) })
     }
 
     public open fun <E : Encoding> isZero(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>): Boolean = this.cops.isZero(a)
@@ -146,23 +158,23 @@ public open class Point(
                     name = "Point",
                     fields =
                         listOf(
-                            FieldSpec("xyz", ((3 * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
+                            FieldSpec("xyz", ((3u.toUsize() * NumLimbs.MAX).toLong() * (PrimitiveLayouts.U64).strideBytes), 8L),
                         ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
                     Point(
-                        (PrimitiveArrayLayouts.uLongArray((3 * NumLimbs.MAX).toInt())).readNative(addr),
+                        (PrimitiveArrayLayouts.uLongArray((3u.toUsize() * NumLimbs.MAX).toIndex())).readNative(addr),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uLongArray((3 * NumLimbs.MAX).toInt())).writeNative(addr, value.xyz)
+                    (PrimitiveArrayLayouts.uLongArray((3u.toUsize() * NumLimbs.MAX).toIndex())).writeNative(addr, value.xyz)
                 },
             )
 
         public fun typeLayout(): StructTypeLayout<Point> = TYPE_LAYOUT
 
-        public fun newAtInfinity(): Point = Point(xyz = ULongArray((3 * NumLimbs.MAX).toInt()) { 0uL })
+        public fun newAtInfinity(): Point = Point(xyz = ULongArray((3u.toUsize() * NumLimbs.MAX).toIndex()) { 0uL })
     }
 }
 
@@ -195,27 +207,27 @@ public open class CommonOps internal constructor(
 
     // The length of a field element, which is the same as the length of a
     // scalar, in bytes.
-    public open fun len(): Int {
+    public open fun len(): Usize {
         // Keep in sync with `Modulus<M>.len()`
         return this.numLimbs.into() * LIMB_BYTES
     }
 
     public open fun <M, E : Encoding> isZero(a: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, E>): Boolean {
         val numLimbs = this.numLimbs.into()
-        return limbsAreZero(((a.limbs).sliceArray(0 until numLimbs))).leak()
+        return limbsAreZero(((a.limbs).sliceArray(0 until numLimbs.toIndex())).asList()).leak()
     }
 
     public open fun elemMul(a: Elem<R>, b: Elem<R>, cpu: Features) {
-        binaryOpAssign(this.elemMulMont, a, b)
+        binaryOpAssign(this.elemMulMont::invoke, a, b)
     }
 
-    public open fun <Output, EA : Encoding, EB : Encoding> elemProduct(a: Elem<EA>, b: Elem<EB>, cpu: Features): Elem<Output> where Output : Encoding = mulMont(this.elemMulMont, a, b)
+    public open fun <Output, EA : Encoding, EB : Encoding> elemProduct(a: Elem<EA>, b: Elem<EB>, cpu: Features): Elem<Output> where Output : Encoding = mulMont(this.elemMulMont::invoke, a, b)
 
     public open fun elemSquare(a: Elem<R>, cpu: Features) {
-        unaryOpAssign(this.elemSqrMont, a)
+        unaryOpAssign(this.elemSqrMont::invoke, a)
     }
 
-    public open fun elemSquared(a: Elem<R>, cpu: Features): Elem<R> = unaryOp(this.elemSqrMont, a)
+    public open fun elemSquared(a: Elem<R>, cpu: Features): Elem<R> = unaryOp(this.elemSqrMont::invoke, a)
 
     public companion object {
         public operator fun invoke(
@@ -241,10 +253,15 @@ public open class CommonOps internal constructor(
 
 public fun <E : Encoding> Modulus<Q>.elemsAreEqual(a: Elem<E>, b: Elem<E>): LimbMask {
     val numLimbs = this.numLimbs.into()
-    return limbsEqualLimbsConsttime(a.limbs[0 until numLimbs], b.limbs[0 until numLimbs]).unwrapOrElse(::unwrapImpossibleLenMismatchError)
+    return limbsEqualLimbsConsttime(((a.limbs).sliceArray(0 until numLimbs.toIndex())).asList(), ((b.limbs).sliceArray(0 until numLimbs.toIndex())).asList()).unwrapOrElse({ arg0: LenMismatchError -> unwrapImpossibleLenMismatchError<BoolMask>(arg0) })
 }
 
-public fun Modulus<Q>.elemUnencoded(a: Elem<R>): Elem<Unencoded> = this.elemProduct(a, Elem.one())
+public fun Modulus<Q>.elemUnencoded(a: Elem<R>): Elem<Unencoded> =
+    this.elemProduct(
+        a,
+        io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+            .one(),
+    )
 
 public fun Modulus<Q>.elemMul(a: Elem<R>, b: Elem<R>) {
     this.cops.elemMul(a, b, this.cpu)
@@ -271,94 +288,127 @@ public fun Modulus<Q>.b(): PublicElem<R> = this.cops.b
 
 public fun Modulus<Q>.pointX(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
-    val r = Elem.zero()
+    val r =
+        io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+            .zero<Q, R>()
     run {
-        val dstTmp0 = r.limbs
-        val srcTmp0 = ((p.xyz).sliceArray(0 until numLimbs))
-        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        val copyLen0 = r.limbs.size
+        val copyEnd0 = numLimbs.toIndex()
+        val srcTmp0 = ((p.xyz).sliceArray(0 until numLimbs.toIndex()))
+        check(0 in 0..copyEnd0 && copyEnd0 <= copyLen0 && srcTmp0.size == copyEnd0 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${copyEnd0 - 0})" }
+        srcTmp0.copyInto(r.limbs, destinationOffset = 0)
     }
     return r
 }
 
 public fun Modulus<Q>.pointY(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
-    val r = Elem.zero()
+    val r =
+        io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+            .zero<Q, R>()
     run {
-        val dstTmp1 = r.limbs
-        val srcTmp1 = ((p.xyz).sliceArray(numLimbs until (2 * numLimbs)))
-        for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+        val copyLen1 = r.limbs.size
+        val copyEnd1 = numLimbs.toIndex()
+        val srcTmp1 = ((p.xyz).sliceArray(numLimbs.toIndex() until (2u.toUsize() * numLimbs).toIndex()))
+        check(0 in 0..copyEnd1 && copyEnd1 <= copyLen1 && srcTmp1.size == copyEnd1 - 0) { "source slice length (${srcTmp1.size}) does not match destination slice length (${copyEnd1 - 0})" }
+        srcTmp1.copyInto(r.limbs, destinationOffset = 0)
     }
     return r
 }
 
 public fun Modulus<Q>.pointZ(p: Point): Elem<R> {
     val numLimbs = this.numLimbs.into()
-    val r = Elem.zero()
+    val r =
+        io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+            .zero<Q, R>()
     run {
-        val dstTmp2 = r.limbs
-        val srcTmp2 = ((p.xyz).sliceArray((2 * numLimbs) until (3 * numLimbs)))
-        for (idxTmp2 in srcTmp2.indices) dstTmp2[idxTmp2] = srcTmp2[idxTmp2]
+        val copyLen2 = r.limbs.size
+        val copyEnd2 = numLimbs.toIndex()
+        val srcTmp2 = ((p.xyz).sliceArray((2u.toUsize() * numLimbs).toIndex() until (3u.toUsize() * numLimbs).toIndex()))
+        check(0 in 0..copyEnd2 && copyEnd2 <= copyLen2 && srcTmp2.size == copyEnd2 - 0) { "source slice length (${srcTmp2.size}) does not match destination slice length (${copyEnd2 - 0})" }
+        srcTmp2.copyInto(r.limbs, destinationOffset = 0)
     }
     return r
 }
 
-public open class PublicModulus(
+public open class PublicModulus internal constructor(
     public var p: ULongArray,
-    public var rr: PublicElem,
+    rrCtorArg: PublicElem<RR>,
 ) {
-    public companion object
+    public var rr: PublicElem<RR> = rrCtorArg
+        internal set
+
+    public companion object {
+        public operator fun invoke(
+            p: ULongArray,
+            rr: PublicElem<RR>,
+        ): PublicModulus =
+            PublicModulus(
+                p = p,
+                rrCtorArg = rr,
+            )
+    }
 }
 
 /**
  * Operations on private keys, for ECDH and ECDSA signing.
  */
-public open class PrivateKeyOps internal constructor(
+public open class PrivateKeyOps(
     public var common: CommonOps,
-    elemInvSquaredCtorArg: (Modulus<Q>, Elem<R>) -> Elem<R>,
+    public var elemInvSquared: PrivateKeyOpsElemInvSquaredCallback,
     public var pointMulBaseImpl: PrivateKeyOpsPointMulBaseImplCallback,
     public var pointMulImpl: PrivateKeyOpsPointMulImplCallback,
     public var pointAddJacobianImpl: CommonOpsElemMulMontCallback,
 ) {
-    public var elemInvSquared: (Modulus<Q>, Elem<R>) -> Elem<R> = elemInvSquaredCtorArg
-        internal set
-
     public open fun pointSum(a: Point, b: Point, cpu: Features): Point {
         val r = Point.newAtInfinity()
-        (this.pointAddJacobianImpl)(r.xyz.asMutPtr(), a.xyz.asPtr(), b.xyz.asPtr())
+        withStackFrame { callFrame ->
+            val subSlice0 = callFrame.allocMutPtr(r.xyz)
+            val subSlice1 = callFrame.allocPtr(a.xyz)
+            val subSlice2 = callFrame.allocPtr(b.xyz)
+            try {
+                (this.pointAddJacobianImpl)(subSlice0, subSlice1, subSlice2)
+            } finally {
+                for (subIdx0 in r.xyz.indices) r.xyz[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+            }
+        }
         return r
     }
 
-    public open fun leakLimbs(a: Elem<Unencoded>): List<Limb> = a.limbs[0 until this.common.numLimbs.into()]
+    public open fun leakLimbs(a: Elem<Unencoded>): List<Limb> =
+        (
+            (a.limbs).sliceArray(
+                0 until
+                    this.common.numLimbs
+                        .into()
+                        .toIndex(),
+            )
+        ).asList()
 
-    public open fun pointMulBase(a: Scalar, cpu: Features): Point = (this.pointMulBaseImpl)(a, cpu)
+    public open fun pointMulBase(a: Scalar<Unencoded>, cpu: Features): Point = (this.pointMulBaseImpl)(a, cpu)
 
-    public open fun pointMul(pScalar: Scalar, tupleArg1: Pair<Elem<R>, Elem<R>>, cpu: Features): Point {
+    public open fun pointMul(pScalar: Scalar<Unencoded>, tupleArg1: Pair<Elem<R>, Elem<R>>, cpu: Features): Point {
         val (pX, pY) = tupleArg1
         val r = Point.newAtInfinity()
         run {
-            (this.pointMulImpl)(r.xyz.asMutPtr(), pScalar.limbs.asPtr(), pX.limbs.asPtr(), pY.limbs.asPtr())
+            withStackFrame { callFrame ->
+                val subSlice0 = callFrame.allocMutPtr(r.xyz)
+                val subSlice1 = callFrame.allocPtr(pScalar.limbs)
+                val subSlice2 = callFrame.allocPtr(pX.limbs)
+                val subSlice3 = callFrame.allocPtr(pY.limbs)
+                try {
+                    (this.pointMulImpl)(subSlice0, subSlice1, subSlice2, subSlice3)
+                } finally {
+                    for (subIdx0 in r.xyz.indices) r.xyz[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+                }
+            }
         }
         return r
     }
 
     public open fun elemInverseSquared(q: Modulus<Q>, a: Elem<R>): Elem<R> = (this.elemInvSquared)(q, a)
 
-    public companion object {
-        public operator fun invoke(
-            common: CommonOps,
-            elemInvSquared: (Modulus<Q>, Elem<R>) -> Elem<R>,
-            pointMulBaseImpl: PrivateKeyOpsPointMulBaseImplCallback,
-            pointMulImpl: PrivateKeyOpsPointMulImplCallback,
-            pointAddJacobianImpl: CommonOpsElemMulMontCallback,
-        ): PrivateKeyOps =
-            PrivateKeyOps(
-                common = common,
-                elemInvSquaredCtorArg = elemInvSquared,
-                pointMulBaseImpl = pointMulBaseImpl,
-                pointMulImpl = pointMulImpl,
-                pointAddJacobianImpl = pointAddJacobianImpl,
-            )
-    }
+    public companion object
 }
 
 /**
@@ -385,11 +435,22 @@ public open class PublicKeyOps(
                 is RustResult.Ok<*, *> -> tryResult.okValue()
                 is RustResult.Err<*, *> -> return RustResult.Err<Elem<R>, Unspecified>(tryResult.errValue())
             }
-        val r = Elem.zero()
+        val r =
+            io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+                .zero<Q, R>()
         val rr = Elem.from(this.common.q.rr)
         // Montgomery encode (elemToMont).
         // Note: do something about this.
-        (this.common.elemMulMont)(r.limbs.asMutPtr(), parsed.limbs.asPtr(), rr.limbs.asPtr())
+        withStackFrame { callFrame ->
+            val subSlice0 = callFrame.allocMutPtr(r.limbs)
+            val subSlice1 = callFrame.allocPtr(parsed.limbs)
+            val subSlice2 = callFrame.allocPtr(rr.limbs)
+            try {
+                (this.common.elemMulMont)(subSlice0, subSlice1, subSlice2)
+            } finally {
+                for (subIdx0 in r.limbs.indices) r.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+            }
+        }
         return RustResult.Ok<Elem<R>, Unspecified>(r)
     }
 
@@ -405,11 +466,19 @@ public open class ScalarOps(
     public open fun scalarModulus(cpuFeatures: Features): Modulus<N> = this.common.scalarModulus(cpuFeatures)
 
     // The (maximum) length of a scalar, not including any padding.
-    public open fun scalarBytesLen(): Int = this.common.len()
+    public open fun scalarBytesLen(): Usize = this.common.len()
 
-    public open fun leakLimbs(s: Scalar): List<Limb> = s.limbs[0 until this.common.numLimbs.into()]
+    public open fun leakLimbs(s: Scalar<Unencoded>): List<Limb> =
+        (
+            (s.limbs).sliceArray(
+                0 until
+                    this.common.numLimbs
+                        .into()
+                        .toIndex(),
+            )
+        ).asList()
 
-    public open fun <Output, EA : Encoding, EB : Encoding> scalarProduct(a: Scalar<EA>, b: Scalar<EB>, cpu: Features): Scalar<Output> where Output : Encoding = mulMont(this.scalarMulMont, a, b)
+    public open fun <Output, EA : Encoding, EB : Encoding> scalarProduct(a: Scalar<EA>, b: Scalar<EB>, cpu: Features): Scalar<Output> where Output : Encoding = mulMont(this.scalarMulMont::invoke, a, b)
 
     public companion object
 }
@@ -420,19 +489,16 @@ public open class ScalarOps(
 public open class PublicScalarOps internal constructor(
     public var scalarOps: ScalarOps,
     public var publicKeyOps: PublicKeyOps,
-    twinMulCtorArg: (Scalar, Scalar, Pair<Elem<R>, Elem<R>>, Features) -> Point,
-    internal var scalarInvToMontVartime: (Scalar<Unencoded>, Features) -> Scalar<R>,
+    public var twinMul: PublicScalarOpsTwinMulCallback,
+    internal var scalarInvToMontVartime: PublicScalarOpsScalarInvToMontVartimeCallback,
     qMinusNCtorArg: PublicElem<Unencoded>,
 ) {
-    public var twinMul: (Scalar, Scalar, Pair<Elem<R>, Elem<R>>, Features) -> Point = twinMulCtorArg
-        internal set
-
     public var qMinusN: PublicElem<Unencoded> = qMinusNCtorArg
         internal set
 
     public open fun n(): PublicElem<Unencoded> = this.scalarOps.common.n
 
-    public open fun scalarAsElem(a: Scalar): Elem<Unencoded> = Elem(limbs = a.limbs, m = PhantomData(), encoding = PhantomData())
+    public open fun scalarAsElem(a: Scalar<Unencoded>): Elem<Unencoded> = Elem<Q, Unencoded>(limbs = a.limbs.copyOf(), m = PhantomData(), encoding = PhantomData())
 
     public open fun scalarInvToMontVartime(s: Scalar<Unencoded>, cpu: Features): Scalar<R> = (this.scalarInvToMontVartime)(s, cpu)
 
@@ -440,14 +506,14 @@ public open class PublicScalarOps internal constructor(
         public operator fun invoke(
             scalarOps: ScalarOps,
             publicKeyOps: PublicKeyOps,
-            twinMul: (Scalar, Scalar, Pair<Elem<R>, Elem<R>>, Features) -> Point,
-            scalarInvToMontVartime: (Scalar<Unencoded>, Features) -> Scalar<R>,
+            twinMul: PublicScalarOpsTwinMulCallback,
+            scalarInvToMontVartime: PublicScalarOpsScalarInvToMontVartimeCallback,
             qMinusN: PublicElem<Unencoded>,
         ): PublicScalarOps =
             PublicScalarOps(
                 scalarOps = scalarOps,
                 publicKeyOps = publicKeyOps,
-                twinMulCtorArg = twinMul,
+                twinMul = twinMul,
                 scalarInvToMontVartime = scalarInvToMontVartime,
                 qMinusNCtorArg = qMinusN,
             )
@@ -456,32 +522,46 @@ public open class PublicScalarOps internal constructor(
 
 public fun Modulus<Q>.elemLessThanVartime(a: Elem<Unencoded>, b: PublicElem<Unencoded>): Boolean {
     val numLimbs = this.numLimbs.into()
-    return limbsLessThanLimbsVartime(a.limbs[0 until numLimbs], ((b.limbs).sliceArray(0 until numLimbs))).unwrapOrElse({ param0: LenMismatchError -> error("unreachable") })
+    return limbsLessThanLimbsVartime(((a.limbs).sliceArray(0 until numLimbs.toIndex())).asList(), ((b.limbs).sliceArray(0 until numLimbs.toIndex())).asList()).unwrapOrElse({ param0: LenMismatchError -> error("unreachable") })
 }
 
-public open class PrivateScalarOps(
+public open class PrivateScalarOps internal constructor(
     public var scalarOps: ScalarOps,
-    public var oneRrModN: PublicScalar,
+    oneRrModNCtorArg: PublicScalar<RR>,
     // 1 * R**2 (mod n). TOOD: Use One<RR>.
-    internal var scalarInvToMont: (Scalar<R>, Features) -> Scalar<R>,
+    internal var scalarInvToMont: PrivateScalarOpsScalarInvToMontCallback,
 ) {
+    public var oneRrModN: PublicScalar<RR> = oneRrModNCtorArg
+        internal set
+
     public open fun toMont(s: Scalar<Unencoded>, cpu: Features): Scalar<R> = this.scalarOps.scalarProduct(s, Elem.from(this.oneRrModN), cpu)
 
     /**
      * Returns the modular inverse of `a` (mod `n`). Panics if `a` is zero.
      */
-    public open fun scalarInvToMont(a: Scalar, cpu: Features): Scalar<R> {
-        check(!this.scalarOps.common.isZero(a))
+    public open fun scalarInvToMont(a: Scalar<Unencoded>, cpu: Features): Scalar<R> {
+        check(!this.scalarOps.common.isZero(a)) { "assertion failed: !self.scalar_ops.common.is_zero(a)" }
         val a1 = this.toMont(a, cpu)
         return (this.scalarInvToMont)(a1, cpu)
     }
 
-    public companion object
+    public companion object {
+        public operator fun invoke(
+            scalarOps: ScalarOps,
+            oneRrModN: PublicScalar<RR>,
+            scalarInvToMont: PrivateScalarOpsScalarInvToMontCallback,
+        ): PrivateScalarOps =
+            PrivateScalarOps(
+                scalarOps = scalarOps,
+                oneRrModNCtorArg = oneRrModN,
+                scalarInvToMont = scalarInvToMont,
+            )
+    }
 }
 
 // Note: Inefficient and unnecessarily depends on `PrivateKeyOps`. Note: implement interleaved wNAF
 // multiplication.
-internal fun twinMulInefficient(ops: PrivateKeyOps, gScalar: Scalar, pScalar: Scalar, pXy: Pair<Elem<R>, Elem<R>>, cpu: Features): Point {
+internal fun twinMulInefficient(ops: PrivateKeyOps, gScalar: Scalar<Unencoded>, pScalar: Scalar<Unencoded>, pXy: Pair<Elem<R>, Elem<R>>, cpu: Features): Point {
     val scaledG = ops.pointMulBase(gScalar, cpu)
     val scaledP = ops.pointMul(pScalar, pXy, cpu)
     return ops.pointSum(scaledG, scaledP, cpu)
@@ -490,16 +570,23 @@ internal fun twinMulInefficient(ops: PrivateKeyOps, gScalar: Scalar, pScalar: Sc
 // This assumes n < q < 2*n.
 public fun Modulus<N>.elemReducedToScalar(elem: Elem<Unencoded>): Scalar<Unencoded> {
     val numLimbs = this.numLimbs.into()
-    val rLimbs = elem.limbs
-    limbsReduceOnce(rLimbs[0 until numLimbs], ((this.limbs).sliceArray(0 until numLimbs))).unwrapOrElse(::unwrapImpossibleLenMismatchError)
-    return Scalar(limbs = rLimbs, m = PhantomData(), encoding = PhantomData())
+    val rLimbs = elem.limbs.copyOf()
+    run {
+        val subSlice0 = rLimbs.slice(0 until numLimbs.toIndex()).toMutableList()
+        try {
+            limbsReduceOnce(subSlice0, ((this.limbs).sliceArray(0 until numLimbs.toIndex())).asList())
+        } finally {
+            for (subIdx0 in subSlice0.indices) rLimbs[subIdx0] = subSlice0[subIdx0]
+        }
+    }.unwrapOrElse({ arg0: LenMismatchError -> unwrapImpossibleLenMismatchError<Unit>(arg0) })
+    return Scalar<N, Unencoded>(limbs = rLimbs, m = PhantomData(), encoding = PhantomData())
 }
 
 // Returns (`a` squared `squarings` times) * `b`.
 internal fun elemSqrMul(ops: CommonOps, a: Elem<R>, squarings: LeakyWord, b: Elem<R>, cpu: Features): Elem<R> {
     check(squarings >= 1uL)
     val tmp = ops.elemSquared(a, cpu)
-    for (unused in 1uL until squarings) {
+    for (ignored in 1uL until squarings) {
         ops.elemSquare(tmp, cpu)
     }
     return ops.elemProduct(tmp, b, cpu)
@@ -508,7 +595,7 @@ internal fun elemSqrMul(ops: CommonOps, a: Elem<R>, squarings: LeakyWord, b: Ele
 // Sets `acc` = (`acc` squared `squarings` times) * `b`.
 internal fun elemSqrMulAcc(ops: CommonOps, acc: Elem<R>, squarings: LeakyWord, b: Elem<R>, cpu: Features) {
     check(squarings >= 1uL)
-    for (unused in 0uL until squarings) {
+    for (ignored in 0uL until squarings) {
         ops.elemSquare(acc, cpu)
     }
     ops.elemMul(acc, b, cpu)
@@ -516,30 +603,54 @@ internal fun elemSqrMulAcc(ops: CommonOps, acc: Elem<R>, squarings: LeakyWord, b
 
 public fun elemParseBigEndianFixedConsttime(q: Modulus<Q>, bytes: Input): RustResult<Elem<Unencoded>, Unspecified> = parseBigEndianFixedConsttime(q, bytes, AllowZero.Yes)
 
-public fun scalarParseBigEndianFixedConsttime(n: Modulus<N>, bytes: Input): RustResult<Scalar, Unspecified> = parseBigEndianFixedConsttime(n, bytes, AllowZero.No)
+public fun scalarParseBigEndianFixedConsttime(n: Modulus<N>, bytes: Input): RustResult<Scalar<Unencoded>, Unspecified> = parseBigEndianFixedConsttime(n, bytes, AllowZero.No)
 
-public fun scalarParseBigEndianVariable(n: Modulus<N>, allowZero: AllowZero, bytes: Input): RustResult<Scalar, Unspecified> {
+public fun scalarParseBigEndianVariable(n: Modulus<N>, allowZero: AllowZero, bytes: Input): RustResult<Scalar<Unencoded>, Unspecified> {
     val numLimbs = n.numLimbs.into()
-    val r = Elem.zero()
-    when (val tryResult = parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((n.limbs).sliceArray(0 until numLimbs)), r.limbs[0 until numLimbs])) {
+    val r =
+        io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+            .zero<N, Unencoded>()
+    when (
+        val tryResult =
+            run {
+                val subSlice3 = r.limbs.slice(0 until numLimbs.toIndex()).toMutableList()
+                try {
+                    parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((n.limbs).sliceArray(0 until numLimbs.toIndex())).asList(), subSlice3)
+                } finally {
+                    for (subIdx3 in subSlice3.indices) r.limbs[subIdx3] = subSlice3[subIdx3]
+                }
+            }
+    ) {
         is RustResult.Ok<*, *> -> tryResult.okValue()
-        is RustResult.Err<*, *> -> return RustResult.Err<Scalar, Unspecified>(tryResult.errValue())
+        is RustResult.Err<*, *> -> return RustResult.Err<Scalar<Unencoded>, Unspecified>(tryResult.errValue())
     }
-    return RustResult.Ok<Scalar, Unspecified>(r)
+    return RustResult.Ok<Scalar<Unencoded>, Unspecified>(r)
 }
 
-public fun scalarParseBigEndianPartiallyReducedVariableConsttime(n: Modulus<N>, bytes: Input): RustResult<Scalar, Unspecified> {
+public fun scalarParseBigEndianPartiallyReducedVariableConsttime(n: Modulus<N>, bytes: Input): RustResult<Scalar<Unencoded>, Unspecified> {
     val numLimbs = n.numLimbs.into()
-    val r = Elem.zero()
+    val r =
+        io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
+            .zero<N, Unencoded>()
     run {
-        val r1 = r.limbs[0 until numLimbs]
+        val r1 =
+            run {
+                val array = r.limbs
+                object : AbstractMutableList<ULong>() {
+                    override val size: Int get() = array.size
+                    override fun get(index: Int): ULong = array[index]
+                    override fun set(index: Int, element: ULong): ULong = array[index].also { array[index] = element }
+                    override fun add(index: Int, element: ULong): Unit = throw UnsupportedOperationException("a slice has a fixed length")
+                    override fun removeAt(index: Int): ULong = throw UnsupportedOperationException("a slice has a fixed length")
+                }
+            }.subList(0, numLimbs.toIndex())
         when (val tryResult = parseBigEndianAndPadConsttime(bytes, r1)) {
             is RustResult.Ok<*, *> -> tryResult.okValue()
-            is RustResult.Err<*, *> -> return RustResult.Err<Scalar, Unspecified>(tryResult.errValue())
+            is RustResult.Err<*, *> -> return RustResult.Err<Scalar<Unencoded>, Unspecified>(tryResult.errValue())
         }
-        limbsReduceOnce(r1, ((n.limbs).sliceArray(0 until numLimbs))).unwrapOrElse(::unwrapImpossibleLenMismatchError)
+        limbsReduceOnce(r1, ((n.limbs).sliceArray(0 until numLimbs.toIndex())).asList()).unwrapOrElse({ arg0: LenMismatchError -> unwrapImpossibleLenMismatchError<Unit>(arg0) })
     }
-    return RustResult.Ok<Scalar, Unspecified>(r)
+    return RustResult.Ok<Scalar<Unencoded>, Unspecified>(r)
 }
 
 internal fun <M> parseBigEndianFixedConsttime(m: Modulus<M>, bytes: Input, allowZero: AllowZero): RustResult<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, Unencoded>, Unspecified> {
@@ -549,8 +660,18 @@ internal fun <M> parseBigEndianFixedConsttime(m: Modulus<M>, bytes: Input, allow
     }
     val r =
         io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem
-            .zero()
-    when (val tryResult = parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((m.limbs).sliceArray(0 until numLimbs)), r.limbs[0 until numLimbs])) {
+            .zero<M, Unencoded>()
+    when (
+        val tryResult =
+            run {
+                val subSlice3 = r.limbs.slice(0 until numLimbs.toIndex()).toMutableList()
+                try {
+                    parseBigEndianInRangeAndPadConsttime(bytes, allowZero, ((m.limbs).sliceArray(0 until numLimbs.toIndex())).asList(), subSlice3)
+                } finally {
+                    for (subIdx3 in subSlice3.indices) r.limbs[subIdx3] = subSlice3[subIdx3]
+                }
+            }
+    ) {
         is RustResult.Ok<*, *> -> tryResult.okValue()
         is RustResult.Err<*, *> -> return RustResult.Err<io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<M, Unencoded>, Unspecified>(tryResult.errValue())
     }

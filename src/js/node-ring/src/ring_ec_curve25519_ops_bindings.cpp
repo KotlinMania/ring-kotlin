@@ -59,7 +59,7 @@ extern uint8_t ring_core_0_17_14__x25519_fe_isnegative(void*);
 extern void ring_core_0_17_14__x25519_fe_mul_ttt(void*, void*, void*);
 extern void ring_core_0_17_14__x25519_fe_neg(void*);
 extern void ring_core_0_17_14__x25519_fe_tobytes(void*, void*);
-extern int32_t ring_core_0_17_14__x25519_ge_frombytes_vartime(void*, void*);
+extern int ring_core_0_17_14__x25519_ge_frombytes_vartime(void*, void*);
 }
 
 static Napi::Value ringEcCurve25519OpsFromScalarmultBaseExternX25519GeScalarmultBase_napi(const Napi::CallbackInfo& km_info) {
@@ -114,8 +114,9 @@ static Napi::Value ringEcCurve25519OpsX25519GeFrombytesVartime_napi(const Napi::
     Napi::Env km_env = km_info.Env();
     void* h = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* s = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
-    int32_t km_res = ring_core_0_17_14__x25519_ge_frombytes_vartime(h, s);
-    return Napi::Number::New(km_env, static_cast<int32_t>(km_res));
+    void* km_ret = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 2 ? km_napi_arg_u64(km_info[2]) : 0));
+    *(int*)km_ret = ring_core_0_17_14__x25519_ge_frombytes_vartime(h, s);
+    return km_env.Undefined();
 }
 
 static void register_ec_curve25519_ops_napi(Napi::Env env, Napi::Object exports) {

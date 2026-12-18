@@ -36,8 +36,8 @@ public open class PrivateExponent(
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<PrivateExponent, Unspecified>(tryResult.errValue())
             }
-            dP.reverse()
-            return Result.Ok<PrivateExponent, Unspecified>(PrivateExponent(limbs = dP.intoLimbs().deref()))
+            dP.derefMut().reverse()
+            return Result.Ok<PrivateExponent, Unspecified>(PrivateExponent(limbs = dP.intoLimbs()))
         }
     }
 }

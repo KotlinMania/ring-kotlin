@@ -54,7 +54,6 @@ namespace {
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
 extern void ring_core_0_17_14__p256_point_mul_base(void*, void*);
-extern void ring_core_0_17_14__p256_point_mul_base_vartime(void*, void*);
 extern void ring_core_0_17_14__p256_mul_mont(void*, void*, void*);
 extern void ring_core_0_17_14__p256_sqr_mont(void*, void*);
 extern void ring_core_0_17_14__p256_point_add(void*, void*, void*);
@@ -68,20 +67,6 @@ static Napi::Value ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase
     void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
     void* gScalar = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
     ring_core_0_17_14__p256_point_mul_base(r, gScalar);
-    return km_env.Undefined();
-}
-
-static Napi::Value ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime_napi(const Napi::CallbackInfo& km_info) {
-    Napi::Env km_env = km_info.Env();
-    void* r = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0));
-    void* gScalar = reinterpret_cast<void*>(static_cast<uintptr_t>(km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0));
-#if (defined(__aarch64__) || defined(_M_ARM64)) || (defined(__x86_64__) || defined(_M_X64))
-    ring_core_0_17_14__p256_point_mul_base_vartime(r, gScalar);
-#else
-    (void)r;
-    (void)gScalar;
-    errno = ENOSYS;
-#endif
     return km_env.Undefined();
 }
 
@@ -141,7 +126,6 @@ static Napi::Value ringEcSuitebOpsP256P256ScalarSqrRepMont_napi(const Napi::Call
 
 static void register_ec_suiteb_ops_p256_napi(Napi::Env env, Napi::Object exports) {
     exports.Set("ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase", Napi::Function::New(env, ringEcSuitebOpsP256P256PointMulBaseImplExternP256PointMulBase_napi));
-    exports.Set("ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime", Napi::Function::New(env, ringEcSuitebOpsP256PointMulBaseVartimeExternP256PointMulBaseVartime_napi));
     exports.Set("ringEcSuitebOpsP256P256MulMont", Napi::Function::New(env, ringEcSuitebOpsP256P256MulMont_napi));
     exports.Set("ringEcSuitebOpsP256P256SqrMont", Napi::Function::New(env, ringEcSuitebOpsP256P256SqrMont_napi));
     exports.Set("ringEcSuitebOpsP256P256PointAdd", Napi::Function::New(env, ringEcSuitebOpsP256P256PointAdd_napi));

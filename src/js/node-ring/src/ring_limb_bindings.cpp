@@ -53,11 +53,12 @@ namespace {
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
 extern "C" {
-extern uint64_t ring_core_0_17_14__LIMBS_less_than(void*, void*, uint64_t);
+extern uint64_t ring_core_0_17_14__LIMBS_less_than(void*, void*, size_t);
 extern uint64_t ring_core_0_17_14__LIMB_is_zero(uint64_t);
-extern void ring_core_0_17_14__LIMBS_reduce_once(void*, void*, uint64_t);
-extern void ring_core_0_17_14__LIMBS_add_mod(void*, void*, void*, void*, uint64_t);
-extern void ring_core_0_17_14__LIMBS_shl_mod(void*, void*, void*, uint64_t);
+extern void ring_core_0_17_14__LIMBS_reduce_once(void*, void*, size_t);
+extern void ring_core_0_17_14__LIMBS_add_mod(void*, void*, void*, void*, size_t);
+extern void ring_core_0_17_14__LIMBS_shl_mod(void*, void*, void*, size_t);
+extern uint64_t ring_core_0_17_14__LIMB_shr(uint64_t, size_t);
 }
 
 static Napi::Value ringLimbLimbsLessThanLimbsExternLimbsLessThan_napi(const Napi::CallbackInfo& km_info) {
@@ -106,12 +107,21 @@ static Napi::Value ringLimbLimbsDoubleModExternLimbsShlMod_napi(const Napi::Call
     return km_env.Undefined();
 }
 
+static Napi::Value ringLimbLimbShr_napi(const Napi::CallbackInfo& km_info) {
+    Napi::Env km_env = km_info.Env();
+    uint64_t a = km_info.Length() > 0 ? km_napi_arg_u64(km_info[0]) : 0;
+    uint64_t shift = km_info.Length() > 1 ? km_napi_arg_u64(km_info[1]) : 0;
+    uint64_t km_res = ring_core_0_17_14__LIMB_shr(a, shift);
+    return Napi::String::New(km_env, std::to_string(static_cast<uint64_t>(km_res)));
+}
+
 static void register_limb_napi(Napi::Env env, Napi::Object exports) {
     exports.Set("ringLimbLimbsLessThanLimbsExternLimbsLessThan", Napi::Function::New(env, ringLimbLimbsLessThanLimbsExternLimbsLessThan_napi));
     exports.Set("ringLimbLimbIsZeroExternLimbIsZero", Napi::Function::New(env, ringLimbLimbIsZeroExternLimbIsZero_napi));
     exports.Set("ringLimbLimbsReduceOnceExternLimbsReduceOnce", Napi::Function::New(env, ringLimbLimbsReduceOnceExternLimbsReduceOnce_napi));
     exports.Set("ringLimbLimbsAddAssignModExternLimbsAddMod", Napi::Function::New(env, ringLimbLimbsAddAssignModExternLimbsAddMod_napi));
     exports.Set("ringLimbLimbsDoubleModExternLimbsShlMod", Napi::Function::New(env, ringLimbLimbsDoubleModExternLimbsShlMod_napi));
+    exports.Set("ringLimbLimbShr", Napi::Function::New(env, ringLimbLimbShr_napi));
 }
 
 static KmNapiRegistrarNode registrar_node = { &register_limb_napi, nullptr };

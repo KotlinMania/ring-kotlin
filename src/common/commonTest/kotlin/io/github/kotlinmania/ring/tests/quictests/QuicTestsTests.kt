@@ -7,46 +7,51 @@ import io.github.kotlinmania.ring.aead.quic.Algorithm
 import io.github.kotlinmania.ring.aead.quic.CHACHA20
 import io.github.kotlinmania.ring.aead.quic.HeaderProtectionKey
 import io.github.kotlinmania.ring.deprecatedtest.testFile
+import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.testutil.File
+import io.github.kotlinmania.ring.testutil.TestCase
 import io.github.kotlinmania.ring.testutil.run
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 internal fun testQuic(alg: Algorithm, testFile: File) {
     testKeyLen(alg)
     testSampleLen(alg)
     run(
         testFile,
-        closure1@{ section, testCase ->
+        closure1@{ section: String, testCase: TestCase ->
             check(section == "")
             val keyBytes = testCase.consumeBytes("KEY")
             val sample = testCase.consumeBytes("SAMPLE")
             val mask = testCase.consumeBytes("MASK")
             val key =
-                when (val tryResult = HeaderProtectionKey.new(alg, keyBytes)) {
+                when (val tryResult = HeaderProtectionKey.new(alg, keyBytes.asSlice())) {
                     is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
+                    is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(tryResult.errValue())
                 }
             check(
-                mask.asRef() ==
-                    when (val tryResult = key.newMask(sample)) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
-                    },
+                mask.asRef().asSlice() ==
+                    (
+                        when (val tryResult = key.newMask(sample.asSlice())) {
+                            is Result.Ok<*, *> -> tryResult.okValue()
+                            is Result.Err<*, *> -> return@closure1 Result.Err<Unit, Unspecified>(tryResult.errValue())
+                        }
+                    ).asList(),
             )
-            Result.Ok<Unit, Any?>(Unit)
+            Result.Ok<Unit, Unspecified>(Unit)
         },
     )
 }
 
 internal fun testKeyLen(alg: Algorithm) {
     val keyLen = alg.keyLen()
-    val keyData = Vec.fromElem(0u.toUByte(), keyLen + 1, PrimitiveLayouts.U8)
+    val keyData = Vec.fromElem(0u.toUByte(), keyLen + 1u, PrimitiveLayouts.U8)
     check(HeaderProtectionKey.new(alg, listOf()).isErr())
-    check(HeaderProtectionKey.new(alg, ((keyData).asSlice().subList(0, keyLen))).isOk())
-    check(HeaderProtectionKey.new(alg, ((keyData).asSlice().subList(0, (keyLen + 1)))).isErr())
-    check(HeaderProtectionKey.new(alg, ((keyData).asSlice().subList(0, (keyLen - 1)))).isErr())
+    check(HeaderProtectionKey.new(alg, ((keyData).asSlice().subList(0, keyLen.toIndex()))).isOk())
+    check(HeaderProtectionKey.new(alg, ((keyData).asSlice().subList(0, (keyLen + 1u).toIndex()))).isErr())
+    check(HeaderProtectionKey.new(alg, ((keyData).asSlice().subList(0, (keyLen - 1u).toIndex()))).isErr())
 }
 
 internal fun testSampleLen(alg: Algorithm) {
@@ -54,15 +59,15 @@ internal fun testSampleLen(alg: Algorithm) {
     val keyData = Vec.fromElem(0u.toUByte(), keyLen, PrimitiveLayouts.U8)
     val key = HeaderProtectionKey.new(alg, keyData.asSlice()).unwrap()
     val sampleLen = alg.sampleLen()
-    check(sampleLen == 16)
+    check(sampleLen == 16u.toUsize())
     // For all currently-implemented algorithms
-    val sampleData = Vec.fromElem(0u.toUByte(), sampleLen + 2, PrimitiveLayouts.U8)
+    val sampleData = Vec.fromElem(0u.toUByte(), sampleLen + 2u, PrimitiveLayouts.U8)
     // Sample is the right size.
-    check(key.newMask(((sampleData).asSlice().subList(0, sampleLen))).isOk())
+    check(key.newMask(((sampleData).asSlice().subList(0, sampleLen.toIndex()))).isOk())
     // Sample is one byte too small.
-    check(key.newMask(((sampleData).asSlice().subList(0, (sampleLen - 1)))).isErr())
+    check(key.newMask(((sampleData).asSlice().subList(0, (sampleLen - 1u).toIndex()))).isErr())
     // Sample is one byte too big.
-    check(key.newMask(((sampleData).asSlice().subList(0, (sampleLen + 1)))).isErr())
+    check(key.newMask(((sampleData).asSlice().subList(0, (sampleLen + 1u).toIndex()))).isErr())
     // Sample is empty.
     check(key.newMask(listOf()).isErr())
 }

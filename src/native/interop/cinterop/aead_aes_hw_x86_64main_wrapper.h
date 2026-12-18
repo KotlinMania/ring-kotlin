@@ -10,8 +10,8 @@
 extern "C" {
 #endif
 
-int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyAlt(void* userKey, void* bits, void* key);
-int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyBase(void* userKey, void* bits, void* key);
+int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyAlt(void* userKey, int32_t bits, void* key);
+int32_t ringAeadAesHwX8664mainNewExternAesHwSetEncryptKeyBase(void* userKey, int32_t bits, void* key);
 void ringAeadAesHwX8664mainCtr32EncryptWithinExternAesHwCtr32EncryptBlocks(void* input, void* output, uint64_t blocks, void* key, void* ivec);
 
 #ifdef __cplusplus

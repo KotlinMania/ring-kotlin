@@ -1,12 +1,16 @@
 // port-lint: source polyfill/notsend.rs
 package io.github.kotlinmania.ring.polyfill.notsend
 
+import io.github.kotlinmania.ring.testutil.compileTimeAssertClone
+import io.github.kotlinmania.ring.testutil.compileTimeAssertCopy
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A ZST that can be added to any type to make the type `!Send`.
@@ -59,3 +63,9 @@ public open class NotSend internal constructor(
             get() = NotSend(PhantomData())
     }
 }
+
+private val constCheckL27C6: Unit = compileTimeAssertClone<NotSend>()
+
+private val constCheckL29C6: Unit = compileTimeAssertCopy<NotSend>()
+
+private val constCheckL30C6: Unit = check(sizeOf<NotSend>(typeLayoutT = NotSend.typeLayout()) == 0u.toUsize())

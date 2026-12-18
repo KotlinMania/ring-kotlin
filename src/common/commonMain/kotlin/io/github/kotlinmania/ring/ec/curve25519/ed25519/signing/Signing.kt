@@ -3,7 +3,6 @@
 
 package io.github.kotlinmania.ring.ec.curve25519.ed25519.signing
 
-import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.debug.writeHexTuple
@@ -14,7 +13,6 @@ import io.github.kotlinmania.ring.digest.digest
 import io.github.kotlinmania.ring.ec.curve25519.ed25519.ED25519_PUBLIC_KEY_LEN
 import io.github.kotlinmania.ring.ec.curve25519.ed25519.eddsaDigest
 import io.github.kotlinmania.ring.ec.curve25519.ops.ELEM_LEN
-import io.github.kotlinmania.ring.ec.curve25519.ops.Elem
 import io.github.kotlinmania.ring.ec.curve25519.ops.ExtPoint
 import io.github.kotlinmania.ring.ec.curve25519.scalar.MaskedScalar
 import io.github.kotlinmania.ring.ec.curve25519.scalar.SCALAR_LEN
@@ -29,9 +27,13 @@ import io.github.kotlinmania.ring.pkcs8.Version
 import io.github.kotlinmania.ring.pkcs8.unwrapKey
 import io.github.kotlinmania.ring.pkcs8.wrapKey
 import io.github.kotlinmania.ring.rand.SecureRandom
+import io.github.kotlinmania.ring.rand.asMutBytesFromUByteArrayn
 import io.github.kotlinmania.ring.rand.generate
+import io.github.kotlinmania.ring.rand.randomlyConstructableZeroUByteArrayn
 import io.github.kotlinmania.ring.signature.KeyPair
 import io.github.kotlinmania.ring.signature.Signature
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.array.TryFromSliceError
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -41,11 +43,12 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.splitAtMut
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 import kotlin.io.encoding.Base64
 
@@ -75,26 +78,39 @@ public open class Ed25519KeyPair(
         val cpuFeatures = features()
         return Signature.new({ signatureBytes: UByteArray ->
             fun x25519ScMuladd(s: UByteArray, a: Scalar, b: Scalar, c: Scalar) = signExternX25519ScMuladd(s, a, b, c)
-            val (signatureBytes1, unused) = signatureBytes.splitAtMut(ELEM_LEN + SCALAR_LEN)
+            val (signatureBytes1, _) = signatureBytes.chunksExactMut((signatureBytes.size + 1).toUsize()).intoRemainder().splitAtMut(ELEM_LEN + SCALAR_LEN)
             val (signatureR, signatureS) = signatureBytes1.splitAtMut(ELEM_LEN)
             val nonce =
                 run {
                     val ctx = Context.new(SHA512)
-                    ctx.update(this.privatePrefix)
+                    ctx.update(this.privatePrefix.asList())
                     ctx.update(msg)
                     ctx.finish()
                 }
-            val nonce1 = Elem.fromSha512DigestReduced(nonce)
+            val nonce1 = Scalar.fromSha512DigestReduced(nonce)
             val r = ExtPoint.fromScalarmultBase(nonce1, cpuFeatures)
             run {
-                val dstTmp0 = signatureR
                 val srcTmp0 = r.intoEncodedPoint(cpuFeatures)
-                for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+                check(srcTmp0.size == signatureR.size) { "source slice length (${srcTmp0.size}) does not match destination slice length (${signatureR.size})" }
+                for (idxTmp0 in srcTmp0.indices) signatureR[idxTmp0] = srcTmp0[idxTmp0]
             }
             val hramDigest = eddsaDigest(signatureR, this.publicKey.asRef(), msg)
-            val hram = Elem.fromSha512DigestReduced(hramDigest)
+            val hram = Scalar.fromSha512DigestReduced(hramDigest)
             run {
-                x25519ScMuladd(signatureS.toUByteArray(), hram, this.privateScalar, nonce1)
+                run {
+                    val subList0 =
+                        run {
+                            val slice = signatureS
+                            check(slice.size == SCALAR_LEN.toIndex())
+                            slice
+                        }
+                    val subSlice0 = subList0.toUByteArray()
+                    try {
+                        x25519ScMuladd(subSlice0, hram, this.privateScalar, nonce1)
+                    } finally {
+                        for (subIdx0 in subSlice0.indices) subList0[subIdx0] = subSlice0[subIdx0]
+                    }
+                }
             }
             SIGNATURE_LEN
         })
@@ -119,7 +135,7 @@ public open class Ed25519KeyPair(
         public fun generatePkcs8(rng: SecureRandom): Result<Document, Unspecified> {
             val cpuFeatures = features()
             val seed: UByteArray =
-                when (val tryResult = generate(rng)) {
+                when (val tryResult = generate<UByteArray>(rng, { array -> array.asMutBytesFromUByteArrayn(SEED_LEN) }, { randomlyConstructableZeroUByteArrayn(SEED_LEN) })) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<Document, Unspecified>(tryResult.errValue())
                 }.expose()
@@ -217,7 +233,12 @@ public open class Ed25519KeyPair(
             // those keys are virtually impossible to find.
             if (publicKey != pair.publicKey.asRef()) {
                 val err =
-                    if (publicKey.size != pair.publicKey.asRef().size) {
+                    if (publicKey.size.toUsize() !=
+                        pair.publicKey
+                            .asRef()
+                            .size
+                            .toUsize()
+                    ) {
                         KeyRejected.invalidEncoding()
                     } else {
                         KeyRejected.inconsistentComponents()
@@ -240,7 +261,13 @@ public open class Ed25519KeyPair(
          */
         public fun fromSeedUnchecked(seed: List<UByte>): Result<Ed25519KeyPair, KeyRejected> {
             val seed1 =
-                when (val tryResult = seed.tryInto().mapErr({ KeyRejected.invalidEncoding() })) {
+                when (
+                    val tryResult =
+                        run {
+                            val slice = seed
+                            if (slice.size == SEED_LEN.toIndex()) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                        }.mapErr({ KeyRejected.invalidEncoding() })
+                ) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<Ed25519KeyPair, KeyRejected>(tryResult.errValue())
                 }
@@ -248,11 +275,29 @@ public open class Ed25519KeyPair(
         }
 
         public fun fromSeed(seed: Seed, cpuFeatures: Features): Ed25519KeyPair {
-            val h = digest(SHA512, seed)
+            val h = digest(SHA512, seed.toList())
             val (privateScalar, privatePrefix) = h.asRef().splitAt(SCALAR_LEN)
-            val privateScalar1 = MaskedScalar.fromBytesMasked(privateScalar.toUByteArray()).into()
+            val privateScalar1 =
+                Scalar.from(
+                    MaskedScalar.fromBytesMasked(
+                        run {
+                            val slice = privateScalar
+                            check(slice.size == SCALAR_LEN.toIndex())
+                            slice.toUByteArray()
+                        },
+                    ),
+                )
             val a = ExtPoint.fromScalarmultBase(privateScalar1, cpuFeatures)
-            return Ed25519KeyPair(privateScalar = privateScalar1, privatePrefix = privatePrefix.tryInto().unwrap(), publicKey = PublicKey(a.intoEncodedPoint(cpuFeatures)))
+            return Ed25519KeyPair(
+                privateScalar = privateScalar1,
+                privatePrefix =
+                    run {
+                        val slice = privatePrefix
+                        check(slice.size == PREFIX_LEN.toIndex())
+                        slice.toUByteArray()
+                    },
+                publicKey = PublicKey(a.intoEncodedPoint(cpuFeatures)),
+            )
         }
     }
 }
@@ -266,9 +311,9 @@ public open class PublicKey(
             value = v
         }
 
-    public open fun clone(): PublicKey = PublicKey(value)
+    public open fun clone(): PublicKey = PublicKey(value.copyOf())
 
-    public override fun asRef(): List<UByte> = this.value.asRef()
+    public override fun asRef(): List<UByte> = this.value.asList()
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = writeHexTuple(f, "PublicKey", this)
 
@@ -287,11 +332,11 @@ public open class PublicKey(
                 ),
                 { addr ->
                     PublicKey(
-                        (PrimitiveArrayLayouts.uByteArray(ED25519_PUBLIC_KEY_LEN)).readNative(addr),
+                        (PrimitiveArrayLayouts.uByteArray(ED25519_PUBLIC_KEY_LEN.toIndex())).readNative(addr),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uByteArray(ED25519_PUBLIC_KEY_LEN)).writeNative(addr, value.value)
+                    (PrimitiveArrayLayouts.uByteArray(ED25519_PUBLIC_KEY_LEN.toIndex())).writeNative(addr, value.value)
                 },
             )
 
@@ -322,14 +367,14 @@ internal fun unwrapPkcs8(version: Version, input: Input): Result<Pair<Input, Inp
 
 public typealias Prefix = UByteArray
 
-public val PREFIX_LEN: Int = SHA512_OUTPUT_LEN - SCALAR_LEN
+public val PREFIX_LEN: Usize = SHA512_OUTPUT_LEN - SCALAR_LEN
 
-public val SIGNATURE_LEN: Int = ELEM_LEN + SCALAR_LEN
+public val SIGNATURE_LEN: Usize = ELEM_LEN + SCALAR_LEN
 
 public typealias Seed = UByteArray
 
-public val SEED_LEN: Int = 32
+public val SEED_LEN: Usize = 32u.toUsize()
 
-public val PKCS8_TEMPLATE: Template = Template(bytes = Base64.decode("MFECAQEwBQYDK2VwBCIEIIEhAA==").map { it.toUByte() }, algIdRange = Range(start = 7, end = 12), curveIdIndex = 0, privateKeyIndex = 0x10)
+public val PKCS8_TEMPLATE: Template = Template(bytes = Base64.decode("MFECAQEwBQYDK2VwBCIEIIEhAA==").map { it.toUByte() }, algIdRange = Range(start = 7u.toUsize(), end = 12u.toUsize()), curveIdIndex = 0u.toUsize(), privateKeyIndex = 0x10u.toUsize())
 
 internal expect fun signExternX25519ScMuladd(s: UByteArray, a: Scalar, b: Scalar, c: Scalar)

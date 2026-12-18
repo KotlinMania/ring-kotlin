@@ -10,6 +10,8 @@ import io.github.kotlinmania.ring.aead.unboundkey.UnboundKey
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.polyfill.u64FromUsize
 import io.github.kotlinmania.ring.polyfill.usizeFromU64Saturated
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.array.TryFromSliceError
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -20,6 +22,7 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Authenticated Encryption with Associated Data (AEAD).
 //
@@ -97,6 +100,13 @@ public open class Aad<A>(
 
     override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
+    @Suppress("UNCHECKED_CAST")
+    override fun equals(other: Any?): Boolean =
+        when (other) {
+            is Aad<*> -> this.eq(other as Aad<A>)
+            else -> false
+        }
+
     public companion object {
         /**
          * Construct the `Aad` from the given bytes.
@@ -110,7 +120,7 @@ public fun Aad<List<UByte>>.asRef(): List<UByte> = this.value
 /**
  * Construct an empty `Aad`.
  */
-public fun Aad.Companion.empty(): Aad<UByteArray> = Aad.from(listOf())
+public fun Aad.Companion.empty(): Aad<List<UByte>> = Aad.from(listOf())
 
 public sealed class KeyInner {
     public data class AesGcm(
@@ -119,9 +129,15 @@ public sealed class KeyInner {
     public data class ChaCha20Poly1305(
         public var value: io.github.kotlinmania.ring.aead.chacha20poly1305.Key,
     ) : KeyInner()
+
+    public open fun clone(): KeyInner =
+        when (this) {
+            is AesGcm -> AesGcm(this.value.clone())
+            is ChaCha20Poly1305 -> ChaCha20Poly1305(this.value.clone())
+        }
 }
 
-internal fun maxInputLen(blockLen: Int, overheadBlocksPerNonce: Int): Int {
+internal fun maxInputLen(blockLen: Usize, overheadBlocksPerNonce: Usize): Usize {
     // Each of our AEADs use a 32-bit block counter so the maximum is the
     // largest input that will not overflow the counter.
     return usizeFromU64Saturated(((1uL shl 32) - u64FromUsize(overheadBlocksPerNonce)) * u64FromUsize(blockLen))
@@ -139,9 +155,9 @@ public open class Tag(
             value = v
         }
 
-    public open fun clone(): Tag = Tag(value)
+    public open fun clone(): Tag = Tag(value.copyOf())
 
-    public override fun asRef(): List<UByte> = this.value.asRef()
+    public override fun asRef(): List<UByte> = this.value.asList()
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Tag> =
@@ -156,11 +172,11 @@ public open class Tag(
                 ),
                 { addr ->
                     Tag(
-                        (PrimitiveArrayLayouts.uByteArray(TAG_LEN)).readNative(addr),
+                        (PrimitiveArrayLayouts.uByteArray(TAG_LEN.toIndex())).readNative(addr),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uByteArray(TAG_LEN)).writeNative(addr, value.value)
+                    (PrimitiveArrayLayouts.uByteArray(TAG_LEN.toIndex())).writeNative(addr, value.value)
                 },
             )
 
@@ -168,7 +184,13 @@ public open class Tag(
 
         public fun tryFrom(value: List<UByte>): Result<Tag, Unspecified> {
             val rawTag: UByteArray =
-                when (val tryResult = value.tryInto().mapErr({ Unspecified() })) {
+                when (
+                    val tryResult =
+                        run {
+                            val slice = value
+                            if (slice.size == TAG_LEN.toIndex()) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                        }.mapErr({ Unspecified() })
+                ) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err<Tag, Unspecified>(tryResult.errValue())
                 }
@@ -179,12 +201,12 @@ public open class Tag(
     }
 }
 
-public val MAX_KEY_LEN: Int = 32
+public val MAX_KEY_LEN: Usize = 32u.toUsize()
 
 // All the AEADs we support use 128-bit tags.
-public val TAG_LEN: Int = 16
+public val TAG_LEN: Usize = 16u.toUsize()
 
 /**
  * The maximum length of a tag for the algorithms in this module.
  */
-public val MAX_TAG_LEN: Int = TAG_LEN
+public val MAX_TAG_LEN: Usize = TAG_LEN

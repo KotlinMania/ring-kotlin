@@ -12,6 +12,7 @@ import io.github.kotlinmania.ring.ec.suiteb.privatekey.publicFromPrivate
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // A key agreement algorithm.
 
@@ -30,10 +31,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
  * [Suite B Implementer's Guide to NIST SP 800-56A]:
  *     https://github.com/briansmith/ring/blob/main/doc/ecdh.pdf
  */
-public val P256: Curve = Curve(publicKeyLen = 1 + (2 * ((256 + 7) / 8)), elemScalarSeedLen = (256 + 7) / 8, id = CurveID.P256, checkPrivateKeyBytes = ::p256CheckPrivateKeyBytes, generatePrivateKey = ::p256GeneratePrivateKey, publicFromPrivate = ::p256PublicFromPrivate)
+public val P256: Curve = Curve(publicKeyLen = 1u.toUsize() + (2u.toUsize() * ((256u.toUsize() + 7u.toUsize()) / 8u.toUsize())), elemScalarSeedLen = (256u.toUsize() + 7u.toUsize()) / 8u.toUsize(), id = CurveID.P256, checkPrivateKeyBytes = ::p256CheckPrivateKeyBytes, generatePrivateKey = ::p256GeneratePrivateKey, publicFromPrivate = ::p256PublicFromPrivate)
 
 internal fun p256CheckPrivateKeyBytes(bytes: List<UByte>, cpu: Features): Result<Unit, Unspecified> {
-    check(bytes.size == 256 / 8)
+    check(bytes.size.toUsize() == 256u.toUsize() / 8u.toUsize())
     return checkScalarBigEndianBytes(PRIVATE_KEY_OPS, bytes, cpu)
 }
 
@@ -56,10 +57,10 @@ internal fun p256PublicFromPrivate(publicOut: MutableList<UByte>, privateKey: Se
  * [Suite B Implementer's Guide to NIST SP 800-56A]:
  *     https://github.com/briansmith/ring/blob/main/doc/ecdh.pdf
  */
-public val P384: Curve = Curve(publicKeyLen = 1 + (2 * ((384 + 7) / 8)), elemScalarSeedLen = (384 + 7) / 8, id = CurveID.P384, checkPrivateKeyBytes = ::p384CheckPrivateKeyBytes, generatePrivateKey = ::p384GeneratePrivateKey, publicFromPrivate = ::p384PublicFromPrivate)
+public val P384: Curve = Curve(publicKeyLen = 1u.toUsize() + (2u.toUsize() * ((384u.toUsize() + 7u.toUsize()) / 8u.toUsize())), elemScalarSeedLen = (384u.toUsize() + 7u.toUsize()) / 8u.toUsize(), id = CurveID.P384, checkPrivateKeyBytes = ::p384CheckPrivateKeyBytes, generatePrivateKey = ::p384GeneratePrivateKey, publicFromPrivate = ::p384PublicFromPrivate)
 
 internal fun p384CheckPrivateKeyBytes(bytes: List<UByte>, cpu: Features): Result<Unit, Unspecified> {
-    check(bytes.size == 384 / 8)
+    check(bytes.size.toUsize() == 384u.toUsize() / 8u.toUsize())
     return checkScalarBigEndianBytes(io.github.kotlinmania.ring.ec.suiteb.ops.p384.PRIVATE_KEY_OPS, bytes, cpu)
 }
 

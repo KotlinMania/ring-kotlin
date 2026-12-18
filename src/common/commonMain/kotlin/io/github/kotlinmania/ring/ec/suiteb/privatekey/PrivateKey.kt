@@ -1,14 +1,19 @@
 // port-lint: source ec/suite_b/private_key.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.ring.ec.suiteb.privatekey
 
 import io.github.kotlinmania.ring.arithmetic.montgomery.R
+import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.ec.SCALAR_MAX_BYTES
 import io.github.kotlinmania.ring.ec.keys.Seed
 import io.github.kotlinmania.ring.ec.suiteb.ops.Elem
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
+import io.github.kotlinmania.ring.ec.suiteb.ops.N
 import io.github.kotlinmania.ring.ec.suiteb.ops.Point
 import io.github.kotlinmania.ring.ec.suiteb.ops.PrivateKeyOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.Q
 import io.github.kotlinmania.ring.ec.suiteb.ops.Scalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemProduct
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemSquared
@@ -24,12 +29,10 @@ import io.github.kotlinmania.ring.limb.bigEndianFromLimbs
 import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 
 // Functionality shared by operations on private keys (ECC keygen and
@@ -42,12 +45,12 @@ public fun interface FnCallback {
 /**
  * Generates a random scalar in the range [1, n).
  */
-public fun randomScalar(ops: PrivateKeyOps, n: Modulus<N>, rng: SecureRandom): Result<Scalar, Unspecified> {
-    val bytes = MutableList((SCALAR_MAX_BYTES).toInt()) { 0u.toUByte() }
-    val bytes1 = bytes.subList(0, ops.common.len())
+public fun randomScalar(ops: PrivateKeyOps, n: Modulus<N>, rng: SecureRandom): Result<Scalar<Unencoded>, Unspecified> {
+    val bytes = UByteArray(SCALAR_MAX_BYTES.toIndex()) { 0u.toUByte() }
+    val bytes1 = bytes.chunksExactMut((bytes.size + 1).toUsize()).intoRemainder().subList(0, ops.common.len().toIndex())
     when (val tryResult = generatePrivateScalarBytes(ops, rng, bytes1, n.cpu())) {
         is Result.Ok<*, *> -> tryResult.okValue()
-        is Result.Err<*, *> -> return Result.Err<Scalar, Unspecified>(tryResult.errValue())
+        is Result.Err<*, *> -> return Result.Err<Scalar<Unencoded>, Unspecified>(tryResult.errValue())
     }
     return scalarFromBigEndianBytes(n, bytes1)
 }
@@ -69,7 +72,7 @@ public fun generatePrivateScalarBytes(ops: PrivateKeyOps, rng: SecureRandom, out
     val candidate = out
     // Note: The value 100 was chosen to match OpenSSL due to uncertainty of
     // what specific value would be better, but it seems bad to try 100 times.
-    for (unused in 0 until 100) {
+    for (ignored in 0 until 100) {
         // NSA Guide Steps 1, 2, and 3.
         //
         // Since we calculate the length ourselves, it is pointless to check
@@ -97,13 +100,13 @@ public fun generatePrivateScalarBytes(ops: PrivateKeyOps, rng: SecureRandom, out
 // key. To make the ECDH and ECDSA code similar to that, we also store the
 // private key that way, which means we have to convert it to a Scalar whenever
 // we need to use it.
-public fun privateKeyAsScalar(n: Modulus<N>, privateKey: Seed): Scalar {
+public fun privateKeyAsScalar(n: Modulus<N>, privateKey: Seed): Scalar<Unencoded> {
     // This cannot fail because we know the private key is valid.
     return scalarFromBigEndianBytes(n, privateKey.bytesLessSafe()).unwrap()
 }
 
 public fun checkScalarBigEndianBytes(ops: PrivateKeyOps, bytes: List<UByte>, cpu: Features): Result<Unit, Unspecified> {
-    check(bytes.size == ops.common.len())
+    check(bytes.size.toUsize() == ops.common.len())
     val n = ops.common.scalarModulus(cpu)
     return scalarFromBigEndianBytes(n, bytes).map({})
 }
@@ -113,7 +116,7 @@ public fun checkScalarBigEndianBytes(ops: PrivateKeyOps, bytes: List<UByte>, cpu
 // value *only if* the value is actually in range. In other words, this won't
 // leak anything about a valid value, but it might leak small amounts of
 // information about an invalid value (which constraint it failed).
-public fun scalarFromBigEndianBytes(n: Modulus<N>, bytes: List<UByte>): Result<Scalar, Unspecified> {
+public fun scalarFromBigEndianBytes(n: Modulus<N>, bytes: List<UByte>): Result<Scalar<Unencoded>, Unspecified> {
     // [NSA Suite B Implementer's Guide to ECDSA] Appendix A.1.2, and
     // [NSA Suite B Implementer's Guide to NIST SP 800-56A] Appendix B.2,
     // "Key Pair Generation by Testing Candidates".
@@ -135,7 +138,7 @@ public fun scalarFromBigEndianBytes(n: Modulus<N>, bytes: List<UByte>): Result<S
 public fun publicFromPrivate(ops: PrivateKeyOps, publicOut: MutableList<UByte>, myPrivateKey: Seed, cpu: Features): Result<Unit, Unspecified> {
     val q = ops.common.elemModulus(cpu)
     val elemAndScalarBytes = ops.common.len()
-    check(publicOut.size == 1 + (2 * elemAndScalarBytes))
+    check(publicOut.size.toUsize() == 1u.toUsize() + (2u.toUsize() * elemAndScalarBytes))
     val n = ops.common.scalarModulus(cpu)
     val myPrivateKey1 = privateKeyAsScalar(n, myPrivateKey)
     val myPublicKey = ops.pointMulBase(myPrivateKey1, cpu)
@@ -157,13 +160,13 @@ public fun affineFromJacobian(ops: PrivateKeyOps, q: Modulus<Q>, p: Point): Resu
     val x = q.pointX(p)
     val y = q.pointY(p)
     val zzInv = ops.elemInverseSquared(q, z)
-    val xAff = q.elemProduct(x, zzInv)
+    val xAff: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R> = q.elemProduct(x, zzInv)
     // `yAff` is needed to validate the point is on the curve. It is also
     // needed in the non-ECDH case where we need to output it.
-    val yAff =
+    val yAff: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R> =
         run {
             val zzzzInv = q.elemSquared(zzInv)
-            val zzzInv = q.elemProduct(z, zzzzInv)
+            val zzzInv: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, R> = q.elemProduct(z, zzzzInv)
             q.elemProduct(y, zzzInv)
         }
     // If we validated our inputs correctly and then computed (x, y, z), then

@@ -3,7 +3,10 @@
 
 package io.github.kotlinmania.ring.aead.nonce
 
+import io.github.kotlinmania.ring.error.intounspecified.fromUnspecified
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.array.TryFromSliceError
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -12,6 +15,7 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A nonce for a single AEAD opening or sealing operation.
@@ -45,11 +49,11 @@ public open class Nonce(
                 ),
                 { addr ->
                     Nonce(
-                        (PrimitiveArrayLayouts.uByteArray(NONCE_LEN)).readNative(addr),
+                        (PrimitiveArrayLayouts.uByteArray(NONCE_LEN.toIndex())).readNative(addr),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uByteArray(NONCE_LEN)).writeNative(addr, value.value)
+                    (PrimitiveArrayLayouts.uByteArray(NONCE_LEN.toIndex())).writeNative(addr, value.value)
                 },
             )
 
@@ -63,9 +67,15 @@ public open class Nonce(
          */
         public fun tryAssumeUniqueForKey(value: List<UByte>): Result<Nonce, Unspecified> {
             val value1: UByteArray =
-                when (val tryResult = value.tryInto()) {
+                when (
+                    val tryResult =
+                        run {
+                            val slice = value
+                            if (slice.size == NONCE_LEN.toIndex()) Result.Ok<UByteArray, TryFromSliceError>(slice.toUByteArray()) else Result.Err<UByteArray, TryFromSliceError>(TryFromSliceError(Unit))
+                        }
+                ) {
                     is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return Result.Err<Nonce, Unspecified>(tryResult.errValue())
+                    is Result.Err<*, *> -> return Result.Err<Nonce, Unspecified>(fromUnspecified(tryResult.errValue()))
                 }
             return Result.Ok<Nonce, Unspecified>(Nonce.assumeUniqueForKey(value1))
         }
@@ -81,4 +91,4 @@ public open class Nonce(
 /**
  * All the AEADs we support use 96-bit nonces.
  */
-public val NONCE_LEN: Int = 96 / 8
+public val NONCE_LEN: Usize = 96u.toUsize() / 8u.toUsize()

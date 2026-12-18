@@ -1,8 +1,6 @@
 // port-lint: source aead/aes/hw.rs
 package io.github.kotlinmania.ring.aead.aes.hw
 
-import io.github.kotlinmania.cfgif.cfgif.cfgIf
-import io.github.kotlinmania.ring.aead.aes.BLOCK_LEN
 import io.github.kotlinmania.ring.aead.aes.Block
 import io.github.kotlinmania.ring.aead.aes.EncryptBlock
 import io.github.kotlinmania.ring.aead.aes.EncryptCtr32
@@ -38,7 +36,7 @@ public open class Key(
     public var inner: AesKey,
 ) : EncryptBlock,
     EncryptCtr32 {
-    public open fun clone(): Key = Key(inner)
+    public open fun clone(): Key = Key(inner.clone())
 
     public open fun innerLessSafe(): AesKey = this.inner
 
@@ -49,7 +47,7 @@ public open class Key(
     public override fun ctr32EncryptWithin(inOut: Overlapping, ctr: Counter) {
         run {
             fun aesHwCtr32EncryptBlocks(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: AesKey, ivec: Counter) = ctr32EncryptWithinExternAesHwCtr32EncryptBlocks(input, output, blocks, key, ivec)
-            this.inner.ctr32EncryptBlocks(::aesHwCtr32EncryptBlocks, inOut, ctr)
+            (this.inner).ctr32EncryptBlocks(::aesHwCtr32EncryptBlocks, inOut, ctr)
         }
     }
 
@@ -92,3 +90,7 @@ public open class Key(
         }
     }
 }
+
+internal expect fun newExternAesHwSetEncryptKey(userKey: ConstPtr, bits: BitLength<CInt>, key: MutPtr): CInt
+
+internal expect fun ctr32EncryptWithinExternAesHwCtr32EncryptBlocks(input: ConstPtr, output: MutPtr, blocks: NonZeroSizeT, key: AesKey, ivec: Counter)

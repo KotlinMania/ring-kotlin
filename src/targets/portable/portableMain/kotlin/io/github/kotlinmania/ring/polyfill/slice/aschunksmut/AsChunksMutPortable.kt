@@ -1,0 +1,29 @@
+// port-lint: source polyfill/slice/as_chunks_mut.rs
+package io.github.kotlinmania.ring.polyfill.slice.aschunksmut
+
+import io.github.kotlinmania.ring.polyfill.slice.aschunks.AsChunks
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.slice.chunksMut
+
+public actual open class AsChunksMut<T> actual constructor(
+    public actual var value: MutableList<T>,
+    public actual val n: Usize,
+) {
+    public actual var field0: MutableList<T>
+        get() = value
+        set(v) {
+            value = v
+        }
+
+    public actual open fun asFlattened(): List<T> = this.value
+
+    public actual open fun asFlattenedMut(): MutableList<T> = this.value
+
+    public actual open fun asRef(): AsChunks<T> = AsChunks.from(this, n)
+
+    // Argument moved from runtime argument to `const` argument so that
+    // `CHUNK_LEN * N` is checked at compile time for overflow.
+    public actual open fun chunksMut(chunkLen: Usize): AsChunksMutChunksMutIter<T> = AsChunksMutChunksMutIter(this.value.chunksMut(chunkLen * n), n)
+
+    public actual companion object
+}

@@ -18,7 +18,7 @@ public typealias RequiredCpuFeatures = PMull
 public open class Key(
     public var hTable: HTable,
 ) : UpdateBlock {
-    public open fun clone(): Key = Key(hTable)
+    public open fun clone(): Key = Key(hTable.clone())
 
     public open fun inner(): HTable = this.hTable
 
@@ -39,3 +39,7 @@ public open class Key(
             )
     }
 }
+
+internal expect fun newExternGcmInitClmul(hTable: HTable, h: ULongArray)
+
+internal expect fun updateBlockExternGcmGmultClmul(xi1: Xi, htable: HTable)

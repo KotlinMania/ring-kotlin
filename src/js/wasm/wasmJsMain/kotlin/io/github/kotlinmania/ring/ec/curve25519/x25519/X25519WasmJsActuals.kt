@@ -8,9 +8,8 @@ import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
-@JsFun("() => { if (typeof globalThis !== 'undefined' && typeof globalThis.__km_napi_ring !== 'undefined') return globalThis.__km_napi_ring; if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null; var mod = process.getBuiltinModule ? process.getBuiltinModule('module') : (process.mainModule && process.mainModule.constructor); var req = (mod && mod.createRequire) ? mod.createRequire((process.cwd ? process.cwd() : '.') + '/package.json') : (process.mainModule ? process.mainModule.require : null); if (!req) return null; try { var pkg = req('@kotlinmania/ring-native-bindings'); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = pkg; return pkg; } catch (_) {} var fs = req('fs'); var path = req('path'); var dir = process.cwd ? process.cwd() : '.'; var rels = ['node-ring/index.js', 'kotlin/node-ring/index.js', 'src/js/node-ring/dist/index.js', 'ring_native.node', 'build/node-ffi/ring_native.node', 'build/node-ffi/release/ring_native.node', 'build/node-ffi/debug/ring_native.node', 'src/js/node-ring/build/Release/ring_native.node', 'src/js/node-ring/build/Debug/ring_native.node', 'src/js/node-ring/dist/build/Release/ring_native.node', 'src/js/node-ring/dist/build/Debug/ring_native.node']; for (var d = 0; d < 8; d++) { for (var i = 0; i < rels.length; i++) { var c = path.resolve(dir, rels[i]); if (fs.existsSync(c)) { var loaded = req(c); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = loaded; return loaded; } } var parent = path.dirname(dir); if (parent === dir) break; dir = parent; } if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = null; return null; }")
+@JsFun("() => { if (typeof globalThis !== 'undefined' && typeof globalThis.__km_napi_ring !== 'undefined') return globalThis.__km_napi_ring; if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null; var mod = process.getBuiltinModule ? process.getBuiltinModule('module') : (process.mainModule && process.mainModule.constructor); var req = (mod && mod.createRequire) ? mod.createRequire((process.cwd ? process.cwd() : '.') + '/package.json') : (process.mainModule ? process.mainModule.require : null); if (!req) return null; try { var pkg = req('@kotlinmania/ring-native-bindings'); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = pkg; return pkg; } catch (_) {} try { var nested = req('@kotlinmania/ring-native-bindings/node-ring/index.js'); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = nested; return nested; } catch (_) {} var fs = req('fs'); var path = req('path'); var dir = process.cwd ? process.cwd() : '.'; var rels = ['node-ring/index.js', 'kotlin/node-ring/index.js', 'src/js/node-ring/dist/index.js', 'ring_native.node', 'build/node-ffi/ring_native.node', 'build/node-ffi/release/ring_native.node', 'build/node-ffi/debug/ring_native.node', 'src/js/node-ring/build/Release/ring_native.node', 'src/js/node-ring/build/Debug/ring_native.node', 'src/js/node-ring/dist/build/Release/ring_native.node', 'src/js/node-ring/dist/build/Debug/ring_native.node']; for (var d = 0; d < 8; d++) { for (var i = 0; i < rels.length; i++) { var c = path.resolve(dir, rels[i]); if (fs.existsSync(c)) { var loaded = req(c); if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = loaded; return loaded; } } var parent = path.dirname(dir); if (parent === dir) break; dir = parent; } if (typeof globalThis !== 'undefined') globalThis.__km_napi_ring = null; return null; }")
 private external fun loadEcCurve25519X25519NapiAddon(): JsAny?
 
 private val ecCurve25519X25519NapiAddon: JsAny? = loadEcCurve25519X25519NapiAddon()
@@ -18,86 +17,60 @@ private val ecCurve25519X25519NapiAddon: JsAny? = loadEcCurve25519X25519NapiAddo
 @JsFun("(addon, p0, p1, p2) => addon.ringEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(p0, p1, p2)")
 private external fun wasmRingEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(addon: JsAny?, p0: String, p1: String, p2: Int)
 
-@JsFun("(addon, p0, p1, p2) => addon.ringEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked(p0, p1, p2)")
-private external fun wasmRingEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked(addon: JsAny?, p0: String, p1: String, p2: String)
+@JsFun("(addon, p0, p1, p2) => addon.ringEcCurve25519X25519X25519ScalarMultGenericMasked(p0, p1, p2)")
+private external fun wasmRingEcCurve25519X25519X25519ScalarMultGenericMasked(addon: JsAny?, p0: String, p1: String, p2: String)
 
-@JsFun("(addon, p0, p1, p2) => addon.ringEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx(p0, p1, p2)")
-private external fun wasmRingEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx(addon: JsAny?, p0: String, p1: String, p2: String)
-
-internal actual fun x25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOut: PublicKey, privateKey1: ConstPtr, useAdx: CInt) {
+internal actual fun x25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(publicKeyOut: PublicKey, privateKey1: PrivateKey, useAdx: CInt) {
     val publicKeyOutLayout = PrimitiveArrayLayouts.uByteArray(publicKeyOut.size)
     val publicKeyOutSize = maxOf(1L, publicKeyOutLayout.sizeBytes)
     val publicKeyOutAlign = maxOf(1L, publicKeyOutLayout.alignBytes)
     var publicKeyOutAddr = 0L
+    val privateKey1Value = privateKey1.value
+    val privateKey1Layout = PrimitiveArrayLayouts.uByteArray(privateKey1Value.size)
+    val privateKey1Size = maxOf(1L, privateKey1Layout.sizeBytes)
+    val privateKey1Align = maxOf(1L, privateKey1Layout.alignBytes)
+    var privateKey1Addr = 0L
     try {
         publicKeyOutAddr = kmAlloc(publicKeyOutSize, publicKeyOutAlign)
         publicKeyOutLayout.writeNative(publicKeyOutAddr, publicKeyOut)
-        wasmRingEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(ecCurve25519X25519NapiAddon, publicKeyOutAddr.toString(), privateKey1.rawAddress.toString(), useAdx)
+        privateKey1Addr = kmAlloc(privateKey1Size, privateKey1Align)
+        privateKey1Layout.writeNative(privateKey1Addr, privateKey1Value)
+        wasmRingEcCurve25519X25519X25519PublicFromPrivateExternX25519PublicFromPrivateGenericMasked(ecCurve25519X25519NapiAddon, publicKeyOutAddr.toString(), privateKey1Addr.toString(), useAdx.toInt())
         val publicKeyOutAfter = publicKeyOutLayout.readNative(publicKeyOutAddr)
         publicKeyOutAfter.copyInto(publicKeyOut)
     } finally {
+        if (privateKey1Addr != 0L) kmDealloc(privateKey1Addr, privateKey1Size, privateKey1Align)
         if (publicKeyOutAddr != 0L) kmDealloc(publicKeyOutAddr, publicKeyOutSize, publicKeyOutAlign)
     }
 }
 
-internal actual fun scalarMultExternX25519ScalarMultGenericMasked(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) {
-    val out2Layout = PrimitiveArrayLayouts.uByteArray(out2.size)
-    val out2Size = maxOf(1L, out2Layout.sizeBytes)
-    val out2Align = maxOf(1L, out2Layout.alignBytes)
-    var out2Addr = 0L
-    val scalar1Value = scalar1.value
-    val scalar1Layout = PrimitiveArrayLayouts.uByteArray(scalar1Value.size)
-    val scalar1Size = maxOf(1L, scalar1Layout.sizeBytes)
-    val scalar1Align = maxOf(1L, scalar1Layout.alignBytes)
-    var scalar1Addr = 0L
-    val point1Layout = PrimitiveArrayLayouts.uByteArray(point1.size)
-    val point1Size = maxOf(1L, point1Layout.sizeBytes)
-    val point1Align = maxOf(1L, point1Layout.alignBytes)
-    var point1Addr = 0L
+public actual fun x25519ScalarMultGenericMasked(out: EncodedPoint, scalar: MaskedScalar, point: EncodedPoint) {
+    val outLayout = PrimitiveArrayLayouts.uByteArray(out.size)
+    val outSize = maxOf(1L, outLayout.sizeBytes)
+    val outAlign = maxOf(1L, outLayout.alignBytes)
+    var outAddr = 0L
+    val scalarValue = scalar.value
+    val scalarLayout = PrimitiveArrayLayouts.uByteArray(scalarValue.size)
+    val scalarSize = maxOf(1L, scalarLayout.sizeBytes)
+    val scalarAlign = maxOf(1L, scalarLayout.alignBytes)
+    var scalarAddr = 0L
+    val pointLayout = PrimitiveArrayLayouts.uByteArray(point.size)
+    val pointSize = maxOf(1L, pointLayout.sizeBytes)
+    val pointAlign = maxOf(1L, pointLayout.alignBytes)
+    var pointAddr = 0L
     try {
-        out2Addr = kmAlloc(out2Size, out2Align)
-        out2Layout.writeNative(out2Addr, out2)
-        scalar1Addr = kmAlloc(scalar1Size, scalar1Align)
-        scalar1Layout.writeNative(scalar1Addr, scalar1Value)
-        point1Addr = kmAlloc(point1Size, point1Align)
-        point1Layout.writeNative(point1Addr, point1)
-        wasmRingEcCurve25519X25519ScalarMultExternX25519ScalarMultGenericMasked(ecCurve25519X25519NapiAddon, out2Addr.toString(), scalar1Addr.toString(), point1Addr.toString())
-        val out2After = out2Layout.readNative(out2Addr)
-        out2After.copyInto(out2)
+        outAddr = kmAlloc(outSize, outAlign)
+        outLayout.writeNative(outAddr, out)
+        scalarAddr = kmAlloc(scalarSize, scalarAlign)
+        scalarLayout.writeNative(scalarAddr, scalarValue)
+        pointAddr = kmAlloc(pointSize, pointAlign)
+        pointLayout.writeNative(pointAddr, point)
+        wasmRingEcCurve25519X25519X25519ScalarMultGenericMasked(ecCurve25519X25519NapiAddon, outAddr.toString(), scalarAddr.toString(), pointAddr.toString())
+        val outAfter = outLayout.readNative(outAddr)
+        outAfter.copyInto(out)
     } finally {
-        if (point1Addr != 0L) kmDealloc(point1Addr, point1Size, point1Align)
-        if (scalar1Addr != 0L) kmDealloc(scalar1Addr, scalar1Size, scalar1Align)
-        if (out2Addr != 0L) kmDealloc(out2Addr, out2Size, out2Align)
-    }
-}
-
-internal actual fun scalarMultExternX25519ScalarMultAdx(out2: EncodedPoint, scalar1: MaskedScalar, point1: EncodedPoint) {
-    val out2Layout = PrimitiveArrayLayouts.uByteArray(out2.size)
-    val out2Size = maxOf(1L, out2Layout.sizeBytes)
-    val out2Align = maxOf(1L, out2Layout.alignBytes)
-    var out2Addr = 0L
-    val scalar1Value = scalar1.value
-    val scalar1Layout = PrimitiveArrayLayouts.uByteArray(scalar1Value.size)
-    val scalar1Size = maxOf(1L, scalar1Layout.sizeBytes)
-    val scalar1Align = maxOf(1L, scalar1Layout.alignBytes)
-    var scalar1Addr = 0L
-    val point1Layout = PrimitiveArrayLayouts.uByteArray(point1.size)
-    val point1Size = maxOf(1L, point1Layout.sizeBytes)
-    val point1Align = maxOf(1L, point1Layout.alignBytes)
-    var point1Addr = 0L
-    try {
-        out2Addr = kmAlloc(out2Size, out2Align)
-        out2Layout.writeNative(out2Addr, out2)
-        scalar1Addr = kmAlloc(scalar1Size, scalar1Align)
-        scalar1Layout.writeNative(scalar1Addr, scalar1Value)
-        point1Addr = kmAlloc(point1Size, point1Align)
-        point1Layout.writeNative(point1Addr, point1)
-        wasmRingEcCurve25519X25519ScalarMultExternX25519ScalarMultAdx(ecCurve25519X25519NapiAddon, out2Addr.toString(), scalar1Addr.toString(), point1Addr.toString())
-        val out2After = out2Layout.readNative(out2Addr)
-        out2After.copyInto(out2)
-    } finally {
-        if (point1Addr != 0L) kmDealloc(point1Addr, point1Size, point1Align)
-        if (scalar1Addr != 0L) kmDealloc(scalar1Addr, scalar1Size, scalar1Align)
-        if (out2Addr != 0L) kmDealloc(out2Addr, out2Size, out2Align)
+        if (pointAddr != 0L) kmDealloc(pointAddr, pointSize, pointAlign)
+        if (scalarAddr != 0L) kmDealloc(scalarAddr, scalarSize, scalarAlign)
+        if (outAddr != 0L) kmDealloc(outAddr, outSize, outAlign)
     }
 }

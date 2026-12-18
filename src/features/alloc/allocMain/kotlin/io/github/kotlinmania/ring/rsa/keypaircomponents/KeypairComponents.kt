@@ -39,7 +39,7 @@ public open class KeyPairComponents<Public, Private>(
      */
     public var qInv: Private,
 ) {
-    public open fun clone(): KeyPairComponents<Public, Private> = KeyPairComponents(publicKey, d, p, q, dP, dQ, qInv)
+    public open fun clone(): KeyPairComponents<Public, Private> = KeyPairComponents(publicKey.clone(), d, p, q, dP, dQ, qInv)
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         // Non-public components are intentionally skipped

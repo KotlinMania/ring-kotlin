@@ -1,4 +1,6 @@
 // port-lint: source aead/unbound_key.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.ring.aead.unboundkey
 
 import io.github.kotlinmania.ring.aead.MAX_KEY_LEN
@@ -9,8 +11,8 @@ import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.hkdf.Okm
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Authenticated Encryption with Associated Data (AEAD).
 //
@@ -57,8 +59,8 @@ public open class UnboundKey(
         }
 
         public fun from(okm: Okm<Algorithm>): UnboundKey {
-            val keyBytes = MutableList(MAX_KEY_LEN) { 0 }
-            val keyBytes1 = keyBytes.subList(0, okm.len().keyLen())
+            val keyBytes = UByteArray(MAX_KEY_LEN.toIndex()) { 0u.toUByte() }
+            val keyBytes1 = keyBytes.chunksExactMut((keyBytes.size + 1).toUsize()).intoRemainder().subList(0, okm.len().keyLen().toIndex())
             val algorithm = okm.len()
             okm.fill(keyBytes1).unwrap()
             return UnboundKey(inner = LessSafeKey.new(algorithm, keyBytes1, features()).unwrap())

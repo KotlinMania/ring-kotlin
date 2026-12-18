@@ -1,36 +1,39 @@
 // port-lint: tests tests/bits_tests.rs
 package io.github.kotlinmania.ring.tests.bitstests
 
-import io.github.kotlinmania.ring.bits.BitLength
 import io.github.kotlinmania.ring.bits.asUsizeBytesRoundedUp
+import io.github.kotlinmania.ring.bits.fromByteLenBitLengthULong
+import io.github.kotlinmania.ring.bits.fromByteLenBitLengthUsize
 import io.github.kotlinmania.ring.polyfill.u64FromUsize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public class BitsTestsTests {
     @kotlin.test.Test
     public fun testFromByteLenOverflow() {
-        val USIZE_MAX_VALID_BYTES: Int = (UInt.MAX_VALUE / 8u).toInt()
+        val USIZE_MAX_VALID_BYTES: Usize = Usize.MAX_VALUE / 8u
         val U64_MAX_VALID_BYTES: ULong = ULong.MAX_VALUE / 8uL
-        // Maximum valid input for BitLength<Int>.
+        // Maximum valid input for BitLength<Usize>.
         run {
-            val matchVal = BitLength.fromByteLen(USIZE_MAX_VALID_BYTES)
+            val matchVal = fromByteLenBitLengthUsize(USIZE_MAX_VALID_BYTES)
             when (matchVal) {
                 is Result.Ok<*, *> -> {
                     val bits = matchVal.okValue()
                     check(bits.asUsizeBytesRoundedUp() == USIZE_MAX_VALID_BYTES)
-                    check(bits.asBits() == Int.MAX_VALUE and 0x7.inv())
+                    check(bits.asBits() == Usize.MAX_VALUE and (0x7u.toUsize()).inv())
                 }
                 is Result.Err<*, *> -> {
                     error("unreachable")
                 }
             }
         }
-        // Minimum invalid Int input for BitLength<Int>.
-        check(BitLength.fromByteLen(USIZE_MAX_VALID_BYTES + 1).isErr())
-        // Minimum invalid Int input for BitLength<u64> on 64-bit targets.
+        // Minimum invalid Usize input for BitLength<Usize>.
+        check(fromByteLenBitLengthUsize(USIZE_MAX_VALID_BYTES + 1u).isErr())
+        // Minimum invalid Usize input for BitLength<u64> on 64-bit targets.
         run {
-            val r = BitLength.fromByteLen(USIZE_MAX_VALID_BYTES + 1)
-            if (true) {
+            val r = fromByteLenBitLengthULong(USIZE_MAX_VALID_BYTES + 1u)
+            if (Usize.BITS == 64u) {
                 check(r.isErr())
             } else {
                 when (r) {
@@ -46,7 +49,7 @@ public class BitsTestsTests {
         }
         // Maximum valid u64 input for BitLength<u64>.
         run {
-            val matchVal1 = BitLength.fromByteLen(U64_MAX_VALID_BYTES)
+            val matchVal1 = fromByteLenBitLengthULong(U64_MAX_VALID_BYTES)
             when (matchVal1) {
                 is Result.Ok<*, *> -> {
                     val bits2 = matchVal1.okValue()
@@ -57,7 +60,7 @@ public class BitsTestsTests {
                 }
             }
         }
-        // Minimum invalid Int input for BitLength<u64> on 64-bit targets.
-        check(BitLength.fromByteLen(U64_MAX_VALID_BYTES + 1uL).isErr())
+        // Minimum invalid Usize input for BitLength<u64> on 64-bit targets.
+        check(fromByteLenBitLengthULong(U64_MAX_VALID_BYTES + 1uL).isErr())
     }
 }

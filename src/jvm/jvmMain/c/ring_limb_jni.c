@@ -56,11 +56,12 @@ struct JNINativeInterface_ {
 #endif
 
 /* Defined by the crate's own C or assembly, which this port compiles and links. */
-extern uint64_t ring_core_0_17_14__LIMBS_less_than(void*, void*, uint64_t);
+extern uint64_t ring_core_0_17_14__LIMBS_less_than(void*, void*, size_t);
 extern uint64_t ring_core_0_17_14__LIMB_is_zero(uint64_t);
-extern void ring_core_0_17_14__LIMBS_reduce_once(void*, void*, uint64_t);
-extern void ring_core_0_17_14__LIMBS_add_mod(void*, void*, void*, void*, uint64_t);
-extern void ring_core_0_17_14__LIMBS_shl_mod(void*, void*, void*, uint64_t);
+extern void ring_core_0_17_14__LIMBS_reduce_once(void*, void*, size_t);
+extern void ring_core_0_17_14__LIMBS_add_mod(void*, void*, void*, void*, size_t);
+extern void ring_core_0_17_14__LIMBS_shl_mod(void*, void*, void*, size_t);
+extern uint64_t ring_core_0_17_14__LIMB_shr(uint64_t, size_t);
 
 JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_ring_limb_LimbJniBridge_ringLimbLimbsLessThanLimbsExternLimbsLessThan(JNIEnv* km_env, jclass km_clazz, jlong a, jlong b, jlong numLimbs) {
     (void)km_env;
@@ -92,5 +93,12 @@ JNIEXPORT void JNICALL Java_io_github_kotlinmania_ring_limb_LimbJniBridge_ringLi
     (void)km_env;
     (void)km_clazz;
     ring_core_0_17_14__LIMBS_shl_mod((void*)(uintptr_t)r, (void*)(uintptr_t)a, (void*)(uintptr_t)m, (uint64_t)numLimbs);
+}
+
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_ring_limb_LimbJniBridge_ringLimbLimbShr(JNIEnv* km_env, jclass km_clazz, jlong a, jlong shift) {
+    (void)km_env;
+    (void)km_clazz;
+    uint64_t km_res = ring_core_0_17_14__LIMB_shr((uint64_t)a, (uint64_t)shift);
+    return (jlong)km_res;
 }
 

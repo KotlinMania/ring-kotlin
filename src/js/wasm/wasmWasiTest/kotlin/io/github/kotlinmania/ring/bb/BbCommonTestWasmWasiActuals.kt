@@ -3,17 +3,33 @@
 package io.github.kotlinmania.ring.bb
 
 import io.github.kotlinmania.ring.bb.boolmask.BoolMask
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAllocZeroed
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain")
-private external fun wasiRingBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(): Int
+private external fun wasiRingBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(p0: Int)
 
-internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result =
-    Result(wasiRingBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain())
+internal actual fun testConstantTimeExternBsslConstantTimeTestMain(): io.github.kotlinmania.ring.bssl.Result {
+    val kmRetLayout =
+        io.github.kotlinmania.ring.bssl.Result
+            .typeLayout()
+    val kmRetSize = maxOf(1L, kmRetLayout.sizeBytes)
+    val kmRetAlign = maxOf(1L, kmRetLayout.alignBytes)
+    var kmRetAddr = 0L
+    try {
+        kmRetAddr = kmAllocZeroed(kmRetSize, kmRetAlign)
+        withFunctionsCalledByC { wasiRingBbCommonTestTestConstantTimeExternBsslConstantTimeTestMain(kmRetAddr.toInt()) }
+        return io.github.kotlinmania.ring.bssl
+            .Result(kmRetLayout.readNative(kmRetAddr).value)
+    } finally {
+        if (kmRetAddr != 0L) kmDealloc(kmRetAddr, kmRetSize, kmRetAlign)
+    }
+}
 
 @kotlin.wasm.WasmImport("ring", "ringBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy")
 private external fun wasiRingBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(p0: Int, p1: Int, p2: Long)
@@ -32,7 +48,7 @@ internal actual fun constantTimeConditionalMemcpyExternBsslConstantTimeTestCondi
         dstLayout.writeNative(dstAddr, dst)
         srcAddr = kmAlloc(srcSize, srcAlign)
         srcLayout.writeNative(srcAddr, src)
-        wasiRingBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dstAddr.toInt(), srcAddr.toInt(), b.value.toLong())
+        withFunctionsCalledByC { wasiRingBbCommonTestConstantTimeConditionalMemcpyExternBsslConstantTimeTestConditionalMemcpy(dstAddr.toInt(), srcAddr.toInt(), b.value.toLong()) }
         val dstAfter = dstLayout.readNative(dstAddr)
         dstAfter.copyInto(dst)
     } finally {
@@ -58,7 +74,7 @@ internal actual fun constantTimeConditionalMemxorExternBsslConstantTimeTestCondi
         dstLayout.writeNative(dstAddr, dst)
         srcAddr = kmAlloc(srcSize, srcAlign)
         srcLayout.writeNative(srcAddr, src)
-        wasiRingBbCommonTestConstantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dstAddr.toInt(), srcAddr.toInt(), b.value.toLong())
+        withFunctionsCalledByC { wasiRingBbCommonTestConstantTimeConditionalMemxorExternBsslConstantTimeTestConditionalMemxor(dstAddr.toInt(), srcAddr.toInt(), b.value.toLong()) }
         val dstAfter = dstLayout.readNative(dstAddr)
         dstAfter.copyInto(dst)
     } finally {

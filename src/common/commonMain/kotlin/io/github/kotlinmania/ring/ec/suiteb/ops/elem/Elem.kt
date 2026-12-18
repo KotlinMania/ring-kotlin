@@ -6,8 +6,8 @@ package io.github.kotlinmania.ring.ec.suiteb.ops.elem
 import io.github.kotlinmania.ring.arithmetic.constant.limbsFromHex
 import io.github.kotlinmania.ring.arithmetic.montgomery.Encoding
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
-import io.github.kotlinmania.ring.bb.leaky.LeakyWord
-import io.github.kotlinmania.rustlang.core.array.fromFn
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -15,10 +15,13 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.asMutPtr
-import io.github.kotlinmania.rustlang.core.mem.asPtr
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.ring.ec.suiteb.ops.p256.NUM_LIMBS as P256_NUM_LIMBS
 import io.github.kotlinmania.ring.ec.suiteb.ops.p384.NUM_LIMBS as P384_NUM_LIMBS
 
@@ -56,14 +59,18 @@ public sealed class NumLimbs {
 
     public fun toULong(): ULong = kmDiscriminant().toULong()
 
-    public open fun into(): Int =
+    public fun toIsize(): Isize = kmDiscriminant().toIsize()
+
+    public fun toUsize(): Usize = kmDiscriminant().toUsize()
+
+    public open fun into(): Usize =
         when (this) {
             NumLimbs.P256 -> P256_NUM_LIMBS
             NumLimbs.P384 -> P384_NUM_LIMBS
         }
 
     public companion object {
-        public val MAX: Int = NumLimbs.P384.into()
+        public val MAX: Usize by lazy { NumLimbs.P384.into() }
     }
 }
 
@@ -87,7 +94,7 @@ public open class Elem<M, E : Encoding> internal constructor(
     public var encoding: PhantomData<E> = encodingCtorArg
         internal set
 
-    public open fun clone(): Elem<M, E> = Elem(limbs, m, encoding)
+    public open fun clone(): Elem<M, E> = Elem(limbs.copyOf(), m, encoding)
 
     public companion object {
         public fun <M, E : Encoding> typeLayout(): StructTypeLayout<Elem<M, E>> {
@@ -106,13 +113,13 @@ public open class Elem<M, E : Encoding> internal constructor(
                 structLayout,
                 { addr ->
                     Elem(
-                        (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).readNative(addr),
+                        (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX.toIndex())).readNative(addr),
                         (PhantomData.typeLayout<M>()).readNative(addr + structLayout.offsetOf("m")),
                         (PhantomData.typeLayout<E>()).readNative(addr + structLayout.offsetOf("encoding")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).writeNative(addr, value.limbs)
+                    (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX.toIndex())).writeNative(addr, value.limbs)
                     (PhantomData.typeLayout<M>()).writeNative(addr + structLayout.offsetOf("m"), value.m)
                     (PhantomData.typeLayout<E>()).writeNative(addr + structLayout.offsetOf("encoding"), value.encoding)
                 },
@@ -130,12 +137,21 @@ public open class Elem<M, E : Encoding> internal constructor(
                 encodingCtorArg = encoding,
             )
 
-        public fun <M, E : Encoding> from(value: PublicElem<M, E>): Elem<M, E> = Elem<M, E>(limbs = fromFn({ i -> LeakyWord.from(value.limbs[i]) }), m = value.m, encoding = value.encoding)
+        public fun <M, E : Encoding> from(value: PublicElem<M, E>): Elem<M, E> =
+            Elem<M, E>(
+                limbs =
+                    ULongArray(NumLimbs.MAX.toIndex()) { at ->
+                        val i = at.toUsize()
+                        value.limbs[i]
+                    },
+                m = value.m,
+                encoding = value.encoding,
+            )
 
         // There's no need to convert `value` to the Montgomery domain since
         // 0 * R**2 (mod m) == 0, so neither the modulus nor the encoding are needed
         // as inputs for constructing a zero-valued element.
-        public fun <M, E : Encoding> zero(): Elem<M, E> = Elem<M, E>(limbs = ULongArray(NumLimbs.MAX) { 0uL }, m = PhantomData(), encoding = PhantomData())
+        public fun <M, E : Encoding> zero(): Elem<M, E> = Elem<M, E>(limbs = ULongArray(NumLimbs.MAX.toIndex()) { 0uL }, m = PhantomData(), encoding = PhantomData())
     }
 }
 
@@ -164,13 +180,13 @@ public open class PublicElem<M, E : Encoding> internal constructor(
                 structLayout,
                 { addr ->
                     PublicElem(
-                        (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).readNative(addr),
+                        (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX.toIndex())).readNative(addr),
                         (PhantomData.typeLayout<M>()).readNative(addr + structLayout.offsetOf("m")),
                         (PhantomData.typeLayout<E>()).readNative(addr + structLayout.offsetOf("encoding")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX)).writeNative(addr, value.limbs)
+                    (PrimitiveArrayLayouts.uLongArray(NumLimbs.MAX.toIndex())).writeNative(addr, value.limbs)
                     (PhantomData.typeLayout<M>()).writeNative(addr + structLayout.offsetOf("m"), value.m)
                     (PhantomData.typeLayout<E>()).writeNative(addr + structLayout.offsetOf("encoding"), value.encoding)
                 },
@@ -188,7 +204,7 @@ public open class PublicElem<M, E : Encoding> internal constructor(
                 encodingCtorArg = encoding,
             )
 
-        public fun <M, E : Encoding> fromHex(hex: String): PublicElem<M, E> = PublicElem<M, E>(limbs = limbsFromHex(hex), m = PhantomData(), encoding = PhantomData())
+        public fun <M, E : Encoding> fromHex(hex: String): PublicElem<M, E> = PublicElem<M, E>(limbs = limbsFromHex(hex, NumLimbs.MAX), m = PhantomData(), encoding = PhantomData())
     }
 }
 
@@ -202,29 +218,72 @@ public fun <Output, M, EA : Encoding, EB : Encoding> mulMont(f: FnCallback, a: E
 
 // let r = f(a, b); return r;
 public fun <M, EA : Encoding, EB : Encoding, ER : Encoding> binaryOp(f: FnCallback, a: Elem<M, EA>, b: Elem<M, EB>): Elem<M, ER> {
-    val r = Elem.zero()
-    f(r.limbs.asMutPtr(), a.limbs.asPtr(), b.limbs.asPtr())
+    val r = Elem.zero<M, ER>()
+    withStackFrame { callFrame ->
+        val subSlice0 = callFrame.allocMutPtr(r.limbs)
+        val subSlice1 = callFrame.allocPtr(a.limbs)
+        val subSlice2 = callFrame.allocPtr(b.limbs)
+        try {
+            f(subSlice0, subSlice1, subSlice2)
+        } finally {
+            for (subIdx0 in r.limbs.indices) r.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+        }
+    }
     return r
 }
 
 // a := f(a, b);
 public fun <M, EA : Encoding, EB : Encoding> binaryOpAssign(f: FnCallback, a: Elem<M, EA>, b: Elem<M, EB>) {
-    f(a.limbs.asMutPtr(), a.limbs.asPtr(), b.limbs.asPtr())
+    withStackFrame { callFrame ->
+        val subSlice0 = callFrame.allocMutPtr(a.limbs)
+        val subSlice1 = callFrame.allocPtr(a.limbs)
+        val subSlice2 = callFrame.allocPtr(b.limbs)
+        try {
+            f(subSlice0, subSlice1, subSlice2)
+        } finally {
+            for (subIdx0 in a.limbs.indices) a.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+        }
+    }
 }
 
 // let r = f(a); return r;
 public fun <M, E : Encoding> unaryOp(f: FnCallback1, a: Elem<M, E>): Elem<M, E> {
     val r = Elem.zero<M, E>()
-    f(r.limbs.asMutPtr(), a.limbs.asPtr())
+    withStackFrame { callFrame ->
+        val subSlice0 = callFrame.allocMutPtr(r.limbs)
+        val subSlice1 = callFrame.allocPtr(a.limbs)
+        try {
+            f(subSlice0, subSlice1)
+        } finally {
+            for (subIdx0 in r.limbs.indices) r.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+        }
+    }
     return r
 }
 
 // a := f(a);
 public fun <M, E : Encoding> unaryOpAssign(f: FnCallback1, a: Elem<M, E>) {
-    f(a.limbs.asMutPtr(), a.limbs.asPtr())
+    withStackFrame { callFrame ->
+        val subSlice0 = callFrame.allocMutPtr(a.limbs)
+        val subSlice1 = callFrame.allocPtr(a.limbs)
+        try {
+            f(subSlice0, subSlice1)
+        } finally {
+            for (subIdx0 in a.limbs.indices) a.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+        }
+    }
 }
 
 // a := f(a, a);
 public fun <M, E : Encoding> unaryOpFromBinaryOpAssign(f: FnCallback, a: Elem<M, E>) {
-    f(a.limbs.asMutPtr(), a.limbs.asPtr(), a.limbs.asPtr())
+    withStackFrame { callFrame ->
+        val subSlice0 = callFrame.allocMutPtr(a.limbs)
+        val subSlice1 = callFrame.allocPtr(a.limbs)
+        val subSlice2 = callFrame.allocPtr(a.limbs)
+        try {
+            f(subSlice0, subSlice1, subSlice2)
+        } finally {
+            for (subIdx0 in a.limbs.indices) a.limbs[subIdx0] = PrimitiveLayouts.U64.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U64.strideBytes)
+        }
+    }
 }

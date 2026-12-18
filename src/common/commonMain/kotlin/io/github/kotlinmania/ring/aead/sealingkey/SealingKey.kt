@@ -50,7 +50,7 @@ public open class SealingKey<N : NonceSequence>(
      * key.sealInPlaceSeparateTag(aad, inOut.asMut()).map({ tag -> inOut.extend(tag.asRef()) })
      * ```
      */
-    public open fun <InOut> sealInPlaceAppendTag(aad: Aad<List<UByte>>, inOut: InOut): Result<Unit, Unspecified> where InOut : AsMut<List<UByte>>, InOut : Extend<UByte> {
+    public open fun <InOut> sealInPlaceAppendTag(aad: Aad<List<UByte>>, inOut: InOut): Result<Unit, Unspecified> where InOut : AsMut<MutableList<UByte>>, InOut : Extend<UByte> {
         return this.key.sealInPlaceAppendTag(
             when (val tryResult = this.nonceSequence.advance()) {
                 is Result.Ok<*, *> -> tryResult.okValue()

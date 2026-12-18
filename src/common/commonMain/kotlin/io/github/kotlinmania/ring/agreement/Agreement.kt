@@ -14,9 +14,11 @@ import io.github.kotlinmania.ring.rand.SecureRandom
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
+import io.github.kotlinmania.ring.agreement.fmt as fmtOfInstance
 
 // Key Agreement: ECDH, including X25519.
 //
@@ -144,7 +146,7 @@ public open class PublicKey(
     internal var algorithm: Algorithm,
     public var bytes: io.github.kotlinmania.ring.ec.keys.PublicKey,
 ) : AsRef<List<UByte>> {
-    public open fun clone(): PublicKey = PublicKey(algorithm, bytes)
+    public open fun clone(): PublicKey = PublicKey(algorithm, bytes.clone())
 
     public override fun asRef(): List<UByte> = this.bytes.asRef()
 
@@ -176,6 +178,9 @@ public open class UnparsedPublicKey<B>(
 ) {
     public open fun clone(): UnparsedPublicKey<B> = UnparsedPublicKey(algorithm, bytes)
 
+    @Suppress("UNCHECKED_CAST")
+    override fun toString(): String = StringBuilder().also { (this as UnparsedPublicKey<List<UByte>>).fmtOfInstance(it) }.toString()
+
     /**
      * The algorithm for the public key.
      */
@@ -196,11 +201,11 @@ public open class UnparsedPublicKey<B>(
 
 public fun UnparsedPublicKey<List<UByte>>.asRef(): List<UByte> = this.bytes
 
-public fun <B> UnparsedPublicKey<B>.fmt(f: StringBuilder): Result<Unit, Error> where B : AsRef<List<UByte>> =
+public fun UnparsedPublicKey<List<UByte>>.fmt(f: StringBuilder): Result<Unit, Error> =
     run {
         DebugStruct(f, "UnparsedPublicKey")
             .field("algorithm", this.algorithm)
-            .field("bytes", HexStr(this.bytes.asRef()))
+            .field("bytes", HexStr(this.bytes))
             .finish()
         Result.Ok<Unit, Error>(Unit)
     }
@@ -226,10 +231,10 @@ public fun <B> UnparsedPublicKey<B>.fmt(f: StringBuilder): Result<Unit, Error> w
  */
 public fun <R> agreeEphemeral(myPrivateKey: EphemeralPrivateKey, peerPublicKey: UnparsedPublicKey<List<UByte>>, kdf: (List<UByte>) -> R): Result<R, Unspecified> {
     val peerPublicKey1 = UnparsedPublicKey(algorithm = peerPublicKey.algorithm, bytes = peerPublicKey.bytes)
-    return agreeEphemeral(myPrivateKey, peerPublicKey1, kdf, features())
+    return agreeEphemeralInner(myPrivateKey, peerPublicKey1, kdf, features())
 }
 
-internal fun <R> agreeEphemeral(myPrivateKey: EphemeralPrivateKey, peerPublicKey: UnparsedPublicKey<List<UByte>>, kdf: (List<UByte>) -> R, cpu: Features): Result<R, Unspecified> {
+internal fun <R> agreeEphemeralInner(myPrivateKey: EphemeralPrivateKey, peerPublicKey: UnparsedPublicKey<List<UByte>>, kdf: (List<UByte>) -> R, cpu: Features): Result<R, Unspecified> {
     // NSA Guide Prerequisite 1.
     //
     // The domain parameters are hard-coded. This check verifies that the
@@ -246,8 +251,8 @@ internal fun <R> agreeEphemeral(myPrivateKey: EphemeralPrivateKey, peerPublicKey
     // during the key-agreement scheme," is delegated to the caller.
     // NSA Guide Step 1 is handled by `EphemeralPrivateKey.generate()` and
     // `EphemeralPrivateKey.computePublicKey()`.
-    val sharedKey = UByteArray((ELEM_MAX_BYTES).toInt()) { 0u.toUByte() }
-    val sharedKey1 = ((sharedKey).sliceArray(0 until alg.curve.elemScalarSeedLen))
+    val sharedKey = UByteArray(ELEM_MAX_BYTES.toIndex()) { 0u.toUByte() }
+    val sharedKey1 = sharedKey.chunksExactMut((sharedKey.size + 1).toUsize()).intoRemainder().subList(0, alg.curve.elemScalarSeedLen.toIndex())
     // NSA Guide Steps 2, 3, and 4.
     //
     // We have a pretty liberal interpretation of the NIST's spec's "Destroy"
@@ -260,5 +265,5 @@ internal fun <R> agreeEphemeral(myPrivateKey: EphemeralPrivateKey, peerPublicKey
     //
     // Again, we have a pretty liberal interpretation of the NIST's spec's
     // "Destroy" that doesn't meet the NSA requirement to "zeroize."
-    return Result.Ok<R, Unspecified>(kdf(sharedKey1.asList()))
+    return Result.Ok<R, Unspecified>(kdf(sharedKey1))
 }

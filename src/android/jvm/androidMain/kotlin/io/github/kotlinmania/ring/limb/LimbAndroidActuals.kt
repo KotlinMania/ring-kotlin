@@ -3,8 +3,10 @@
 package io.github.kotlinmania.ring.limb
 
 import io.github.kotlinmania.ring.c.NonZeroSizeT
+import io.github.kotlinmania.ring.c.SizeT
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.slice.get
 
 private object LimbJniBridge {
     init {
@@ -25,6 +27,9 @@ private object LimbJniBridge {
 
     @JvmStatic
     external fun ringLimbLimbsDoubleModExternLimbsShlMod(r1: Long, a: Long, m1: Long, numLimbs: Long)
+
+    @JvmStatic
+    external fun ringLimbLimbShr(a: Long, shift: Long): Long
 }
 
 internal actual fun limbsLessThanLimbsExternLimbsLessThan(a1: ConstPtr, b1: ConstPtr, numLimbs: NonZeroSizeT): LimbMask =
@@ -44,3 +49,6 @@ internal actual fun limbsAddAssignModExternLimbsAddMod(r: MutPtr, a1: ConstPtr, 
 internal actual fun limbsDoubleModExternLimbsShlMod(r1: MutPtr, a: ConstPtr, m1: ConstPtr, numLimbs: NonZeroSizeT) {
     LimbJniBridge.ringLimbLimbsDoubleModExternLimbsShlMod(r1.rawAddress, a.rawAddress, m1.rawAddress, numLimbs.get().toLong())
 }
+
+public actual fun limbShr(a: Limb, shift: SizeT): Limb =
+    LimbJniBridge.ringLimbLimbShr(a.toLong(), shift.toLong()).toULong()

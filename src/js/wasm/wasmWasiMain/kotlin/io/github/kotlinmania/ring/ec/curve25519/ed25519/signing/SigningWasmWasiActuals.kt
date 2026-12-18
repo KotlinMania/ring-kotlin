@@ -3,11 +3,12 @@
 package io.github.kotlinmania.ring.ec.curve25519.ed25519.signing
 
 import io.github.kotlinmania.ring.ec.curve25519.scalar.Scalar
+import io.github.kotlinmania.ring.withFunctionsCalledByC
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 
-// The host provides the C wrapper as import module ring, over this module's linear memory.
+// The C wrapper is import module ring, over this module's linear memory.
 @kotlin.wasm.WasmImport("ring", "ringEcCurve25519Ed25519SigningSignExternX25519ScMuladd")
 private external fun wasiRingEcCurve25519Ed25519SigningSignExternX25519ScMuladd(p0: Int, p1: Int, p2: Int, p3: Int)
 
@@ -40,7 +41,7 @@ internal actual fun signExternX25519ScMuladd(s: UByteArray, a: Scalar, b: Scalar
         bLayout.writeNative(bAddr, bValue)
         cAddr = kmAlloc(cSize, cAlign)
         cLayout.writeNative(cAddr, cValue)
-        wasiRingEcCurve25519Ed25519SigningSignExternX25519ScMuladd(sAddr.toInt(), aAddr.toInt(), bAddr.toInt(), cAddr.toInt())
+        withFunctionsCalledByC { wasiRingEcCurve25519Ed25519SigningSignExternX25519ScMuladd(sAddr.toInt(), aAddr.toInt(), bAddr.toInt(), cAddr.toInt()) }
         val sAfter = sLayout.readNative(sAddr)
         sAfter.copyInto(s)
     } finally {

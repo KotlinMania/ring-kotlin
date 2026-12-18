@@ -3,16 +3,16 @@
 
 package io.github.kotlinmania.ring.pkcs8
 
-import io.github.kotlinmania.ring.aead.Tag
 import io.github.kotlinmania.ring.ec.PKCS8_DOCUMENT_MAX_LEN
 import io.github.kotlinmania.ring.error.keyrejected.KeyRejected
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.ring.io.der.bitStringTaggedWithNoUnusedBits
 import io.github.kotlinmania.ring.io.der.bitStringWithNoUnusedBits
 import io.github.kotlinmania.ring.io.der.expectTagAndGetValue
-import io.github.kotlinmania.ring.io.der.fromUByte
+import io.github.kotlinmania.ring.io.der.from
 import io.github.kotlinmania.ring.io.der.nested
 import io.github.kotlinmania.ring.io.der.smallNonnegativeInteger
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
@@ -22,6 +22,7 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.slice.splitAt
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 import io.github.kotlinmania.untrusted.reader.Reader
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
@@ -79,33 +80,33 @@ public sealed class Version {
  */
 public open class Template internal constructor(
     public var bytes: List<UByte>,
-    algIdRangeCtorArg: Range<Int>,
+    algIdRangeCtorArg: Range<Usize>,
     // `bytes[algIdRange][curveIdIndex ..]` contains the OID identifying the,
     // curve, including the tag and length.
-    public var curveIdIndex: Int,
+    public var curveIdIndex: Usize,
     // `bytes` will be split into two parts at `privateKeyIndex`, where the
     // first part is written before the private key and the second part is
     // written after the private key. The public key is written after the second
     // part.
-    public var privateKeyIndex: Int,
+    public var privateKeyIndex: Usize,
 ) {
     // The range within `bytes` that holds the value (not including the tag and
     // length) for use in the PKCS#8 document's privateKeyAlgorithm field.
-    public var algIdRange: Range<Int> = algIdRangeCtorArg
+    public var algIdRange: Range<Usize> = algIdRangeCtorArg
         internal set
 
     public open fun algIdValue(): Input = Input.from(this.algIdValue1())
 
-    public open fun algIdValue1(): List<UByte> = ((this.bytes).subList(this.algIdRange.start, this.algIdRange.end))
+    public open fun algIdValue1(): List<UByte> = ((this.bytes).subList(this.algIdRange.start.toIndex(), this.algIdRange.end.toIndex()))
 
-    public open fun curveOid(): Input = Input.from(((this.algIdValue1()).subList(this.curveIdIndex, (this.algIdValue1()).size)))
+    public open fun curveOid(): Input = Input.from(((this.algIdValue1()).subList(this.curveIdIndex.toIndex(), (this.algIdValue1()).size)))
 
     public companion object {
         public operator fun invoke(
             bytes: List<UByte>,
-            algIdRange: Range<Int>,
-            curveIdIndex: Int,
-            privateKeyIndex: Int,
+            algIdRange: Range<Usize>,
+            curveIdIndex: Usize,
+            privateKeyIndex: Usize,
         ): Template =
             Template(
                 bytes = bytes,
@@ -140,10 +141,12 @@ public fun unwrapKey(template: Template, version: Version, input: Input): RustRe
  */
 public fun unwrapKey(algId: Input, version: Version, input: Input): RustResult<Pair<Input, Input?>, KeyRejected> =
     input.readAll(KeyRejected.invalidEncoding(), { input1 ->
-        nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, KeyRejected.invalidEncoding(), { input2: Reader -> unwrapKey(algId, version, input2) })
+        nested(input1, io.github.kotlinmania.ring.io.der.Tag.Sequence, KeyRejected.invalidEncoding(), { input2: Reader ->
+            unwrapKeyInner(algId, version, input2)
+        })
     })
 
-internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResult<Pair<Input, Input?>, KeyRejected> {
+internal fun unwrapKeyInner(algId: Input, version: Version, input: Reader): RustResult<Pair<Input, Input?>, KeyRejected> {
     val actualVersion =
         when (val tryResult = smallNonnegativeInteger(input).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
             is RustResult.Ok<*, *> -> tryResult.okValue()
@@ -168,13 +171,13 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
         run {
             val matchVal = Pair(actualVersion, version)
             when {
-                matchVal.first == 0 && matchVal.second == Version.V1Only -> null
-                matchVal.first == 0 && matchVal.second is Version.V1OrV2 -> null
-                matchVal.first == 1 && matchVal.second is Version.V1OrV2 -> {
+                matchVal.first == 0u.toUByte() && matchVal.second == Version.V1Only -> null
+                matchVal.first == 0u.toUByte() && matchVal.second is Version.V1OrV2 -> null
+                matchVal.first == 1u.toUByte() && matchVal.second is Version.V1OrV2 -> {
                     val (options) = matchVal.second as Version.V1OrV2
                     options
                 }
-                matchVal.first == 1 && matchVal.second is Version.V2Only -> {
+                matchVal.first == 1u.toUByte() && matchVal.second is Version.V2Only -> {
                     val (options1) = matchVal.second as Version.V2Only
                     options1
                 }
@@ -189,7 +192,7 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
             is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
         }
     // Ignore any attributes that are present.
-    if (input.peek(fromUByte(io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0))) {
+    if (input.peek(UByte.from(io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0))) {
         when (val tryResult = expectTagAndGetValue(input, io.github.kotlinmania.ring.io.der.Tag.ContextSpecificConstructed0).mapErr({ param0 -> KeyRejected.invalidEncoding() })) {
             is RustResult.Ok<*, *> -> tryResult.okValue()
             is RustResult.Err<*, *> -> return RustResult.Err<Pair<Input, Input?>, KeyRejected>(tryResult.errValue())
@@ -225,9 +228,9 @@ internal fun unwrapKey(algId: Input, version: Version, input: Reader): RustResul
  */
 public open class Document(
     public var bytes: UByteArray,
-    public var len: Int,
+    public var len: Usize,
 ) : AsRef<List<UByte>> {
-    public override fun asRef(): List<UByte> = ((this.bytes).sliceArray(0 until this.len)).asList()
+    public override fun asRef(): List<UByte> = ((this.bytes).sliceArray(0 until this.len.toIndex())).asList()
 
     public companion object {
         public val TYPE_LAYOUT: StructTypeLayout<Document> =
@@ -237,19 +240,19 @@ public open class Document(
                     fields =
                         listOf(
                             FieldSpec("bytes", ((PKCS8_DOCUMENT_MAX_LEN).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
-                            FieldSpec("len", 4L, 4L),
+                            FieldSpec("len", PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.USIZE.alignBytes),
                         ),
                     repr = ReprKind.RUST,
                 ),
                 { addr ->
                     Document(
-                        (PrimitiveArrayLayouts.uByteArray((PKCS8_DOCUMENT_MAX_LEN).toInt())).readNative(addr),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len")),
+                        (PrimitiveArrayLayouts.uByteArray(PKCS8_DOCUMENT_MAX_LEN.toIndex())).readNative(addr),
+                        (PrimitiveLayouts.USIZE).readNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len")),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveArrayLayouts.uByteArray((PKCS8_DOCUMENT_MAX_LEN).toInt())).writeNative(addr, value.bytes)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len"), value.len)
+                    (PrimitiveArrayLayouts.uByteArray(PKCS8_DOCUMENT_MAX_LEN.toIndex())).writeNative(addr, value.bytes)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + TYPE_LAYOUT.structLayout.offsetOf("len"), value.len)
                 },
             )
 
@@ -258,11 +261,11 @@ public open class Document(
 }
 
 public fun wrapKey(template: Template, privateKey: List<UByte>, publicKey: List<UByte>): Document {
-    val result = Document(bytes = UByteArray((PKCS8_DOCUMENT_MAX_LEN).toInt()) { 0u.toUByte() }, len = template.bytes.size + privateKey.size + publicKey.size)
+    val result = Document(bytes = UByteArray(PKCS8_DOCUMENT_MAX_LEN.toIndex()) { 0u.toUByte() }, len = template.bytes.size.toUsize() + privateKey.size.toUsize() + publicKey.size.toUsize())
     run {
-        val subSlice3 = result.bytes.slice(0 until result.len).toMutableList()
+        val subSlice3 = result.bytes.slice(0 until result.len.toIndex()).toMutableList()
         try {
-            wrapKey(template, privateKey, publicKey, subSlice3)
+            wrapKeyInner(template, privateKey, publicKey, subSlice3)
         } finally {
             for (subIdx3 in subSlice3.indices) result.bytes[subIdx3] = subSlice3[subIdx3]
         }
@@ -274,27 +277,37 @@ public fun wrapKey(template: Template, privateKey: List<UByte>, publicKey: List<
  * Formats a private key "prefix||privateKey||middle||publicKey" where
  * `template` is "prefix||middle" split at position `privateKeyIndex`.
  */
-internal fun wrapKey(template: Template, privateKey: List<UByte>, publicKey: List<UByte>, bytes: MutableList<UByte>) {
+internal fun wrapKeyInner(template: Template, privateKey: List<UByte>, publicKey: List<UByte>, bytes: MutableList<UByte>) {
     val (beforePrivateKey, afterPrivateKey) = template.bytes.splitAt(template.privateKeyIndex)
-    val privateKeyEndIndex = template.privateKeyIndex + privateKey.size
+    val privateKeyEndIndex = template.privateKeyIndex + privateKey.size.toUsize()
     run {
-        val dstTmp0 = bytes
+        val copyLen0 = bytes.size
+        val copyEnd0 = template.privateKeyIndex.toIndex()
         val srcTmp0 = beforePrivateKey
-        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        check(0 in 0..copyEnd0 && copyEnd0 <= copyLen0 && srcTmp0.size == copyEnd0 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${copyEnd0 - 0})" }
+        for (idxTmp0 in srcTmp0.indices) bytes[idxTmp0] = srcTmp0[idxTmp0]
     }
     run {
-        val dstTmp1 = bytes
+        val copyStart1 = template.privateKeyIndex.toIndex()
+        val copyLen1 = bytes.size
+        val copyEnd1 = privateKeyEndIndex.toIndex()
         val srcTmp1 = privateKey
-        for (idxTmp1 in srcTmp1.indices) dstTmp1[(template.privateKeyIndex) + idxTmp1] = srcTmp1[idxTmp1]
+        check(copyStart1 in 0..copyEnd1 && copyEnd1 <= copyLen1 && srcTmp1.size == copyEnd1 - copyStart1) { "source slice length (${srcTmp1.size}) does not match destination slice length (${copyEnd1 - copyStart1})" }
+        for (idxTmp1 in srcTmp1.indices) bytes[(copyStart1) + idxTmp1] = srcTmp1[idxTmp1]
     }
     run {
-        val dstTmp2 = bytes
+        val copyStart2 = privateKeyEndIndex.toIndex()
+        val copyLen2 = bytes.size
+        val copyEnd2 = (privateKeyEndIndex + afterPrivateKey.size.toUsize()).toIndex()
         val srcTmp2 = afterPrivateKey
-        for (idxTmp2 in srcTmp2.indices) dstTmp2[(privateKeyEndIndex) + idxTmp2] = srcTmp2[idxTmp2]
+        check(copyStart2 in 0..copyEnd2 && copyEnd2 <= copyLen2 && srcTmp2.size == copyEnd2 - copyStart2) { "source slice length (${srcTmp2.size}) does not match destination slice length (${copyEnd2 - copyStart2})" }
+        for (idxTmp2 in srcTmp2.indices) bytes[(copyStart2) + idxTmp2] = srcTmp2[idxTmp2]
     }
     run {
-        val dstTmp3 = bytes
+        val copyStart3 = (privateKeyEndIndex + afterPrivateKey.size.toUsize()).toIndex()
+        val copyLen3 = bytes.size
         val srcTmp3 = publicKey
-        for (idxTmp3 in srcTmp3.indices) dstTmp3[((privateKeyEndIndex + afterPrivateKey.size)) + idxTmp3] = srcTmp3[idxTmp3]
+        check(copyStart3 in 0..copyLen3 && srcTmp3.size == copyLen3 - copyStart3) { "source slice length (${srcTmp3.size}) does not match destination slice length (${copyLen3 - copyStart3})" }
+        for (idxTmp3 in srcTmp3.indices) bytes[(copyStart3) + idxTmp3] = srcTmp3[idxTmp3]
     }
 }

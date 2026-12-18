@@ -39,29 +39,10 @@ permissions:
 
 jobs:
   libraries:
-    name: Build the JNI libraries for every platform
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6.3.0
-        with:
-          distribution: zulu
-          java-version: '21'
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Build the JNI libraries by toolchain
-        run: ./gradlew jniLibraries --no-configuration-cache
-      - name: Upload the JNI libraries
-        uses: actions/upload-artifact@v7
-        with:
-          name: jni-libraries
-          path: build/natives/
-          retention-days: 1
-          if-no-files-found: ignore
+    uses: ./.github/workflows/ffi-libraries.yml
+    with:
+      jvm: true
+      name: jvm
 
   macosArm64:
     name: Build and Test (JVM - macosArm64)
@@ -73,6 +54,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download JNI payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jvm-jni-payloads
+          merge-multiple: true
+          path: build/jni-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -80,12 +67,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the JNI libraries built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: jni-libraries
-          merge-multiple: true
-          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (macosArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash
@@ -115,6 +96,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download JNI payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jvm-jni-payloads
+          merge-multiple: true
+          path: build/jni-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -122,12 +109,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the JNI libraries built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: jni-libraries
-          merge-multiple: true
-          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash
@@ -157,6 +138,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download JNI payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jvm-jni-payloads
+          merge-multiple: true
+          path: build/jni-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -164,12 +151,6 @@ jobs:
           java-version: '21'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Get the JNI libraries built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: jni-libraries
-          merge-multiple: true
-          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (linuxArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash
@@ -199,6 +180,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download JNI payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jvm-jni-payloads
+          merge-multiple: true
+          path: build/jni-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -208,12 +195,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           cache-provider: basic
-      - name: Get the JNI libraries built for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: jni-libraries
-          merge-multiple: true
-          path: build/jni-distribution
       - name: Build JVM target and platform JNI bindings (mingwX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         shell: bash

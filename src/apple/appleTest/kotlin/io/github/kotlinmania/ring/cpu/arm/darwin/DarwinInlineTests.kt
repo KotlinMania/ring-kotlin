@@ -2,12 +2,9 @@
 package io.github.kotlinmania.ring.cpu.arm.darwin
 
 import io.github.kotlinmania.ring.cpu.CAPS_STATIC
-import io.github.kotlinmania.ring.cpu.GetFeature
 import io.github.kotlinmania.ring.cpu.arm.Sha512
 import io.github.kotlinmania.ring.cpu.features
-import io.github.kotlinmania.ring.cpu.getFeature
-import io.github.kotlinmania.rustlang.core.ffi.CVoid
-import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.ring.cpu.getFeatureSha512
 
 public class DarwinInlineTests {
     @kotlin.test.Test
@@ -20,9 +17,12 @@ public class DarwinInlineTests {
             // ...so we should detect it.
             val cpu = features()
             check(
-                when (cpu.getFeature()) {
-                    else -> true
-                    else -> false
+                run {
+                    val matchVal = cpu.getFeatureSha512()
+                    when {
+                        matchVal != null -> true
+                        else -> false
+                    }
                 },
             )
         }

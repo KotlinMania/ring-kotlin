@@ -12,6 +12,7 @@ import io.github.kotlinmania.ring.aead.unboundkey.UnboundKey
 import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.convert.AsMut
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -20,6 +21,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Immutable keys for use in situations where `OpeningKey`/`SealingKey` and
@@ -31,13 +33,13 @@ public open class LessSafeKey(
     public var inner: KeyInner,
     internal var algorithm: Algorithm,
 ) {
-    public open fun clone(): LessSafeKey = LessSafeKey(inner, algorithm)
+    public open fun clone(): LessSafeKey = LessSafeKey(inner.clone(), algorithm)
 
     /**
      * Like [openInPlace](Self.openInPlace), except the authentication tag is
      * passed separately.
      */
-    public open fun openInPlaceSeparateTag(nonce: Nonce, aad: Aad<List<UByte>>, tag: Tag, inOut: MutableList<UByte>, ciphertext: RangeFrom<Int>): Result<MutableList<UByte>, Unspecified> {
+    public open fun openInPlaceSeparateTag(nonce: Nonce, aad: Aad<List<UByte>>, tag: Tag, inOut: MutableList<UByte>, ciphertext: RangeFrom<Usize>): Result<MutableList<UByte>, Unspecified> {
         val aad1 = Aad.from(aad.asRef())
         return this.algorithm.openWithin(this.inner, nonce, aad1, tag, inOut, ciphertext, features())
     }
@@ -48,7 +50,7 @@ public open class LessSafeKey(
      *
      * `nonce` must be unique for every use of the key to open data.
      */
-    public open fun openInPlace(nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>): Result<MutableList<UByte>, Unspecified> = this.openWithin(nonce, aad, inOut, 0 until Int.MAX_VALUE)
+    public open fun openInPlace(nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>): Result<MutableList<UByte>, Unspecified> = this.openWithin(nonce, aad, inOut, RangeFrom(0u.toUsize()))
 
     /**
      * Like [OpeningKey.openWithin], except it accepts an
@@ -56,16 +58,23 @@ public open class LessSafeKey(
      *
      * `nonce` must be unique for every use of the key to open data.
      */
-    public open fun openWithin(nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ciphertextAndTag: RangeFrom<Int>): Result<MutableList<UByte>, Unspecified> {
+    public open fun openWithin(nonce: Nonce, aad: Aad<List<UByte>>, inOut: MutableList<UByte>, ciphertextAndTag: RangeFrom<Usize>): Result<MutableList<UByte>, Unspecified> {
         val tagOffset =
-            when (val tryResult = (inOut.size.checkedSub(TAG_LEN)?.let { Result.Ok<Int, Unspecified>(it) } ?: Result.Err<Int, Unspecified>(Unspecified()))) {
+            when (
+                val tryResult = (
+                    inOut.size
+                        .toUsize()
+                        .checkedSub(TAG_LEN)
+                        ?.let { Result.Ok<Usize, Unspecified>(it) } ?: Result.Err<Usize, Unspecified>(Unspecified())
+                )
+            ) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
             }
         // Split the tag off the end of `inOut`.
         val (inOut1, receivedTag) = inOut.splitAtMut(tagOffset)
         val receivedTag1 =
-            when (val tryResult = receivedTag.tryInto()) {
+            when (val tryResult = Tag.tryFrom(receivedTag)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<MutableList<UByte>, Unspecified>(tryResult.errValue())
             }
@@ -79,7 +88,7 @@ public open class LessSafeKey(
      *
      * `nonce` must be unique for every use of the key to seal data.
      */
-    public open fun <InOut> sealInPlaceAppendTag(nonce: Nonce, aad: Aad<List<UByte>>, inOut: InOut): Result<Unit, Unspecified> where InOut : AsMut<List<UByte>>, InOut : Extend<UByte> = this.sealInPlaceSeparateTag(nonce, aad, inOut.asMut()).map({ tag -> inOut.extend(tag.asRef()) })
+    public open fun <InOut> sealInPlaceAppendTag(nonce: Nonce, aad: Aad<List<UByte>>, inOut: InOut): Result<Unit, Unspecified> where InOut : AsMut<MutableList<UByte>>, InOut : Extend<UByte> = this.sealInPlaceSeparateTag(nonce, aad, inOut.asMut()).map({ tag -> tag.asRef().forEach { inOut.extendOne(it) } })
 
     /**
      * Like `SealingKey.sealInPlaceSeparateTag()`, except it

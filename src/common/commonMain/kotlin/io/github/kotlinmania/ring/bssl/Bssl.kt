@@ -3,6 +3,7 @@ package io.github.kotlinmania.ring.bssl
 
 import io.github.kotlinmania.ring.error.unspecified.Unspecified
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.ReprKind
@@ -37,11 +38,11 @@ public open class Result(
                 ),
                 { addr ->
                     Result(
-                        (PrimitiveLayouts.I32).readNative(addr),
+                        (PrimitiveLayouts.C_INT).readNative(addr),
                     )
                 },
                 { addr, value ->
-                    (PrimitiveLayouts.I32).writeNative(addr, value.value)
+                    (PrimitiveLayouts.C_INT).writeNative(addr, value.value)
                 },
             )
 
@@ -51,10 +52,10 @@ public open class Result(
 
 public fun fromResultUnspecified(ret: Result): io.github.kotlinmania.rustlang.core.result.Result<Unit, Unspecified> =
     when (val matchVal = ret.value) {
-        1 -> RustResult.Ok<Unit, Unspecified>(Unit)
+        1.toCInt() -> RustResult.Ok<Unit, Unspecified>(Unit)
         else -> {
             val c = matchVal
-            check(c == 0)
+            check(c == 0.toCInt())
             RustResult.Err<Unit, Unspecified>(Unspecified())
         }
     }

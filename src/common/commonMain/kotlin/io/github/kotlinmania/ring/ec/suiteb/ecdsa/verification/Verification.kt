@@ -1,26 +1,28 @@
 // port-lint: source ec/suite_b/ecdsa/verification.rs
 package io.github.kotlinmania.ring.ec.suiteb.ecdsa.verification
 
-import io.github.kotlinmania.ring.Sealed
-import io.github.kotlinmania.ring.aead.Tag
+import io.github.kotlinmania.ring.arithmetic.montgomery.R
 import io.github.kotlinmania.ring.arithmetic.montgomery.Unencoded
+import io.github.kotlinmania.ring.cpu.Features
 import io.github.kotlinmania.ring.cpu.features
 import io.github.kotlinmania.ring.digest.Algorithm
 import io.github.kotlinmania.ring.digest.SHA256
 import io.github.kotlinmania.ring.digest.SHA384
 import io.github.kotlinmania.ring.digest.digest
-import io.github.kotlinmania.ring.ec.suiteb.curve.P256
-import io.github.kotlinmania.ring.ec.suiteb.curve.P384
 import io.github.kotlinmania.ring.ec.suiteb.ecdsa.digestscalar.digestScalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.Elem
 import io.github.kotlinmania.ring.ec.suiteb.ops.Modulus
+import io.github.kotlinmania.ring.ec.suiteb.ops.N
+import io.github.kotlinmania.ring.ec.suiteb.ops.Point
 import io.github.kotlinmania.ring.ec.suiteb.ops.PublicScalarOps
+import io.github.kotlinmania.ring.ec.suiteb.ops.Q
 import io.github.kotlinmania.ring.ec.suiteb.ops.Scalar
 import io.github.kotlinmania.ring.ec.suiteb.ops.ScalarOps
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemLessThanVartime
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemProduct
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemUnencoded
 import io.github.kotlinmania.ring.ec.suiteb.ops.elemsAreEqual
+import io.github.kotlinmania.ring.ec.suiteb.ops.p256.PUBLIC_SCALAR_OPS
 import io.github.kotlinmania.ring.ec.suiteb.ops.pointX
 import io.github.kotlinmania.ring.ec.suiteb.ops.scalarParseBigEndianVariable
 import io.github.kotlinmania.ring.ec.suiteb.publickey.parseUncompressedPoint
@@ -31,10 +33,14 @@ import io.github.kotlinmania.ring.io.der.nested
 import io.github.kotlinmania.ring.io.der.positiveInteger
 import io.github.kotlinmania.ring.limb.AllowZero
 import io.github.kotlinmania.ring.signature.VerificationAlgorithm
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.untrusted.input.Input
 import io.github.kotlinmania.untrusted.reader.Reader
 
@@ -48,6 +54,10 @@ public fun interface FnCallback {
     public operator fun invoke(r: MutPtr, a: ConstPtr, b: ConstPtr)
 }
 
+public fun interface FnCallback1 {
+    public operator fun invoke(gScalar: Scalar<Unencoded>, pScalar: Scalar<Unencoded>, pXy: Pair<Elem<R>, Elem<R>>, cpu: Features): Point
+}
+
 /**
  * An ECDSA verification algorithm.
  */
@@ -56,8 +66,7 @@ public open class EcdsaVerificationAlgorithm(
     public var digestAlg: Algorithm,
     public var splitRs: EcdsaVerificationAlgorithmSplitRsCallback,
     public var id: AlgorithmID,
-) : VerificationAlgorithm,
-    Sealed {
+) : VerificationAlgorithm {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
             f.append((this.id).toString())
@@ -82,9 +91,9 @@ public open class EcdsaVerificationAlgorithm(
     /**
      * This is intentionally not public.
      */
-    public open fun verifyDigest(publicKey: Input, e: Scalar, signature: Input): Result<Unit, Unspecified> {
+    public open fun verifyDigest(publicKey: Input, e: Scalar<Unencoded>, signature: Input): Result<Unit, Unspecified> {
         fun sigREqualsX(q: Modulus<Q>, r: Elem<Unencoded>, x: Elem<R>, z2: Elem<R>): Boolean {
-            val rJacobian = q.elemProduct(z2, r)
+            val rJacobian: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<Q, Unencoded> = q.elemProduct(z2, r)
             val x1 = q.elemUnencoded(x)
             return q.elemsAreEqual(rJacobian, x1).leak()
         }
@@ -143,8 +152,8 @@ public open class EcdsaVerificationAlgorithm(
         val w = this.ops.scalarInvToMontVartime(s1, cpu)
         // NSA Guide Step 5: "Compute u1 = (e * w) mod n, and compute
         // u2 = (r * w) mod n."
-        val u1 = scalarOps.scalarProduct(e, w, cpu)
-        val u2 = scalarOps.scalarProduct(r1, w, cpu)
+        val u1: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<N, Unencoded> = scalarOps.scalarProduct(e, w, cpu)
+        val u2: io.github.kotlinmania.ring.ec.suiteb.ops.elem.Elem<N, Unencoded> = scalarOps.scalarProduct(r1, w, cpu)
         // NSA Guide Step 6: "Compute the elliptic curve point
         // R = (xR, yR) = u1*G + u2*Q, using EC scalar multiplication and EC
         // addition. If R is equal to the point at infinity, output INVALID."
@@ -220,6 +229,20 @@ public sealed class AlgorithmID {
     public fun toLong(): Long = kmDiscriminant().toLong()
 
     public fun toULong(): ULong = kmDiscriminant().toULong()
+
+    public fun toIsize(): Isize = kmDiscriminant().toIsize()
+
+    public fun toUsize(): Usize = kmDiscriminant().toUsize()
+
+    final override fun toString(): String =
+        when (this) {
+            EcdsaP256Sha256Asn1 -> "ECDSA_P256_SHA256_ASN1"
+            EcdsaP256Sha256Fixed -> "ECDSA_P256_SHA256_FIXED"
+            EcdsaP256Sha384Asn1 -> "ECDSA_P256_SHA384_ASN1"
+            EcdsaP384Sha256Asn1 -> "ECDSA_P384_SHA256_ASN1"
+            EcdsaP384Sha384Asn1 -> "ECDSA_P384_SHA384_ASN1"
+            EcdsaP384Sha384Fixed -> "ECDSA_P384_SHA384_FIXED"
+        }
 }
 
 internal fun splitRsFixed(ops: ScalarOps, input: Reader): Result<Pair<Input, Input>, Unspecified> {
@@ -265,7 +288,7 @@ internal fun splitRsAsn1(ops: ScalarOps, input: Reader): Result<Pair<Input, Inpu
  * See "`ECDSA_ * _FIXED` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P256_SHA256_FIXED: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = P256.PUBLIC_SCALAR_OPS, digestAlg = SHA256, splitRs = ::splitRsFixed, id = AlgorithmID.EcdsaP256Sha256Fixed)
+public val ECDSA_P256_SHA256_FIXED: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = PUBLIC_SCALAR_OPS, digestAlg = SHA256, splitRs = ::splitRsFixed, id = AlgorithmID.EcdsaP256Sha256Fixed)
 
 /**
  * Verification of fixed-length (PKCS#11 style) ECDSA signatures using the
@@ -274,7 +297,7 @@ public val ECDSA_P256_SHA256_FIXED: EcdsaVerificationAlgorithm = EcdsaVerificati
  * See "`ECDSA_ * _FIXED` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P384_SHA384_FIXED: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = P384.PUBLIC_SCALAR_OPS, digestAlg = SHA384, splitRs = ::splitRsFixed, id = AlgorithmID.EcdsaP384Sha384Fixed)
+public val ECDSA_P384_SHA384_FIXED: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = io.github.kotlinmania.ring.ec.suiteb.ops.p384.PUBLIC_SCALAR_OPS, digestAlg = SHA384, splitRs = ::splitRsFixed, id = AlgorithmID.EcdsaP384Sha384Fixed)
 
 /**
  * Verification of ASN.1 DER-encoded ECDSA signatures using the P-256 curve
@@ -283,7 +306,7 @@ public val ECDSA_P384_SHA384_FIXED: EcdsaVerificationAlgorithm = EcdsaVerificati
  * See "`ECDSA_ * _ASN1` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P256_SHA256_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = P256.PUBLIC_SCALAR_OPS, digestAlg = SHA256, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP256Sha256Asn1)
+public val ECDSA_P256_SHA256_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = PUBLIC_SCALAR_OPS, digestAlg = SHA256, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP256Sha256Asn1)
 
 /**
  * *Not recommended*. Verification of ASN.1 DER-encoded ECDSA signatures using
@@ -297,7 +320,7 @@ public val ECDSA_P256_SHA256_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificatio
  * See "`ECDSA_ * _ASN1` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P256_SHA384_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = P256.PUBLIC_SCALAR_OPS, digestAlg = SHA384, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP256Sha384Asn1)
+public val ECDSA_P256_SHA384_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = PUBLIC_SCALAR_OPS, digestAlg = SHA384, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP256Sha384Asn1)
 
 /**
  * *Not recommended*. Verification of ASN.1 DER-encoded ECDSA signatures using
@@ -311,7 +334,7 @@ public val ECDSA_P256_SHA384_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificatio
  * See "`ECDSA_ * _ASN1` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P384_SHA256_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = P384.PUBLIC_SCALAR_OPS, digestAlg = SHA256, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP384Sha256Asn1)
+public val ECDSA_P384_SHA256_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = io.github.kotlinmania.ring.ec.suiteb.ops.p384.PUBLIC_SCALAR_OPS, digestAlg = SHA256, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP384Sha256Asn1)
 
 /**
  * Verification of ASN.1 DER-encoded ECDSA signatures using the P-384 curve
@@ -320,4 +343,4 @@ public val ECDSA_P384_SHA256_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificatio
  * See "`ECDSA_ * _ASN1` Details" in `ring.signature`s module-level
  * documentation for more details.
  */
-public val ECDSA_P384_SHA384_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = P384.PUBLIC_SCALAR_OPS, digestAlg = SHA384, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP384Sha384Asn1)
+public val ECDSA_P384_SHA384_ASN1: EcdsaVerificationAlgorithm = EcdsaVerificationAlgorithm(ops = io.github.kotlinmania.ring.ec.suiteb.ops.p384.PUBLIC_SCALAR_OPS, digestAlg = SHA384, splitRs = ::splitRsAsn1, id = AlgorithmID.EcdsaP384Sha384Asn1)
